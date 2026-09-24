@@ -10,6 +10,7 @@
   tasks/              # one markdown file per task: spec, acceptance, status, handoff notes
   prompts/commit.md   # optional: the prompt agn sends when it asks the agent to commit
   mcp.yaml            # optional: the MCP servers every agent here gets - see docs/mcp.md
+  workflows/          # optional: the roles a task's pipeline runs - see docs/workflows.md
   agnostic.yaml       # test and lint commands, default profile
 ```
 
