@@ -111,6 +111,7 @@ Model overrides (Kimi in Claude Code, a local model in Codex, anything through O
 - [Bots: saved instructions an agent runs on demand](docs/bots.md)
 - [Schedules: bot runs that start on their own](docs/schedules.md)
 - [Self-host: a machine that stays on, bare or in a container](docs/self-host.md)
+- [Workflows: the roles a repo's pipeline runs](docs/workflows.md)
 - [Recommendations: how the catalog works](docs/recommendations.md)
 - [Usage and cost: what agn counts](docs/usage.md)
 - [Catalog: what it holds, how it updates](docs/catalog.md)
