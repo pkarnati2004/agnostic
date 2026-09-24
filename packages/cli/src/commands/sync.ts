@@ -1,4 +1,4 @@
-import type { McpSyncRow, SyncWrite } from "@agnostic/core";
+import type { McpSyncRow, RoleResolution, SyncWrite } from "@agnostic/core";
 import { Command } from "commander";
 import { type CliContext, writeJson } from "../context.js";
 import { resolveRepo } from "../resolve-repo.js";
@@ -9,7 +9,7 @@ const INDENT = "  ";
 
 export function syncCommand(ctx: CliContext): Command {
   return new Command("sync")
-    .description("generate CLAUDE.md, AGENTS.md and MCP servers from .ag/")
+    .description("generate CLAUDE.md, AGENTS.md, MCP servers and Claude Code's agents from .ag/")
     .option("--repo <repo>", "repo id, prefix or path; defaults to the one you are in")
     .option("--dry-run", "print what would be written, and write nothing")
     .option("--force", "overwrite a generated file that was written by hand")
@@ -27,7 +27,7 @@ export function syncCommand(ctx: CliContext): Command {
       const lines = response.applied
         ? response.writes.map(applied)
         : response.writes.flatMap(planned);
-      for (const line of [...lines, ...mcpLines(response.mcp)]) {
+      for (const line of [...lines, ...mcpLines(response.mcp), ...response.roles.map(role)]) {
         ctx.io.out(line);
       }
     });
@@ -82,6 +82,21 @@ function mcpTarget(row: McpSyncRow): string {
   return row.action === "skipped"
     ? `${row.target} skipped (${row.reason ?? "no reason given"})`
     : row.file;
+}
+
+/** What each workflow role compiled to, and for a replaced pin, why the pin was not used. */
+function role(resolution: RoleResolution): string {
+  return `${resolution.workflow}/${resolution.role}: ${resolution.profile} (${why(resolution)})`;
+}
+
+function why(resolution: RoleResolution): string {
+  if (resolution.via === "pinned") {
+    return "pinned";
+  }
+  const recommended = `recommended for ${resolution.class}`;
+  return resolution.via === "recommended"
+    ? recommended
+    : `pin ${resolution.pinned} replaced: ${resolution.reason}; ${recommended}`;
 }
 
 function reason(write: SyncWrite): string {

@@ -39,14 +39,14 @@ function conflictError(conflicts: SyncWrite[]): SyncError {
   const verb = conflicts.length === 1 ? "was" : "were";
   return new SyncError(`${files} ${verb} written by hand and agn will not overwrite that`, {
     code: "sync-conflict",
-    hint: "Merge what you want to keep into .ag/instructions.md, then run `agn sync --force`.",
+    hint: "Merge what you want to keep into .ag/instructions.md or the workflow file, then run `agn sync --force`.",
   });
 }
 
 /** Temp file and rename, so an agent reading the file never sees half of it. */
 export async function writeTextFile(file: string, content: string): Promise<void> {
-  // `~/.codex/` is agn's to create; the instruction targets and the two MCP configs sit at the
-  // repo root, which is always there.
+  // `~/.codex/`, `.claude/agents/` and `.claude/commands/` are agn's to create; the instruction
+  // targets and the two MCP configs sit at the repo root, which is always there.
   await mkdir(dirname(file), { recursive: true });
   const mode = await stat(file).then(
     (stats) => stats.mode,
