@@ -39,7 +39,7 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn schedule resume <id>` | Let a paused schedule fire again, and print its next run. `<id>` is the schedule's id or a prefix |
 | `agn schedule remove <id>` | Delete a schedule. `<id>` is the schedule's id or a prefix |
 | `agn schedule run-now <id>` | Start one run of the schedule's bot now, whether or not the schedule is paused. `<id>` is the schedule's id or a prefix |
-| `agn sync` | Regenerate `CLAUDE.md` and `AGENTS.md` from `.ag/instructions.md`, and the MCP servers of `.ag/mcp.yaml` into each agent's own config. `--dry-run`, `--force`, `--repo <r>` |
+| `agn sync` | Regenerate `CLAUDE.md` and `AGENTS.md` from `.ag/instructions.md`, the MCP servers of `.ag/mcp.yaml` into each agent's own config, and each harness's agents and commands from `.ag/workflows/`. `--dry-run`, `--force`, `--repo <r>` |
 | `agn workflow init\|list\|show` | Declare roles for a repo's pipeline in `.ag/workflows/`. `--template none\|single\|tiered`, `--name <n>`, `--force`, `--repo <r>` |
 | `agn recommend "<task>"` | Recommend a profile, with reasons and sources. `--repo <r>`, `--intent <class>`, `--subscriptions-only` |
 | `agn handoff [<task>] --to <id\|harness>` | Stop a task and hand its work to another agent with a structured note. `--note <text>` (`-` reads stdin), `--note-file <path>` |

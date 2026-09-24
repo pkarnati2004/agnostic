@@ -5,6 +5,7 @@ import {
   type Repo,
   readAgText,
   readMcpConfig,
+  readWorkflows,
   type SyncRequest,
   type SyncResponse,
   type SyncWrite,
@@ -15,16 +16,21 @@ import {
   type McpSyncPlan,
   planMcpSync,
   planSync,
+  planWorkflowSync,
   readMcpExisting,
   readSyncInputs,
+  readWorkflowExisting,
   writeTextFile,
 } from "@agnostic/sync";
 import type { DaemonContext } from "./app.js";
+import { resolveWorkflowRoles } from "./workflow-roles.js";
 
 /**
- * Everything one sync writes into `dir`: the two instruction files and the servers of
- * `.ag/mcp.yaml`. All or nothing across the lists, so one file written by hand leaves the whole
- * set as it was. A target whose file is per user sits outside the repo, and those are written last.
+ * Everything one sync writes into `dir`: the two instruction files, the servers of
+ * `.ag/mcp.yaml`, and every workflow under `dir`'s own `.ag/workflows/` compiled into Claude Code's
+ * agents and commands. All or nothing across the lists, so one file written by hand leaves the
+ * whole set as it was. A target whose file is per user sits outside the repo, and those are written
+ * last.
  */
 export async function syncRepo(
   ctx: DaemonContext,
@@ -34,19 +40,23 @@ export async function syncRepo(
 ): Promise<SyncResponse> {
   const opts = { force: req.force === true };
   const config = await readMcpConfig(dir);
-  const instructions = await planInstructions(dir, config !== null, opts);
+  const workflows = await readWorkflows(dir);
+  const instructions = await planInstructions(dir, config !== null || workflows.length > 0, opts);
   const home = ctx.env.HOME ?? homedir();
   const targets = mcpTargets();
   const mcpExisting = await readMcpExisting(targets, dir, home);
   // Thrown here, before anything is written: a duplicate Codex table, or a target agn cannot read.
   const mcp = planMcpSync({ config, repoId: repo.id, targets, existing: mcpExisting });
-  const writes = [...instructions, ...mcp.writes];
+  const { resolved, roles } = await resolveWorkflowRoles(ctx, repo, workflows);
+  const existing = await readWorkflowExisting(dir, resolved);
+  const workflowWrites = planWorkflowSync({ workflows: resolved, existing }, opts);
+  const writes = [...instructions, ...mcp.writes, ...workflowWrites];
   if (req.dryRun === true) {
-    return { writes, mcp: mcp.rows, applied: false };
+    return { writes, mcp: mcp.rows, roles, applied: false };
   }
   await applySyncPlan(dir, writes);
   await writeUserMcpFiles(repo, mcp);
-  return { writes, mcp: mcp.rows, applied: true };
+  return { writes, mcp: mcp.rows, roles, applied: true };
 }
 
 /** A per-user MCP config is outside the repo, so agn says out loud what it wrote. */
@@ -58,15 +68,15 @@ async function writeUserMcpFiles(repo: Repo, mcp: McpSyncPlan): Promise<void> {
 }
 
 /**
- * A repo can carry `mcp.yaml` and no `instructions.md`; each part of `.ag/` generates on its own.
- * With neither, `readSyncInputs` says there is nothing to generate from.
+ * A repo can carry `mcp.yaml` or workflows and no `instructions.md`; each part of `.ag/` generates
+ * on its own. With none of them, `readSyncInputs` says there is nothing to generate from.
  */
 async function planInstructions(
   dir: string,
-  hasMcp: boolean,
+  hasOtherSource: boolean,
   opts: { force: boolean },
 ): Promise<SyncWrite[]> {
-  if (hasMcp && (await readAgText(dir, "instructions.md")) === null) {
+  if (hasOtherSource && (await readAgText(dir, "instructions.md")) === null) {
     return [];
   }
   return planSync(await readSyncInputs(dir), opts);
@@ -74,10 +84,10 @@ async function planInstructions(
 
 /**
  * What a launch calls for the directory the agent will run in. The source is that directory's own
- * committed `.ag/instructions.md` (ADR 013: from the commit, never the main checkout's working
- * tree), so a worktree cut from a base older than the last sync still gets the current text. A
- * repo without `.ag/` syncs nothing, and a file someone wrote by hand costs a line in the log
- * rather than the whole run.
+ * committed `.ag/` (ADR 013: from the commit, never the main checkout's working tree), so a
+ * worktree cut from a base older than the last sync still gets the current text and the current
+ * roles. A repo without `.ag/` syncs nothing, and a file someone wrote by hand costs a line in the
+ * log rather than the whole run.
  */
 export async function ensureSynced(ctx: DaemonContext, repo: Repo, cwd: string): Promise<void> {
   try {
@@ -94,7 +104,11 @@ export async function ensureSynced(ctx: DaemonContext, repo: Repo, cwd: string):
   }
 }
 
-/** Either part of `.ag/` is reason enough to sync: the instructions, the MCP servers. */
+/** Any part of `.ag/` is reason enough to sync: the instructions, the MCP servers, the workflows. */
 async function hasSyncSource(dir: string): Promise<boolean> {
-  return (await readAgText(dir, "instructions.md")) !== null || (await readMcpConfig(dir)) !== null;
+  return (
+    (await readAgText(dir, "instructions.md")) !== null ||
+    (await readMcpConfig(dir)) !== null ||
+    (await readWorkflows(dir)).length > 0
+  );
 }
