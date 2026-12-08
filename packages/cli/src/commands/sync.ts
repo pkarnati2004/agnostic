@@ -9,7 +9,7 @@ const INDENT = "  ";
 
 export function syncCommand(ctx: CliContext): Command {
   return new Command("sync")
-    .description("generate CLAUDE.md, AGENTS.md, MCP servers and Claude Code's agents from .ag/")
+    .description("generate CLAUDE.md, AGENTS.md, MCP servers and workflow agents from .ag/")
     .option("--repo <repo>", "repo id, prefix or path; defaults to the one you are in")
     .option("--dry-run", "print what would be written, and write nothing")
     .option("--force", "overwrite a generated file that was written by hand")
@@ -84,9 +84,13 @@ function mcpTarget(row: McpSyncRow): string {
     : row.file;
 }
 
-/** What each workflow role compiled to, and for a replaced pin, why the pin was not used. */
+/**
+ * What each workflow role compiled to, why a replaced pin was not used, and why a role got no
+ * agent file.
+ */
 function role(resolution: RoleResolution): string {
-  return `${resolution.workflow}/${resolution.role}: ${resolution.profile} (${why(resolution)})`;
+  const skipped = resolution.skipped === null ? "" : `; ${resolution.skipped}`;
+  return `${resolution.workflow}/${resolution.role}: ${resolution.profile} (${why(resolution)}${skipped})`;
 }
 
 function why(resolution: RoleResolution): string {

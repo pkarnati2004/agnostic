@@ -60,6 +60,8 @@ function mcp(over: Partial<McpSyncRow> = {}): McpSyncRow {
   };
 }
 
+const SKIPPED = "Codex CLI reads no agent files, so its step runs agn handoff";
+
 function resolution(over: Partial<RoleResolution> = {}): RoleResolution {
   return {
     workflow: "tiered",
@@ -71,6 +73,8 @@ function resolution(over: Partial<RoleResolution> = {}): RoleResolution {
     model: "fable",
     via: "recommended",
     reason: null,
+    agentFile: ".claude/agents/architect.md",
+    skipped: null,
     ...over,
   };
 }
@@ -139,11 +143,18 @@ describe("agn sync", () => {
   });
 
   it("prints the daemon's answer verbatim with --json", async () => {
-    const response = { applied: true, writes: [write()], mcp: [mcp()], roles: [resolution()] };
+    const skipped = resolution({ agentFile: null, skipped: SKIPPED });
+    const roles = [resolution(), skipped];
+    const response = { applied: true, writes: [write()], mcp: [mcp()], roles };
     const test = cli(response);
     test.ctx.json = true;
     await syncCommand(test.ctx).parseAsync(["--repo", REPO.id], { from: "user" });
-    expect(JSON.parse(test.out.join("\n"))).toEqual(response);
+    const printed = JSON.parse(test.out.join("\n")) as SyncResponse;
+    expect(printed).toEqual(response);
+    expect(printed.roles.map((row) => [row.agentFile, row.skipped])).toEqual([
+      [".claude/agents/architect.md", null],
+      [null, SKIPPED],
+    ]);
   });
 
   it("names the three files each MCP server was written to", async () => {
@@ -213,6 +224,8 @@ describe("agn sync", () => {
           harness: "codex",
           model: null,
           via: "pinned",
+          agentFile: null,
+          skipped: SKIPPED,
         }),
         resolution({
           role: "test-writer",
@@ -229,7 +242,7 @@ describe("agn sync", () => {
     expect(test.out).toEqual([
       "wrote .claude/agents/architect.md",
       "tiered/architect: claude-code:fable:native (recommended for research)",
-      "tiered/reviewer: codex:default:native (pinned)",
+      `tiered/reviewer: codex:default:native (pinned; ${SKIPPED})`,
       "tiered/test-writer: claude-code:opus:native (pin codex:gpt-5:native replaced: codex:gpt-5:native is not a profile on this machine; recommended for implement)",
     ]);
   });

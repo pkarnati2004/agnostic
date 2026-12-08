@@ -1,8 +1,5 @@
-import type { HarnessId, WorkflowRole } from "@agnostic/core";
+import type { HarnessId, WorkflowRole, WorkflowTarget } from "@agnostic/core";
 import { generatedHeader, withoutTrailingNewlines } from "./generated-header.js";
-
-/** The one harness whose subagent and command files agn writes in this cut (ADR 036 Q13). */
-export const AGENT_HARNESS = "claude-code";
 
 /** A role with the profile this sync resolved it to, pin or recommendation. */
 export type ResolvedRole = WorkflowRole & {
@@ -16,8 +13,13 @@ export type ResolvedWorkflow = { name: string; description: string | null; roles
 /** A profile with no model segment: the role runs on whatever model the session is already on. */
 const INHERIT = "inherit";
 
-/** One Claude Code subagent, named for the role, carrying that role's instructions and no others. */
+export function agentFilePath(target: WorkflowTarget, role: string): string {
+  return `${target.agentsDir}/${role}.md`;
+}
+
+/** One subagent, named for the role, carrying that role's instructions and no others. */
 export function agentFile(
+  target: WorkflowTarget,
   workflow: ResolvedWorkflow,
   role: ResolvedRole,
 ): { file: string; content: string } {
@@ -27,13 +29,19 @@ export function agentFile(
     `model: ${frontMatterValue(role.model ?? INHERIT)}`,
   ];
   return {
-    file: `.claude/agents/${role.name}.md`,
+    file: agentFilePath(target, role.name),
     content: render(workflow.name, frontMatter, roleBody(workflow, role)),
   };
 }
 
-/** The workflow as a slash command: the roles in order, each a step the harness runs itself. */
-export function commandFile(workflow: ResolvedWorkflow): { file: string; content: string } {
+/**
+ * The workflow as `host`'s slash command: the roles in order, a role on `host.harness` a subagent
+ * step, any other role a handoff step.
+ */
+export function commandFile(
+  host: WorkflowTarget,
+  workflow: ResolvedWorkflow,
+): { file: string; content: string } {
   const frontMatter = [
     `description: ${frontMatterValue(workflowDescription(workflow))}`,
     "argument-hint: <task>",
@@ -43,12 +51,12 @@ export function commandFile(workflow: ResolvedWorkflow): { file: string; content
     "",
     "Do the steps in order. Do no step's work yourself. Give each step the task and the reports of the steps before it.",
     "",
-    ...workflow.roles.flatMap((role, index) => step(role, index + 1)),
+    ...workflow.roles.flatMap((role, index) => step(host, role, index + 1)),
     "",
     "When the last step is done, report each step's result in one line, then the last report in full.",
   ];
   return {
-    file: `.claude/commands/${workflow.name}.md`,
+    file: `${host.commandsDir}/${workflow.name}.md`,
     content: render(workflow.name, frontMatter, body.join("\n")),
   };
 }
@@ -79,11 +87,11 @@ function workflowDescription(workflow: ResolvedWorkflow): string {
 }
 
 /**
- * A role on Claude Code is a subagent this session can call. A role on any other agent is a
+ * A role on the host's harness is a subagent this session can call. A role on any other agent is a
  * handoff: agn ends this session and the next agent continues from the note (ADR 036 Q13).
  */
-function step(role: ResolvedRole, number: number): string[] {
-  if (role.harness === AGENT_HARNESS) {
+function step(host: WorkflowTarget, role: ResolvedRole, number: number): string[] {
+  if (role.harness === host.harness) {
     return [`${number}. ${role.name} (${role.profile}): use the ${role.name} subagent.`];
   }
   const carries =

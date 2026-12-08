@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseProfileId, readWorkflow, type WorkflowRole } from "@agnostic/core";
+import {
+  parseProfileId,
+  readWorkflow,
+  type WorkflowRole,
+  type WorkflowTarget,
+} from "@agnostic/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   agentFile,
@@ -21,6 +26,12 @@ const PROFILES: Record<string, string> = {
   developer: "claude-code:opus:native",
   "test-writer": "claude-code:sonnet:native",
   reviewer: "codex:default:native",
+};
+
+const CLAUDE: WorkflowTarget = {
+  harness: "claude-code",
+  agentsDir: ".claude/agents",
+  commandsDir: ".claude/commands",
 };
 
 let tiered: ResolvedWorkflow;
@@ -56,23 +67,23 @@ function role(name: string): ResolvedRole {
 
 describe("agentFile", () => {
   it.each(["architect", "developer", "test-writer"])("writes %s byte for byte", async (name) => {
-    const { file, content } = agentFile(tiered, role(name));
+    const { file, content } = agentFile(CLAUDE, tiered, role(name));
     expect(file).toBe(`.claude/agents/${name}.md`);
     expect(content).toBe(await fixtureFile(file));
   });
 
   it("inherits the session's model for a profile with no model segment", () => {
-    const { content } = agentFile(tiered, { ...role("developer"), model: null });
+    const { content } = agentFile(CLAUDE, tiered, { ...role("developer"), model: null });
     expect(content).toContain("\nmodel: inherit\n");
   });
 
   it("tells a role with no instructions what step it is", () => {
-    const { content } = agentFile(tiered, { ...role("developer"), instructions: null });
+    const { content } = agentFile(CLAUDE, tiered, { ...role("developer"), instructions: null });
     expect(content).toContain("\n\nDo the developer step of the tiered workflow.\n");
   });
 
   it("collapses instructions with several trailing newlines to exactly one", () => {
-    const { content } = agentFile(tiered, {
+    const { content } = agentFile(CLAUDE, tiered, {
       ...role("developer"),
       instructions: "Implement the architect's plan.\n\n\n",
     });
@@ -83,13 +94,13 @@ describe("agentFile", () => {
 
 describe("commandFile", () => {
   it("writes the workflow's steps byte for byte", async () => {
-    const { file, content } = commandFile(tiered);
+    const { file, content } = commandFile(CLAUDE, tiered);
     expect(file).toBe(".claude/commands/tiered.md");
     expect(content).toBe(await fixtureFile(file));
   });
 
   it("names the roles when the workflow has no description", () => {
-    const { content } = commandFile({ ...tiered, description: null });
+    const { content } = commandFile(CLAUDE, { ...tiered, description: null });
     // The fallback carries a colon, which yaml would read as a key, so it is quoted.
     expect(content).toContain(
       'description: "Run the tiered workflow: architect, developer, test-writer, reviewer."',
@@ -98,11 +109,21 @@ describe("commandFile", () => {
 
   it("leaves out the instructions block of a handoff step for a role with none", () => {
     const reviewer = { ...role("reviewer"), instructions: null };
-    const { content } = commandFile({ ...tiered, roles: [reviewer] });
+    const { content } = commandFile(CLAUDE, { ...tiered, roles: [reviewer] });
     expect(content).toContain(
       "1. reviewer (codex:default:native, another agent): run `agn handoff --to codex:default:native`",
     );
     expect(content).not.toContain("Reviewer instructions:");
+  });
+
+  it("hands off from a role on Claude Code when the host is another harness", () => {
+    const host: WorkflowTarget = { harness: "codex", agentsDir: ".x/agents", commandsDir: ".x/c" };
+    const { file, content } = commandFile(host, tiered);
+    expect(file).toBe(".x/c/tiered.md");
+    expect(content).toContain(
+      "2. developer (claude-code:opus:native, another agent): run `agn handoff --to claude-code:opus:native`",
+    );
+    expect(content).toContain("4. reviewer (codex:default:native): use the reviewer subagent.");
   });
 });
 

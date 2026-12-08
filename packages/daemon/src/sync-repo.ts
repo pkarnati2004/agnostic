@@ -10,7 +10,7 @@ import {
   type SyncResponse,
   type SyncWrite,
 } from "@agnostic/core";
-import { mcpTargets } from "@agnostic/registry";
+import { mcpTargets, workflowTargets } from "@agnostic/registry";
 import {
   applySyncPlan,
   type McpSyncPlan,
@@ -26,11 +26,11 @@ import type { DaemonContext } from "./app.js";
 import { resolveWorkflowRoles } from "./workflow-roles.js";
 
 /**
- * Everything one sync writes into `dir`: the two instruction files, the servers of
- * `.ag/mcp.yaml`, and every workflow under `dir`'s own `.ag/workflows/` compiled into Claude Code's
- * agents and commands. All or nothing across the lists, so one file written by hand leaves the
- * whole set as it was. A target whose file is per user sits outside the repo, and those are written
- * last.
+ * Everything one sync writes into `dir`: the two instruction files, the servers of `.ag/mcp.yaml`,
+ * and every workflow under `dir`'s own `.ag/workflows/` compiled into the agents and commands of
+ * each harness whose registry row names a layout. All or nothing across the lists, so one file
+ * written by hand leaves the whole set as it was. A target whose file is per user sits outside the
+ * repo, and those are written last.
  */
 export async function syncRepo(
   ctx: DaemonContext,
@@ -47,9 +47,13 @@ export async function syncRepo(
   const mcpExisting = await readMcpExisting(targets, dir, home);
   // Thrown here, before anything is written: a duplicate Codex table, or a target agn cannot read.
   const mcp = planMcpSync({ config, repoId: repo.id, targets, existing: mcpExisting });
-  const { resolved, roles } = await resolveWorkflowRoles(ctx, repo, workflows);
-  const existing = await readWorkflowExisting(dir, resolved);
-  const workflowWrites = planWorkflowSync({ workflows: resolved, existing }, opts);
+  const layouts = workflowTargets();
+  const { resolved, roles } = await resolveWorkflowRoles(ctx, repo, workflows, layouts);
+  const existing = await readWorkflowExisting(dir, resolved, layouts);
+  const workflowWrites = planWorkflowSync(
+    { workflows: resolved, targets: layouts, existing },
+    opts,
+  );
   const writes = [...instructions, ...mcp.writes, ...workflowWrites];
   if (req.dryRun === true) {
     return { writes, mcp: mcp.rows, roles, applied: false };

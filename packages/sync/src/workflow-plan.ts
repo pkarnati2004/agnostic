@@ -1,47 +1,51 @@
 import { join } from "node:path";
-import { readTextFile, type SyncWrite } from "@agnostic/core";
+import { readTextFile, type SyncWrite, type WorkflowTarget } from "@agnostic/core";
 import { SyncError } from "./error.js";
 import type { PlannedTarget } from "./sync-plan.js";
 import { planWrites } from "./sync-plan.js";
-import { AGENT_HARNESS, agentFile, commandFile, type ResolvedWorkflow } from "./workflow-files.js";
+import { agentFile, commandFile, type ResolvedWorkflow } from "./workflow-files.js";
 
 export type WorkflowSyncInputs = {
   workflows: ResolvedWorkflow[];
+  targets: WorkflowTarget[];
   existing: Record<string, string | null>;
 };
 
-/** Every generated file of every workflow, in workflow order, the agents before the command. */
+/** Per workflow, per target in order: the agent files of the roles on that harness, then its command. */
 export function planWorkflowSync(
   inputs: WorkflowSyncInputs,
   opts: { force: boolean },
 ): SyncWrite[] {
-  return planWrites(workflowTargets(inputs.workflows), inputs.existing, opts);
+  return planWrites(plannedFiles(inputs.workflows, inputs.targets), inputs.existing, opts);
 }
 
 export async function readWorkflowExisting(
   repoPath: string,
   workflows: ResolvedWorkflow[],
+  targets: WorkflowTarget[],
 ): Promise<Record<string, string | null>> {
   const existing: Record<string, string | null> = {};
-  for (const target of workflowTargets(workflows)) {
-    existing[target.file] = await readTextFile(join(repoPath, target.file));
+  for (const planned of plannedFiles(workflows, targets)) {
+    existing[planned.file] = await readTextFile(join(repoPath, planned.file));
   }
   return existing;
 }
 
-function workflowTargets(workflows: ResolvedWorkflow[]): PlannedTarget[] {
+function plannedFiles(workflows: ResolvedWorkflow[], targets: WorkflowTarget[]): PlannedTarget[] {
   assertRolesUnique(workflows);
-  return workflows.flatMap((workflow) => [
-    ...workflow.roles
-      .filter((role) => role.harness === AGENT_HARNESS)
-      .map((role) => agentFile(workflow, role)),
-    commandFile(workflow),
-  ]);
+  return workflows.flatMap((workflow) =>
+    targets.flatMap((target) => [
+      ...workflow.roles
+        .filter((role) => role.harness === target.harness)
+        .map((role) => agentFile(target, workflow, role)),
+      commandFile(target, workflow),
+    ]),
+  );
 }
 
 /**
  * Refused whatever harness each role resolved to, so a repo that syncs today does not fail
- * tomorrow when a recommendation moves one of the two roles onto Claude Code.
+ * tomorrow when a recommendation moves both roles onto the same harness.
  */
 function assertRolesUnique(workflows: ResolvedWorkflow[]): void {
   const owner = new Map<string, string>();
@@ -58,7 +62,7 @@ function assertRolesUnique(workflows: ResolvedWorkflow[]): void {
 
 function roleCollision(role: string, first: string, second: string): SyncError {
   return new SyncError(
-    `role ${role} is declared in workflows ${first} and ${second}, and Claude Code has one .claude/agents/${role}.md`,
+    `role ${role} is declared in workflows ${first} and ${second}, and a role has one agent file per harness`,
     { code: "workflow-role-collision", hint: "Rename one of them." },
   );
 }

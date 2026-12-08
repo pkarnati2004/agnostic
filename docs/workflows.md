@@ -8,7 +8,7 @@ Workflows are optional. A repo with no `.ag/workflows/` folder runs tasks exactl
 
 ```yaml
 # Plan, implement, test and review, each by its own role. `agn sync` compiles this file into
-# Claude Code's .claude/agents/ and .claude/commands/; edit here and run `agn sync` again.
+# .claude/agents/ and .claude/commands/; edit here and run `agn sync` again.
 name: tiered
 description: Plan, implement, test and review, each by its own role.
 roles:
@@ -81,7 +81,7 @@ agn workflow show tiered
 
 ## What `agn sync` writes
 
-`agn sync` compiles every workflow under `.ag/workflows/` into Claude Code's own files. Each role becomes a subagent, and each workflow becomes a slash command that runs the roles in order.
+`agn sync` compiles every workflow under `.ag/workflows/` into agent and command files. Each agent's registry row names the two directories that agent reads them from. Today only Claude Code has them: `.claude/agents/` and `.claude/commands/`. Each role on Claude Code becomes a subagent, and each workflow becomes a slash command that runs the roles in order.
 
 For the tiered workflow above, with `architect` resolved to `claude-code:fable:native`, `developer` to `claude-code:opus:native`, `test-writer` to `claude-code:sonnet:native`, and `reviewer` pinned to `codex:default:native`:
 
@@ -125,7 +125,7 @@ When the last step is done, report each step's result in one line, then the last
 
 `model` is the model segment of the profile the role resolved to, in the words Claude Code's own `model:` field takes: `fable`, `opus`, `sonnet`, `haiku` or a full model name. A profile with no model segment, such as `claude-code:default:native`, writes `model: inherit`, and the role runs on whatever model the session is already on. The command's `description` is the workflow's, or the role names when the file has none.
 
-A role on another agent - Codex, Pi, OpenCode, anything but Claude Code - has no subagent file. Its step runs `agn handoff --to <profile>` instead. The handoff ends the Claude Code session and starts the next agent in the same worktree, with a note carrying that role's instructions, what the earlier steps did, and the steps that remain.
+A role on another agent - Codex, Pi, OpenCode, any agent whose registry row names no agent directory - has no subagent file. Its step runs `agn handoff --to <profile>` instead. The handoff ends the Claude Code session and starts the next agent in the same worktree, with a note carrying that role's instructions, what the earlier steps did, and the steps that remain.
 
 Claude Code runs the steps. agn compiles the files and starts nothing: no stage transitions, no retries, no failure handling. If a step fails, the session says so and you decide.
 
@@ -135,10 +135,10 @@ Claude Code runs the steps. agn compiles the files and starts nothing: no stage 
 wrote .claude/agents/architect.md
 wrote .claude/commands/tiered.md
 tiered/architect: claude-code:fable:native (recommended for research)
-tiered/reviewer: codex:default:native (pinned)
+tiered/reviewer: codex:default:native (pinned; Codex CLI reads no agent files, so its step runs agn handoff)
 ```
 
-One line per role, after the files. `pinned` is the `profile:` the workflow file names. `recommended for <class>` is the recommender's pick for a role with no pin, made from the profiles available on this machine when the sync ran. `replaced` is a pin agn could not use:
+One line per role, after the files. `pinned` is the `profile:` the workflow file names. `recommended for <class>` is the recommender's pick for a role with no pin, made from the profiles available on this machine when the sync ran. A role on an agent with no agent directory ends with `<agent> reads no agent files, so its step runs agn handoff`. `agn sync --json` carries the same facts on each role as `agentFile`, the file written or `null`, and `skipped`, the reason or `null`. `replaced` is a pin agn could not use:
 
 ```
 tiered/reviewer: claude-code:opus:native (pin codex:default:native replaced: codex:default:native is not a profile on this machine; recommended for review)

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { HarnessId } from "@agnostic/core";
+import type { HarnessId, WorkflowTarget } from "@agnostic/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generatedHeader } from "./generated-header.js";
 import { agentFile, type ResolvedRole, type ResolvedWorkflow } from "./workflow-files.js";
@@ -24,14 +24,26 @@ function workflow(name: string, roles: ResolvedRole[]): ResolvedWorkflow {
   return { name, description: null, roles };
 }
 
+const CLAUDE: WorkflowTarget = {
+  harness: "claude-code",
+  agentsDir: ".claude/agents",
+  commandsDir: ".claude/commands",
+};
+const CODEX: WorkflowTarget = {
+  harness: "codex",
+  agentsDir: ".codex/agents",
+  commandsDir: ".codex/c",
+};
+
 const TIERED = workflow("tiered", [role("developer"), role("reviewer", "codex")]);
 
 function plan(
   workflows: ResolvedWorkflow[],
   existing: Record<string, string | null> = {},
   force = false,
+  targets: WorkflowTarget[] = [CLAUDE],
 ) {
-  return planWorkflowSync({ workflows, existing }, { force }).map(
+  return planWorkflowSync({ workflows, targets, existing }, { force }).map(
     (write) => `${write.action} ${write.file}${write.reason === null ? "" : ` (${write.reason})`}`,
   );
 }
@@ -46,15 +58,42 @@ describe("planWorkflowSync", () => {
     ]);
   });
 
+  it("writes one command per target, each with that host's own subagent and handoff steps", () => {
+    const writes = planWorkflowSync(
+      { workflows: [TIERED], targets: [CLAUDE, CODEX], existing: {} },
+      { force: false },
+    );
+    expect(writes.map((write) => write.file)).toEqual([
+      ".claude/agents/developer.md",
+      ".claude/commands/tiered.md",
+      ".codex/agents/reviewer.md",
+      ".codex/c/tiered.md",
+    ]);
+    const claude = writes[1]?.content ?? "";
+    const codex = writes[3]?.content ?? "";
+    expect(claude).toContain(
+      "1. developer (claude-code:sonnet:native): use the developer subagent.",
+    );
+    expect(claude).toContain("2. reviewer (codex:sonnet:native, another agent): run `agn handoff");
+    expect(codex).toContain(
+      "1. developer (claude-code:sonnet:native, another agent): run `agn handoff",
+    );
+    expect(codex).toContain("2. reviewer (codex:sonnet:native): use the reviewer subagent.");
+  });
+
+  it("writes no workflow file when no harness has a layout", () => {
+    expect(plan([TIERED], {}, false, [])).toEqual([]);
+  });
+
   it("refuses one role name declared by two workflows", () => {
     expect(() => plan([TIERED, workflow("audit", [role("developer")])])).toThrowError(
-      /role developer is declared in workflows tiered and audit/,
+      /role developer is declared in workflows tiered and audit, and a role has one agent file per harness/,
     );
   });
 
   it("leaves a file it already wrote alone, and rewrites one edited under its header", () => {
     const file = ".claude/agents/developer.md";
-    const mine = agentFile(TIERED, role("developer")).content;
+    const mine = agentFile(CLAUDE, TIERED, role("developer")).content;
     expect(plan([TIERED], { [file]: mine })).toContain(`unchanged ${file}`);
     expect(plan([TIERED], { [file]: `${HEADER}\nedited\n` })).toContain(`update ${file}`);
   });
@@ -94,7 +133,7 @@ describe("readWorkflowExisting", () => {
   it("reads every target of every workflow, null for the ones not there yet", async () => {
     await mkdir(join(repo, ".claude/agents"), { recursive: true });
     await writeFile(join(repo, ".claude/agents/developer.md"), "mine\n", "utf8");
-    expect(await readWorkflowExisting(repo, [TIERED])).toEqual({
+    expect(await readWorkflowExisting(repo, [TIERED], [CLAUDE])).toEqual({
       ".claude/agents/developer.md": "mine\n",
       ".claude/commands/tiered.md": null,
     });
