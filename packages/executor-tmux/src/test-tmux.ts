@@ -85,7 +85,8 @@ async function socketsUnder(tmuxTmpdir: string): Promise<string[]> {
 
 async function assertTmuxInstalled(): Promise<void> {
   try {
-    await run("tmux", ["-V"], { timeoutMs: 3_000 });
+    // Generous: a full test run alongside a build can take seconds to start any process.
+    await run("tmux", ["-V"], { timeoutMs: 15_000 });
   } catch (cause) {
     throw new Error(
       "these tests need tmux 3.2 or newer: install it with `brew install tmux` (macOS) or `apt install tmux` (Linux)",
@@ -98,7 +99,7 @@ async function assertTmuxInstalled(): Promise<void> {
 export async function waitFor(
   what: string,
   check: () => Promise<boolean> | boolean,
-  timeoutMs = 5_000,
+  timeoutMs = 15_000,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

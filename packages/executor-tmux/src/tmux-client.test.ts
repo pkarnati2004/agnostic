@@ -11,12 +11,22 @@ import {
   listSessions,
   parsePaneValue,
   sessionName,
+  type TmuxClient,
   taskIdFromSession,
   tmuxVersion,
 } from "./tmux-client.js";
 
 let tmux: TestTmux;
 let stubDir: string;
+const STUB_CEILING_MS = 20_000;
+
+/** A stub is a shell script, and a loaded machine can take longer than a read's 3s to start one. */
+function patient(client: TmuxClient): TmuxClient {
+  return {
+    socket: client.socket,
+    run: (args, opts) => client.run(args, { timeoutMs: STUB_CEILING_MS, ...opts }),
+  };
+}
 
 /** A `tmux` on PATH that records its argv and answers whatever the test asked it to. */
 async function stubClient(body: string) {
@@ -28,14 +38,15 @@ async function stubClient(body: string) {
   );
   await chmod(script, 0o755);
   const configFile = join(dir, "tmux.conf");
+  const client = createTmuxClient({
+    socketName: "agn-stub",
+    env: { PATH: dir, TMUX: "/tmp/leak,1,0" },
+    configFile,
+  });
   return {
     dir,
     configFile,
-    client: createTmuxClient({
-      socketName: "agn-stub",
-      env: { PATH: dir, TMUX: "/tmp/leak,1,0" },
-      configFile,
-    }),
+    client: patient(client),
     argv: () => readFile(join(dir, "argv"), "utf8"),
   };
 }
@@ -59,7 +70,9 @@ describe("createTmuxClient", () => {
 
   it("leaves the user's own server on the user's own config", async () => {
     const stub = await stubClient("exit 0");
-    const user = createTmuxClient({ socketName: null, env: { PATH: stub.dir }, configFile: null });
+    const user = patient(
+      createTmuxClient({ socketName: null, env: { PATH: stub.dir }, configFile: null }),
+    );
     await user.run(["list-sessions"]);
     expect(await stub.argv()).toBe("-u list-sessions\n");
   });
