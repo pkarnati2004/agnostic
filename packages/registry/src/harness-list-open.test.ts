@@ -55,6 +55,7 @@ describe("an open harness id", () => {
       limitSource: null,
       worktreeTrust: null,
       mcp: null,
+      workflowFiles: null,
       headlessDetect: null,
       tier: 2,
     });

@@ -5,9 +5,11 @@ import {
   type RoleResolution,
   type Workflow,
   type WorkflowRole,
+  type WorkflowTarget,
 } from "@agnostic/core";
 import { recommend } from "@agnostic/recommender";
-import type { ResolvedRole, ResolvedWorkflow } from "@agnostic/sync";
+import { harnessIdentity } from "@agnostic/registry";
+import { agentFilePath, type ResolvedRole, type ResolvedWorkflow } from "@agnostic/sync";
 import type { DaemonContext } from "./app.js";
 import { buildRecommendInput } from "./recommend-input.js";
 
@@ -20,6 +22,7 @@ export async function resolveWorkflowRoles(
   ctx: DaemonContext,
   repo: Repo,
   workflows: Workflow[],
+  targets: WorkflowTarget[],
 ): Promise<{ resolved: ResolvedWorkflow[]; roles: RoleResolution[] }> {
   const profiles = (await ctx.detection.current()).profiles;
   const resolved: ResolvedWorkflow[] = [];
@@ -28,7 +31,7 @@ export async function resolveWorkflowRoles(
     const rows: ResolvedRole[] = [];
     for (const role of workflow.roles) {
       const resolution = await resolveRole(ctx, repo, workflow, role, profiles);
-      roles.push(resolution);
+      roles.push({ ...resolution, ...agentFileOf(role.name, resolution.harness, targets) });
       // `role.profile` is the pin, which the resolved profile replaces whether it was used or not.
       rows.push({ ...role, profile: resolution.profile, ...parsed(resolution.profile) });
     }
@@ -37,13 +40,27 @@ export async function resolveWorkflowRoles(
   return { resolved, roles };
 }
 
+/** A harness with no layout still runs the role: the command's step for it hands off. */
+function agentFileOf(
+  role: string,
+  harness: ResolvedRole["harness"],
+  targets: WorkflowTarget[],
+): Pick<RoleResolution, "agentFile" | "skipped"> {
+  const target = targets.find((candidate) => candidate.harness === harness);
+  if (target === undefined) {
+    const skipped = `${harnessIdentity(harness).name} reads no agent files, so its step runs agn handoff`;
+    return { agentFile: null, skipped };
+  }
+  return { agentFile: agentFilePath(target, role), skipped: null };
+}
+
 async function resolveRole(
   ctx: DaemonContext,
   repo: Repo,
   workflow: Workflow,
   role: WorkflowRole,
   profiles: Profile[],
-): Promise<RoleResolution> {
+): Promise<Omit<RoleResolution, "agentFile" | "skipped">> {
   const row = { workflow: workflow.name, role: role.name, class: role.class, pinned: role.profile };
   const unusable = role.profile === null ? null : whyUnusable(role.profile, profiles);
   if (role.profile !== null && unusable === null) {

@@ -52,3 +52,4 @@ export {
 } from "./model-list-parsers.js";
 export { type ModelListResult, probeModels } from "./probe-models.js";
 export { type PlanChoice, resolvePlan } from "./resolve-plan.js";
+export { workflowTargets } from "./workflow-targets.js";

@@ -32,10 +32,12 @@ From `mcp.yaml`, it writes each agent's own MCP configuration ([MCP](mcp.md)):
 
 Codex's servers go in a per-repo block of `~/.codex/config.toml`, which is outside the repo and is not committed.
 
-From each workflow under `.ag/workflows/`, it writes Claude Code's own two file kinds ([workflows](workflows.md)):
+From each workflow under `.ag/workflows/`, it writes two file kinds into the directories each agent's registry row names ([workflows](workflows.md)). Today only Claude Code has them:
 
-- `.claude/agents/<role>.md` - one subagent per role, with that role's model and instructions.
+- `.claude/agents/<role>.md` - one subagent per role on Claude Code, with that role's model and instructions.
 - `.claude/commands/<workflow>.md` - the workflow as a slash command, the roles as ordered steps.
+
+A role on an agent with no agent directory gets no file. Its line in the sync output ends with `<agent> reads no agent files, so its step runs agn handoff`.
 
 The two instruction files start with the same first line:
 

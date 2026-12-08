@@ -437,6 +437,14 @@ test "$(grep -c "^wrote " "$WORK/sync-pinned.txt")" -eq 2
 grep -qx "model: inherit" "$WORK/wfrepo/.claude/agents/fixer.md"
 grep -q "^1. fixer (claude-code:default:native): use the fixer subagent.$" \
   "$WORK/wfrepo/.claude/commands/pinned.md"
+# Every role here is on Claude Code, so each names the agent file it compiled to and none is skipped.
+agx sync --repo "$WORK/wfrepo" --json > "$WORK/sync-pinned.json"
+"$NODE" -e '
+  const { roles } = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const fixer = roles.find((r) => r.workflow === "pinned" && r.role === "fixer");
+  if (!roles.every((r) => r.agentFile !== null && r.skipped === null)) process.exit(1);
+  if (fixer?.agentFile !== ".claude/agents/fixer.md") process.exit(1);
+' "$WORK/sync-pinned.json"
 
 # A pin no profile on this machine answers to is reported and replaced, and the replacement is on
 # Claude Code, so the reviewer stays a subagent rather than a handoff.

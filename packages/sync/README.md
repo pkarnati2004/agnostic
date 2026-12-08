@@ -11,9 +11,9 @@ creates, and what `agn sync` renders from `instructions.md`, from `mcp.yaml` and
   `~/.codex/config.toml` (`mcp-claude.ts`, `mcp-opencode.ts`, `mcp-codex.ts`, `mcp-plan.ts`). agn
   owns the entries it names and nothing else: the two JSON files are merged by entry name, and the
   Codex block is bounded by markers.
-- A workflow's roles render to Claude Code's `.claude/agents/<role>.md` and
-  `.claude/commands/<workflow>.md` (`workflow-files.ts`, `workflow-plan.ts`). The roles arrive
-  resolved to profiles: picking one is the daemon's job, not this package's.
+- A workflow's roles render to `<agentsDir>/<role>.md` and `<commandsDir>/<workflow>.md` for each
+  `WorkflowTarget` the caller passes (`workflow-files.ts`, `workflow-plan.ts`). The roles arrive
+  resolved to profiles, and the targets come from the registry: both are the daemon's job.
 - The header marks a file as agn's - on line 1, or on the first line under a front-matter block. A
   target without it is overwritten only when it already holds what sync would write below it;
   otherwise the plan says `conflict`.

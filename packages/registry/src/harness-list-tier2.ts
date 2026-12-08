@@ -77,6 +77,7 @@ export function tier2Definition(source: Tier2Source): HarnessDefinition {
     limitSource: null,
     worktreeTrust: null,
     mcp: null,
+    workflowFiles: null,
     headlessDetect: null,
     tier: 2,
   };

@@ -184,6 +184,7 @@ export function familyDefinition(source: FamilySource): HarnessDefinition {
     limitSource: null,
     worktreeTrust: null,
     mcp: null,
+    workflowFiles: null,
     headlessDetect: null,
     tier: 1,
   };

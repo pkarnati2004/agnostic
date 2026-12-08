@@ -20,6 +20,7 @@ describe("the seven fields shared code dispatches on", () => {
       limitSource: "statusline",
       usageSource: { kind: "transcripts", dir: ".claude/projects" },
       mcp: { file: ".mcp.json", scope: "repo", syntax: "mcp-json" },
+      workflowFiles: { agentsDir: ".claude/agents", commandsDir: ".claude/commands" },
       headlessDetect: { kind: "flag", flags: ["-p", "--print", "--output-format"] },
     });
     expect(row("codex")).toMatchObject({
@@ -28,6 +29,7 @@ describe("the seven fields shared code dispatches on", () => {
       limitSource: "rollout",
       usageSource: { kind: "transcripts", dir: ".codex/sessions" },
       mcp: { file: ".codex/config.toml", scope: "user", syntax: "codex-toml" },
+      workflowFiles: null,
       headlessDetect: { kind: "subcommand", name: "exec" },
     });
     expect(row("pi")).toMatchObject({ mark: "\u03c0", vendor: null, mcp: null });

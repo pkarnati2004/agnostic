@@ -6,5 +6,5 @@ export { type McpExisting, readMcpExisting } from "./mcp-files.js";
 export { type McpSyncPlan, type McpUserWrite, planMcpSync } from "./mcp-plan.js";
 export { applySyncPlan, readSyncInputs, writeTextFile } from "./sync-files.js";
 export { planSync, type SyncInputs } from "./sync-plan.js";
-export type { ResolvedRole, ResolvedWorkflow } from "./workflow-files.js";
+export { agentFilePath, type ResolvedRole, type ResolvedWorkflow } from "./workflow-files.js";
 export { planWorkflowSync, readWorkflowExisting } from "./workflow-plan.js";

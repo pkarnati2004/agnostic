@@ -1,4 +1,4 @@
-import type { LimitSource, McpTargetFile, Plan, Route } from "@agnostic/core";
+import type { LimitSource, McpTargetFile, Plan, Route, WorkflowTarget } from "@agnostic/core";
 import type { HarnessIdentity } from "./harness-identity.js";
 
 export type Tier = 1 | 2;
@@ -105,6 +105,8 @@ export type HarnessDefinition = HarnessIdentity & {
   worktreeTrust: WorktreeTrust | null;
   /** The file this harness reads MCP servers from; null for one that reads none. */
   mcp: Omit<McpTargetFile, "harness"> | null;
+  /** Where this harness reads the files a workflow compiles to; null for one that reads none. */
+  workflowFiles: Omit<WorkflowTarget, "harness"> | null;
   headlessDetect: HeadlessDetect | null;
   tier: Tier;
 };

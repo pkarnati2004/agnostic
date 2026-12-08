@@ -1,7 +1,8 @@
 import type { Profile, Workflow, WorkflowRole } from "@agnostic/core";
+import { workflowTargets } from "@agnostic/registry";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Detection } from "./detection-cache.js";
-import { fixtureCatalog, fixtureDetection } from "./test-detection.js";
+import { fixtureCatalog, fixtureDetection, fixtureProfile } from "./test-detection.js";
 import { recommendContext } from "./test-recommend-context.js";
 import { resolveWorkflowRoles } from "./workflow-roles.js";
 
@@ -29,7 +30,7 @@ function tiered(...roles: WorkflowRole[]): Workflow {
 async function resolve(detection: Detection, workflows: Workflow[]) {
   const { ctx, repo, ledger, close } = await recommendContext(detection, await fixtureCatalog());
   cleanup = close;
-  const answer = await resolveWorkflowRoles(ctx, repo, workflows);
+  const answer = await resolveWorkflowRoles(ctx, repo, workflows, workflowTargets());
   return { ...answer, ledger };
 }
 
@@ -90,6 +91,25 @@ describe("resolveWorkflowRoles", () => {
       harness: "claude-code",
       via: "replaced",
       reason: `${pin} is not a profile on this machine`,
+    });
+  });
+
+  it("gives a role on a harness with no layout no agent file, and says why", async () => {
+    const pin = "codex:default:native";
+    const detection = fixtureDetection(["sonnet-4.5"], ["claude-code", "codex"]);
+    const withCodex = {
+      ...detection,
+      profiles: [...detection.profiles, fixtureProfile(null, { harness: "codex" })],
+    };
+    const { roles } = await resolve(withCodex, [
+      tiered(role(), role({ name: "reviewer", class: "review", profile: pin })),
+    ]);
+    expect(roles[0]).toMatchObject({ agentFile: ".claude/agents/developer.md", skipped: null });
+    expect(roles[1]).toMatchObject({
+      profile: pin,
+      via: "pinned",
+      agentFile: null,
+      skipped: "Codex CLI reads no agent files, so its step runs agn handoff",
     });
   });
 

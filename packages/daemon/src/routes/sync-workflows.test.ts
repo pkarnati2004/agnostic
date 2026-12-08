@@ -6,7 +6,7 @@ import { generatedHeader } from "@agnostic/sync";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Detection } from "../detection-cache.js";
 import { createTestDaemon, type TestDaemon } from "../test-daemon.js";
-import { fixtureDetection } from "../test-detection.js";
+import { fixtureDetection, fixtureProfile } from "../test-detection.js";
 
 // The plain CLAUDE.md/AGENTS.md half of this route lives in sync.test.ts, which shares this
 // file's shape (post, repoWithClaudeMd, read, sync) but not its module, to stay under the file cap.
@@ -228,6 +228,27 @@ describe("POST /repos/:id/sync with workflows", () => {
         reason: `${pin} is not available (not logged in, or no key)`,
       }),
     ]);
+  });
+
+  it("writes no agent file for a role on a harness with no layout, and hands off to it", async () => {
+    const pin = "codex:default:native";
+    const detection = fixtureDetection(["sonnet-4.5"], ["claude-code", "codex"]);
+    const profiles = [...detection.profiles, fixtureProfile(null, { harness: "codex" })];
+    await daemon.close();
+    daemon = await createTestDaemon({ detect: () => Promise.resolve({ ...detection, profiles }) });
+    const pair = `name: pair\nroles:\n  - name: fixer\n    class: implement\n    profile: claude-code:sonnet-4.5:native\n  - name: checker\n    class: review\n    profile: ${pin}\n`;
+    const body = await sync(await repoWithWorkflow({ pair }));
+    const files = body.writes.map((write) => write.file);
+    expect(files.filter((file) => file.includes("checker"))).toEqual([]);
+    expect(
+      body.roles.map(({ role, agentFile, skipped }) => ({ role, agentFile, skipped })),
+    ).toEqual([
+      { role: "fixer", agentFile: ".claude/agents/fixer.md", skipped: null },
+      { role: "checker", agentFile: null, skipped: expect.stringContaining("Codex CLI reads no") },
+    ]);
+    expect(files).toContain(".claude/agents/fixer.md");
+    const command = body.writes.find((write) => write.file === ".claude/commands/pair.md");
+    expect(command?.content).toContain(`run \`agn handoff --to ${pin}\``);
   });
 
   it("compiles the workflows of a repo that has no instructions.md", async () => {

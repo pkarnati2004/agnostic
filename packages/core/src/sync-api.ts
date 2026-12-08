@@ -10,8 +10,8 @@ export type SyncAction = "create" | "update" | "unchanged" | "conflict";
 /**
  * `content` is what sync would write, whatever the action; `reason` is set for some of them.
  * `file` is any path relative to the repo root: the two instruction files, the MCP configs
- * `.mcp.json` and `opencode.json`, and a workflow's `.claude/agents/<role>.md` and
- * `.claude/commands/<workflow>.md`.
+ * `.mcp.json` and `opencode.json`, and a workflow's agent and command files in the dirs its
+ * `WorkflowTarget` names.
  */
 export type SyncWrite = {
   file: string;
@@ -33,6 +33,9 @@ export type McpTargetFile = {
   scope: "repo" | "user";
   syntax: McpSyntax;
 };
+
+/** Where one harness reads a workflow's agent and command files; both dirs relative to the repo root. */
+export type WorkflowTarget = { harness: HarnessId; agentsDir: string; commandsDir: string };
 
 /**
  * One server against one harness. `written` covers create and update; `unchanged` is an entry
@@ -61,6 +64,10 @@ export type RoleResolution = {
   via: "pinned" | "recommended" | "replaced";
   /** Why a pin was not used; null unless `via` is replaced. */
   reason: string | null;
+  /** The subagent file this role compiled to; null when its harness has no `WorkflowTarget`. */
+  agentFile: string | null;
+  /** Why `agentFile` is null, printed on the role line; null otherwise. */
+  skipped: string | null;
 };
 
 export const SyncRequestSchema = z.strictObject({
