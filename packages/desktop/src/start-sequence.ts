@@ -5,6 +5,8 @@ import { daemonArgv, daemonEnv, type EnsureResult, type ensureDaemon } from "./d
 import { redact } from "./shell-log.js";
 import type { StatusState } from "./status-page.js";
 
+type EnsureVia = Extract<EnsureResult, { kind: "running" }>["via"];
+
 export type ShellPage = { kind: "workspace"; url: string } | { kind: "status"; state: StatusState };
 
 export type StartDeps = {
@@ -27,13 +29,13 @@ export async function nextPage(deps: StartDeps): Promise<ShellPage> {
   deps.log(
     `start: home ${home}, env from the ${source === "fallback" ? "fallback" : "login shell"}`,
   );
-  const result = await ensure(deps, paths, daemonEnv(env, home));
+  const result = await ensure(deps, paths, daemonEnv(env, home), env.HOME ?? homedir());
   if (result.kind !== "running") {
     deps.log(`start: daemon ${result.kind}`);
     return { kind: "status", state: result };
   }
   const { port, pid } = result.info;
-  deps.log(`start: ${result.reused ? "reused" : "started"} agnd pid ${pid} on port ${port}`);
+  deps.log(`start: ${startedLine(result.via, `agnd pid ${pid} on port ${port}`)}`);
   const baseUrl = `http://127.0.0.1:${port}`;
   let token = "";
   try {
@@ -52,6 +54,18 @@ export async function nextPage(deps: StartDeps): Promise<ShellPage> {
   return { kind: "workspace", url: `${baseUrl}/ui#token=${token}` };
 }
 
+/** What the log says for each way the daemon came up; `via service` is launchd or systemd. */
+function startedLine(via: EnsureVia, daemon: string): string {
+  switch (via) {
+    case "reused":
+      return `reused ${daemon}`;
+    case "spawned":
+      return `spawned ${daemon}`;
+    case "service":
+      return `started ${daemon} via service`;
+  }
+}
+
 /** `agn` in a terminal reads AGNOSTIC_HOME, else ~/.agnostic, from the same env the app captured. */
 export function homeFor(env: Record<string, string>): string {
   const override = env.AGNOSTIC_HOME;
@@ -62,9 +76,10 @@ async function ensure(
   deps: StartDeps,
   paths: AgnosticPaths,
   env: Record<string, string>,
+  userHome: string,
 ): Promise<EnsureResult> {
   try {
-    return await deps.ensureDaemon({ paths, argv: daemonArgv(deps.appRoot), env });
+    return await deps.ensureDaemon({ paths, argv: daemonArgv(deps.appRoot), env, userHome });
   } catch (cause) {
     deps.log(`start: agnd could not be spawned: ${errorMessage(cause)}`);
     return { kind: "failed", logFile: join(paths.logs, "agnd.log") };

@@ -48,6 +48,22 @@ describe("agn daemon", () => {
     expect(connects).toBe(0);
   });
 
+  it("passes install with --dry-run and --port through in order", async () => {
+    const result = await agn(["daemon", "install", "--dry-run", "--port", "7500"]);
+    expect(result.out).toEqual(["agnd-stub install --dry-run --port 7500"]);
+    expect(result.code).toBe(0);
+  });
+
+  it("passes uninstall through and exits with the daemon's refusal code", async () => {
+    const result = await agn(["daemon", "uninstall"], {
+      AGND_STUB_EXIT: "1",
+      AGND_STUB_STDERR: "agnd: agnd is not installed as a login service",
+    });
+    expect(result.out).toEqual(["agnd-stub uninstall"]);
+    expect(result.err).toEqual(["agnd: agnd is not installed as a login service"]);
+    expect(result.code).toBe(1);
+  });
+
   it("rejects --json, which only data commands answer", async () => {
     const result = await agn(["daemon", "status", "--json"]);
     expect(result.code).toBe(2);

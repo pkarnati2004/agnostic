@@ -5,7 +5,7 @@ import { nextPage, type StartDeps } from "./start-sequence.js";
 
 const TOKEN = "fixture-token-0123456789";
 const INFO = { pid: 4242, port: 7555, startedAt: "2026-11-01T00:00:00.000Z" };
-const RUNNING: EnsureResult = { kind: "running", info: INFO, reused: false };
+const RUNNING: EnsureResult = { kind: "running", info: INFO, via: "spawned" };
 
 function deps(overrides: {
   ensure?: EnsureResult | Error;
@@ -56,6 +56,20 @@ describe("nextPage", () => {
     expect(lines.join("\n")).not.toContain(TOKEN);
   });
 
+  it("logs whether agnd was reused, spawned or started via the service", async () => {
+    const said: string[] = [];
+    for (const via of ["reused", "spawned", "service"] as const) {
+      const { built, lines } = deps({ ensure: { kind: "running", info: INFO, via } });
+      await nextPage(built);
+      said.push(lines.find((line) => line.includes("agnd pid")) ?? "");
+    }
+    expect(said).toEqual([
+      "start: reused agnd pid 4242 on port 7555",
+      "start: spawned agnd pid 4242 on port 7555",
+      "start: started agnd pid 4242 on port 7555 via service",
+    ]);
+  });
+
   it("spawns under the captured home with ELECTRON_RUN_AS_NODE set", async () => {
     const { built, ensure } = deps({ env: { HOME: "/Users/dev", PATH: "/usr/bin" } });
     await nextPage(built);
@@ -63,6 +77,7 @@ describe("nextPage", () => {
       expect.objectContaining({
         paths: expect.objectContaining({ home: "/Users/dev/.agnostic" }),
         argv: [process.execPath, "/app/agnd/agnd.js", "run"],
+        userHome: "/Users/dev",
         env: {
           HOME: "/Users/dev",
           PATH: "/usr/bin",

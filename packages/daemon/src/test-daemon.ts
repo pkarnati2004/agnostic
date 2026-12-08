@@ -27,6 +27,7 @@ import {
   fixtureDetection,
   fixtureEditors,
   launchDetection,
+  NO_SERVICE,
 } from "./test-detection.js";
 import { idleExecutor } from "./test-idle-executor.js";
 import { createLaunchEnv, type LaunchEnv } from "./test-launch-env.js";
@@ -197,6 +198,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     // test depends on what `tmux -V` says on the machine running the suite.
     tmuxVersion: () =>
       launch === null ? Promise.resolve({ version: "3.4", ok: true }) : readTmuxVersion(launch.env),
+    service: () => Promise.resolve(NO_SERVICE),
     verdicts,
     home: userHome,
     catalog: createCatalogStore({

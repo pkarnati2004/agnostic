@@ -63,6 +63,13 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
     named: [],
     planOptions: planOptions(),
     tmuxConfigStale: false,
+    service: {
+      platform: "launchd",
+      installed: false,
+      file: null,
+      loaded: false,
+      runsThisDaemon: false,
+    },
     keys: [],
     tmux: { version: "3.4", ok: true },
     ...over,

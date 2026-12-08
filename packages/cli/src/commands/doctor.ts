@@ -1,4 +1,11 @@
-import type { DoctorResponse, HarnessReport, LimitCapture, ToolReport } from "@agnostic/core";
+import {
+  type DoctorResponse,
+  type HarnessReport,
+  type LimitCapture,
+  type ServiceReport,
+  serviceName,
+  type ToolReport,
+} from "@agnostic/core";
 import { Command } from "commander";
 import { type CliContext, writeJson } from "../context.js";
 import { type Column, renderTable } from "../table.js";
@@ -61,6 +68,7 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
   for (const tool of response.tools) {
     ctx.io.out(toolLine(tool));
   }
+  ctx.io.out(serviceLine(response.service));
   ctx.io.out(`profiles: ${response.profiles.length} available (agn profiles)`);
   if (verbose || pathExplainsAGap(response)) {
     ctx.io.out(`PATH: ${response.pathVar}`);
@@ -146,6 +154,24 @@ function toolLine(tool: ToolReport): string {
     return `tools: ${tool.tool} ${NOT_INSTALLED}`;
   }
   return `tools: ${tool.tool} ${tool.version ?? "-"} (${tool.login})`;
+}
+
+/** Whether agnd starts at login, and whether the daemon answering is the one the service runs. */
+function serviceLine(service: ServiceReport): string {
+  if (service.platform === null) {
+    return "service: not available on this system";
+  }
+  if (!service.installed) {
+    return "service: not installed (agn daemon install starts agnd at login)";
+  }
+  const name = `${service.platform} ${serviceName(service.platform)}`;
+  if (service.reason !== undefined) {
+    return `service: ${name}, unknown (${service.reason})`;
+  }
+  if (!service.loaded) {
+    return `service: ${name}, not loaded`;
+  }
+  return `service: ${name}, loaded, ${service.runsThisDaemon ? "" : "not "}running this daemon`;
 }
 
 /** Where this agent's tokens come from, or that nothing on the machine records them. */

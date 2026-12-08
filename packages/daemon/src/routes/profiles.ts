@@ -51,6 +51,7 @@ export function profileRoutes(ctx: DaemonContext): Hono {
         tmuxConfigStale: await ctx.tmuxConfigStale(),
         keys: keyReports(ctx.env),
         tmux: await ctx.tmuxVersion(),
+        service: await ctx.service(),
       };
       return c.json(body);
     });
