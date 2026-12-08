@@ -39,6 +39,7 @@ describe("writeDaemonConfig", () => {
       terminal: PAGE_MONO,
       catalogStaleDays: 7,
       specFirst: false,
+      memory: { path: null },
     });
   });
 
@@ -84,6 +85,25 @@ describe("writeDaemonConfig", () => {
     expect(body).not.toContain("plans");
     expect(body).not.toContain("catalog_stale_days");
     expect(body).not.toContain("spec_first");
+    expect(body).not.toContain("memory");
+  });
+
+  it("writes the memory folder when set, and a null removes the key and keeps the rest", async () => {
+    const paths = agnosticPaths(home);
+    await writeFile(paths.config, "editor: cursor\nspec_first: true\n");
+    await writeDaemonConfig(paths, { memory: { path: "/Users/me/notes" } });
+    expect(await readFile(paths.config, "utf8")).toContain("memory:\n  path: /Users/me/notes\n");
+
+    await writeDaemonConfig(paths, { editor: null });
+    expect(await readDaemonConfig(paths)).toMatchObject({ memory: { path: "/Users/me/notes" } });
+
+    await writeDaemonConfig(paths, { editor: "cursor", memory: { path: null } });
+    expect(await readFile(paths.config, "utf8")).not.toContain("memory");
+    expect(await readDaemonConfig(paths)).toMatchObject({
+      editor: "cursor",
+      specFirst: true,
+      memory: { path: null },
+    });
   });
 
   it("merges the stale window and the spec default, and leaves either at its default unwritten", async () => {

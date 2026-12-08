@@ -32,6 +32,7 @@ describe("readDaemonConfig", () => {
       terminal: PAGE_MONO,
       catalogStaleDays: 7,
       specFirst: false,
+      memory: { path: null },
     });
   });
 
@@ -49,6 +50,7 @@ describe("readDaemonConfig", () => {
       terminal: PAGE_MONO,
       catalogStaleDays: 7,
       specFirst: false,
+      memory: { path: null },
     });
   });
 
@@ -201,5 +203,17 @@ describe("readDaemonConfig", () => {
     await writeFile(paths.config, "appearance:\n  colour: ink\n");
     const unknown = await readDaemonConfig(paths).catch((cause: unknown) => cause);
     expect((unknown as ConfigError).message).toContain("colour");
+  });
+
+  it("reads the memory folder, and refuses a relative one or a key under memory nothing reads", async () => {
+    const paths = agnosticPaths(home);
+    await writeFile(paths.config, "memory:\n  path: /Users/me/notes\n");
+    expect(await readDaemonConfig(paths)).toMatchObject({ memory: { path: "/Users/me/notes" } });
+
+    await writeFile(paths.config, "memory:\n  path: notes\n");
+    await expect(readDaemonConfig(paths)).rejects.toBeInstanceOf(ConfigError);
+
+    await writeFile(paths.config, "memory:\n  folder: /x\n");
+    await expect(readDaemonConfig(paths)).rejects.toBeInstanceOf(ConfigError);
   });
 });

@@ -435,6 +435,32 @@ grep -q "^- \[ \] the flag prints a line per step$" "$WORK/runrepo/.ag/tasks/$SP
 agx stop "$SPEC_TASK" | grep -q "^stopped $SPEC_TASK"
 agx clean "$SPEC_TASK" | grep -q "^cleaned $SPEC_TASK"
 
+echo "smoke: agn memory init is idempotent and adds only what is missing"
+# Every path under a folder with its mtime, sorted: the same output means nothing was touched.
+snap() { node -e "const fs=require('fs'),p=require('path');const w=d=>fs.readdirSync(d).sort().flatMap(n=>{const f=p.join(d,n),s=fs.statSync(f);return [f+' '+s.mtimeMs,...(s.isDirectory()?w(f):[])]});console.log(w(process.argv[1]).join('\\n'))" "$1"; }
+# Always an explicit path under $WORK: the default is a folder in the home, and no step makes one.
+agx memory init "$WORK/memory" > "$WORK/memory-init.txt"
+test "$(grep -c '^created ' "$WORK/memory-init.txt")" -eq 5
+for sub in inbox bots skills; do test -d "$WORK/memory/$sub"; done
+test -f "$WORK/memory/README.md"
+agx memory path | grep -qxF "$WORK/memory"
+grep -qF "$WORK/memory" "$AGNOSTIC_HOME/config.yaml"
+BEFORE="$(snap "$WORK/memory")"
+agx memory init "$WORK/memory" | grep -q '^kept '
+test "$BEFORE" = "$(snap "$WORK/memory")"
+# A folder the user already has gains the two missing subfolders, and nothing of theirs changes.
+mkdir -p "$WORK/vault/inbox"
+printf 'mine\n' > "$WORK/vault/notes.md"
+printf 'keep\n' > "$WORK/vault/README.md"
+test "$(agx memory init "$WORK/vault" | grep -c '^created ')" -eq 2
+test "$(ls "$WORK/vault" | wc -l)" -eq 5
+test "$(cat "$WORK/vault/README.md")" = keep
+test "$(cat "$WORK/vault/notes.md")" = mine
+agx memory init "$WORK/memory" | grep -qF "(was $WORK/vault)"
+# The repo's notes are keyed on the name the daemon registered, the folder's basename.
+mkdir -p "$WORK/memory/projects"
+printf 'Smoke memory: runrepo notes.\n' > "$WORK/memory/projects/runrepo.md"
+
 agx run "smoke task" --profile claude-code --repo "$WORK/runrepo" > "$WORK/run.txt"
 grep -q "^started " "$WORK/run.txt"
 TASK="$(awk 'NR == 1 { print $2 }' "$WORK/run.txt")"
@@ -446,6 +472,15 @@ grep -q "agn stop" "$WORK/close-busy.txt"
 if agx repo remove "$RUNREPO_ID" > "$WORK/remove-busy.txt" 2>&1; then echo "smoke: repo remove accepted a repo with a running task" >&2; exit 1; fi
 grep -q "agn stop" "$WORK/remove-busy.txt"
 agx status "$TASK" | grep -q "^tmux: *agn-$TASK"
+
+echo "smoke: the launch prompt names the memory folder and carries the repo's notes"
+for _ in 1 2 3 4 5; do
+  grep -q "Smoke memory: runrepo notes." "$WORK/agent.log" && break
+  sleep 1
+done
+grep -q "Smoke memory: runrepo notes." "$WORK/agent.log"
+grep -q '^## Memory' "$WORK/agent.log"
+grep -qF "under \`$WORK/memory/inbox\`" "$WORK/agent.log"
 
 echo "smoke: the terminal socket against the running pane"
 PORT="$(node -e "process.stdout.write(String(require('$AGNOSTIC_HOME/daemon.json').port))")"

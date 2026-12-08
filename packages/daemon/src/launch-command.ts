@@ -16,6 +16,7 @@ import { AGN_TASK_ID } from "@agnostic/hooks";
 import { launchSpec, RegistryError, resumeSpec } from "@agnostic/registry";
 import type { DaemonContext } from "./app.js";
 import { initialTaskNote } from "./initial-task-note.js";
+import { memoryPromptInput } from "./memory-prompt.js";
 
 const OPEN: Task["status"][] = ["queued", "running", "waiting"];
 const DONE_SHOWN = 5;
@@ -122,6 +123,7 @@ async function promptInput(ctx: DaemonContext, repo: Repo, task: Task): Promise<
     ...(await repoStateInput(ctx, repo, task.id)),
     handoff: await parentHandoff(repo, task),
     commit: await commitSection(repo, task),
+    memory: await memoryPromptInput(ctx, repo),
   };
 }
 

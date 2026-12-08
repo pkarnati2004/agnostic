@@ -13,6 +13,7 @@ import type {
   StartCompareRequest,
   StartCompareResponse,
 } from "./compare-api.js";
+import type { ConfigResponse } from "./config-api.js";
 import type {
   AdoptRequest,
   AttachResponse,
@@ -50,6 +51,7 @@ import type { DoctorRequest, DoctorResponse } from "./doctor-api.js";
 import type { EditorId } from "./editor.js";
 import type { Event } from "./event.js";
 import { streamEvents } from "./event-stream.js";
+import type { MemoryInitRequest, MemoryInitResponse } from "./memory-api.js";
 import type { SpecRequest, SpecResponse } from "./spec-api.js";
 import type { SyncRequest, SyncResponse } from "./sync-api.js";
 import type { TaskUsageResponse, UsageResponse } from "./usage-api.js";
@@ -122,6 +124,10 @@ export type DaemonClient = {
   catalogRows(profile: string): Promise<CatalogRowsResponse>;
   /** Asks the published catalog whether it is newer, and downloads it when it is (ADR 002). */
   catalogUpdate(): Promise<CatalogUpdateResponse>;
+  /** The machine's settings as config.yaml holds them, defaults filled in. */
+  config(): Promise<ConfigResponse>;
+  /** Creates or adopts the memory folder and records it as `memory.path` in config.yaml. */
+  memoryInit(body: MemoryInitRequest): Promise<MemoryInitResponse>;
   /** Resumes with `Last-Event-ID` after a dropped connection; ends when `signal` aborts. */
   events(after: number, signal: AbortSignal): AsyncIterable<Event>;
 };
@@ -227,6 +233,8 @@ export function createDaemonClient(opts: {
     catalogRows: (profile) =>
       json<CatalogRowsResponse>("GET", `/catalog/rows?profile=${encodeURIComponent(profile)}`),
     catalogUpdate: () => json<CatalogUpdateResponse>("POST", "/catalog/update"),
+    config: () => json<ConfigResponse>("GET", "/config"),
+    memoryInit: (body) => json<MemoryInitResponse>("POST", "/memory/init", body),
     events: (after, signal) => streamEvents(doFetch, base, headers, after, signal),
   };
 }
