@@ -32,6 +32,7 @@ const statusByCode: Record<string, number> = {
   "compare-not-found": 404,
   // Nothing was built to serve: the route exists, the files do not.
   "ui-not-built": 404,
+  "connection-not-found": 404,
   "repo-exists": 409,
   "repo-id-registered": 409,
   // A task or a workspace is busy: the request was right, the moment was not.
@@ -62,6 +63,8 @@ const statusByCode: Record<string, number> = {
   // Two repos declare the same Codex MCP server, and two tables of one name is an unparsable file.
   "mcp-codex-duplicate": 409,
   "mcp-codex-unwritable": 409,
+  // A connection name is the key in mcp.yaml and in each agent's config, so it names one server.
+  "connection-exists": 409,
   "init-source-generated": 409,
   // The parent's branch was deleted, so there is nothing for the next agent to continue from.
   "branch-gone": 409,
@@ -121,6 +124,8 @@ const statusByCode: Record<string, number> = {
   "hook-config-unwritable": 400,
   // An MCP target agn cannot merge into is that file's state, not a fault in the request.
   "mcp-target-unreadable": 400,
+  // A credential written as a literal would sit in mcp.yaml; it belongs in the store as $NAME.
+  "connection-literal-secret": 400,
   "hook-payload-too-large": 413,
   "base-invalid": 400,
   // An editor agn cannot see is the machine's state; the caller picks from the ones it can.

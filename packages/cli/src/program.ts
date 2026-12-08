@@ -8,6 +8,7 @@ import { changesCommand } from "./commands/changes.js";
 import { cleanCommand } from "./commands/clean.js";
 import { commitCommand } from "./commands/commit.js";
 import { compareCommand } from "./commands/compare.js";
+import { connectCommand } from "./commands/connect.js";
 import { daemonCommand } from "./commands/daemon.js";
 import { doctorCommand } from "./commands/doctor.js";
 import { handoffCommand } from "./commands/handoff.js";
@@ -82,6 +83,7 @@ export function createProgram(ctx: CliContext, version: string): Command {
     commitCommand(ctx),
     catalogCommand(ctx),
     mcpCommand(ctx, version),
+    connectCommand(ctx),
     uiCommand(ctx),
   ]) {
     program.addCommand(command);

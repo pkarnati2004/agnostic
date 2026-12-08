@@ -66,6 +66,16 @@ describe("writeYamlFile", () => {
     expect((await stat(file)).mode & 0o777).toBe(0o600);
   });
 
+  it("writes the mode it is given over a new file and over a looser one", async () => {
+    const fresh = await tempFile();
+    await writeYamlFile(fresh, { name: "agnostic", count: 1 }, "header", 0o600);
+    expect((await stat(fresh)).mode & 0o777).toBe(0o600);
+    const loose = await tempFile("name: agnostic\ncount: 1\n");
+    await chmod(loose, 0o644);
+    await writeYamlFile(loose, { name: "agnostic", count: 2 }, "header", 0o600);
+    expect((await stat(loose)).mode & 0o777).toBe(0o600);
+  });
+
   it("leaves the previous file and no litter behind when the write fails", async () => {
     const file = await tempFile("name: agnostic\ncount: 1\n");
     const directory = dirname(file);
@@ -79,5 +89,32 @@ describe("writeYamlFile", () => {
       await chmod(directory, 0o700);
     }
     expect(await readdir(directory)).toEqual(["settings.yaml"]);
+  });
+});
+
+describe("writeYamlFile with a mode", () => {
+  it("never leaves a temporary file wider than the mode, and keeps it on a rewrite", async () => {
+    const file = await tempFile();
+    await writeYamlFile(file, { name: "agnostic", count: 1 }, "header", 0o600);
+    await writeYamlFile(file, { name: "agnostic", count: 2 }, "header", 0o600);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(await readdir(dirname(file))).toEqual(["settings.yaml"]);
+  });
+
+  it("leaves the old file, its mode and no temporary file when the directory is read-only", async () => {
+    const file = await tempFile();
+    await writeYamlFile(file, { name: "agnostic", count: 1 }, "header", 0o600);
+    const directory = dirname(file);
+    await chmod(directory, 0o500);
+    try {
+      await expect(
+        writeYamlFile(file, { name: "replaced", count: 9 }, "header", 0o600),
+      ).rejects.toThrow();
+    } finally {
+      await chmod(directory, 0o700);
+    }
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(await readdir(directory)).toEqual(["settings.yaml"]);
+    expect(await readYamlFile(file, Schema, HINT)).toEqual({ name: "agnostic", count: 1 });
   });
 });

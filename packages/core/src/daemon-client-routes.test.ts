@@ -195,4 +195,19 @@ describe("createDaemonClient's routes", () => {
       body: JSON.stringify({ path: "/Users/dev/petal", gitInit: false }),
     });
   });
+
+  it("lists, adds and removes the machine's connections", async () => {
+    const { client, calls } = stubClient();
+    await client.listConnections();
+    await client.addConnection({ name: "linear", url: "https://mcp.linear.app/mcp" });
+    await client.removeConnection("a b");
+    expect(lines(calls)).toEqual([
+      "GET /connections",
+      "POST /connections",
+      "DELETE /connections/a%20b",
+    ]);
+    expect(calls[1]?.body).toBe(
+      JSON.stringify({ name: "linear", url: "https://mcp.linear.app/mcp" }),
+    );
+  });
 });

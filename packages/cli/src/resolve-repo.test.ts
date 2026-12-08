@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { agnosticPaths, type RepoListRow } from "@agnostic/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CliError } from "./error.js";
-import { resolveRepo, worktreeTask } from "./resolve-repo.js";
+import { repoByRef, resolveRepo, worktreeTask } from "./resolve-repo.js";
 import { createTestContext } from "./test-context.js";
 
 let root: string;
@@ -110,6 +110,39 @@ describe("resolveRepo", () => {
       code: "repo-not-resolved",
       hint: "Run `agn add .` here, or pass --repo <id or path>.",
     });
+  });
+});
+
+describe("an unregistered directory with a repo's name", () => {
+  it("lets resolveRepo pass a bare ref through as an id", async () => {
+    await mkdir(join(root, "api"));
+    const { ctx } = context(root, [repo("r1", join(root, "elsewhere"))]);
+    expect(await resolveRepo(ctx, "api")).toEqual({ repoId: "api", taskId: null });
+  });
+
+  it("lets repoByRef match the repo's name", async () => {
+    await mkdir(join(root, "api"));
+    const api = { ...repo("r1", join(root, "elsewhere")), name: "api" };
+    const { ctx } = context(root, [api]);
+    expect(await repoByRef(ctx, "api", [api])).toEqual(api);
+  });
+
+  it("still refuses a path-like ref to that directory", async () => {
+    await mkdir(join(root, "api"));
+    const api = { ...repo("r1", join(root, "elsewhere")), name: "api" };
+    const { ctx } = context(root, [api]);
+    await expect(repoByRef(ctx, "./api", [api])).rejects.toMatchObject({
+      code: "repo-not-registered",
+    });
+  });
+
+  it("prefers the registered repo at the path over a name match", async () => {
+    const path = join(root, "api");
+    await mkdir(path);
+    const atPath = repo("r1", path);
+    const named = { ...repo("r2", join(root, "elsewhere")), name: "api" };
+    const { ctx } = context(root, [atPath, named]);
+    expect((await repoByRef(ctx, "api", [atPath, named])).id).toBe("r1");
   });
 });
 

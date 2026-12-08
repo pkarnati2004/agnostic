@@ -36,6 +36,8 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn compare pick <id> <task>` | Keep one; the others are stopped and their worktrees removed, branches kept |
 | `agn open [<task>]` | Open the task's directory in your editor. `--editor <id>` |
 | `agn catalog show <profile>` / `agn catalog update` | Print the benchmark rows behind a recommendation, or fetch the latest catalog |
+| `agn connect add <name>` | Add an MCP server for the machine's agents: `--url <url>` with `--header KEY=VALUE`, or `--command <cmd>` with `--arg <a>` and `--env KEY=VALUE` (each repeatable). `--repo <r>` (repeatable) or `--all-repos` picks whose tasks get it. Write a credential as `$NAME` in `--env` or `--header`, never as the value and never in the URL |
+| `agn connect list` / `agn connect remove <name>` | List the MCP servers added with `agn connect add`, with their repos and the secrets they reference, or remove one |
 | `agn mcp` | Serve agn's commands to an agent over MCP on stdin and stdout; see [docs/mcp.md](docs/mcp.md) |
 | `agn ui` | Open the workspace in your browser. `--no-open` prints the address instead |
 

@@ -34,22 +34,30 @@ export async function readYamlFile<T>(
 /**
  * Writes through a temporary file in the same directory and renames it into place, so a reader
  * sees the old file or the new one and never half of either: `agn doctor --plan` rewrites the
- * user's config.yaml, and a crash mid-write would otherwise cost them the file.
+ * user's config.yaml, and a crash mid-write would otherwise cost them the file. `mode`, when
+ * given, is the file's mode whatever it was before; otherwise an existing file keeps its own.
  */
 export async function writeYamlFile(
   file: string,
   value: Record<string, unknown>,
   header: string,
+  mode?: number,
 ): Promise<void> {
   const directory = dirname(file);
   await mkdir(directory, { recursive: true });
   const temporary = join(directory, `.${basename(file)}.${process.pid}.tmp`);
+  // A stale temp file left by a crash would keep its own mode; `wx` creates it fresh with `mode`.
+  await rm(temporary, { force: true });
   try {
-    await writeFile(temporary, `# ${header}\n${stringify(value)}`, "utf8");
-    const mode = await modeOf(file);
-    if (mode !== null) {
-      // rename does not carry the old file's permissions over, and this one is the user's.
-      await chmod(temporary, mode);
+    await writeFile(temporary, `# ${header}\n${stringify(value)}`, {
+      encoding: "utf8",
+      mode,
+      flag: "wx",
+    });
+    // rename does not carry the old file's permissions over, and this one is the user's.
+    const kept = mode ?? (await modeOf(file));
+    if (kept !== null) {
+      await chmod(temporary, kept);
     }
     await rename(temporary, file);
   } catch (cause) {

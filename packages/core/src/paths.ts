@@ -6,6 +6,7 @@ export type AgnosticPaths = {
   db: string;
   authToken: string;
   config: string;
+  mcp: string;
   worktrees: string;
   logs: string;
   sessions: string;
@@ -27,6 +28,8 @@ export function agnosticPaths(home: string = agnosticHome()): AgnosticPaths {
     db: join(home, "agnostic.db"),
     authToken: join(home, "auth-token"),
     config: join(home, "config.yaml"),
+    // The MCP servers the user added for the machine; the daemon is the only writer.
+    mcp: join(home, "mcp.yaml"),
     worktrees: join(home, "worktrees"),
     logs: join(home, "logs"),
     // One file per tmux session, written by its pane-died hook and read back as the exit status.
