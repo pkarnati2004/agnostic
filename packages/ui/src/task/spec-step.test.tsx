@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { button, buttonWith, PROFILE, setValue } from "../test/workspace-fixture";
 import { SpecStep, type SpecStepProps } from "./spec-step";
@@ -86,11 +86,14 @@ describe("SpecStep", () => {
   });
 
   it("says why no spec was written without taking the step away", () => {
-    const error = new ApiError("no subscription-billed agent can write specs on this machine", {
-      code: "spec-writer-unavailable",
-      hint: "Write the spec yourself.",
-      status: 409,
-    });
+    const error = new DaemonApiError(
+      "no subscription-billed agent can write specs on this machine",
+      {
+        code: "spec-writer-unavailable",
+        hint: "Write the spec yourself.",
+        status: 409,
+      },
+    );
     const { container, unmount } = step({ error, writtenBy: null });
 
     expect(container.textContent).toContain("no subscription-billed agent can write specs");

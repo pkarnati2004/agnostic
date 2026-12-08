@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+
 import type { RepoListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { TooltipProvider } from "../components/tooltip";
 import type { RepoNotices } from "../repo/repo-notices";
 import { click, render } from "../test/render";
@@ -101,7 +102,7 @@ describe("ClosedSection", () => {
       r2: {
         action: "reopen",
         at: 1000,
-        error: new ApiError("no repo matches r2", { code: "not-found", status: 404 }),
+        error: new DaemonApiError("no repo matches r2", { code: "not-found", status: 404 }),
       },
     };
     const page = section({ repos: [PETAL, KATHA], expanded: true, notices });

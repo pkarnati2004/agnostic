@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { CompareResponse } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { taskRow } from "../changes/changes-fixture";
 import { TooltipProvider } from "../components/tooltip";
 import type { TaskNotice } from "../store/task-notices";
@@ -41,14 +41,14 @@ function dialog(): HTMLElement {
 
 async function view(
   over: {
-    client?: Partial<WorkspaceClient>;
+    client?: Partial<DaemonClient>;
     notice?: TaskNotice | null;
     onPick?: (compareId: string, taskId: string) => Promise<null>;
     onOpenTask?: (taskId: string) => void;
   } = {},
 ) {
   const client = stubClient({
-    compare: () => Promise.resolve(compareResponse()),
+    getCompare: () => Promise.resolve(compareResponse()),
     ...over.client,
   });
   const onPick = over.onPick ?? vi.fn(() => Promise.resolve(null));
@@ -77,7 +77,7 @@ describe("CompareView", () => {
         <CompareView
           compareId="cmp1"
           siblings={SIBLINGS}
-          client={stubClient({ compare: () => new Promise(() => undefined) })}
+          client={stubClient({ getCompare: () => new Promise(() => undefined) })}
           notice={null}
           usageStamp={STAMP}
           onOpenTask={vi.fn()}
@@ -114,7 +114,7 @@ describe("CompareView", () => {
       tasks: [compareRow({ billing: "subscription", changes: null })],
     });
     const { container, unmount } = await view({
-      client: { compare: () => Promise.resolve(response) },
+      client: { getCompare: () => Promise.resolve(response) },
     });
     const cells = [...container.querySelectorAll("dd")].map((cell) => cell.textContent);
     // Status, then the two counts git declined to give.
@@ -154,7 +154,7 @@ describe("CompareView", () => {
       ],
     });
     const { container, unmount } = await view({
-      client: { compare: () => Promise.resolve(four) },
+      client: { getCompare: () => Promise.resolve(four) },
     });
     click(button(container.querySelectorAll("section")[0] as HTMLElement, "Pick"));
     expect(dialog().textContent).toContain(
@@ -166,7 +166,7 @@ describe("CompareView", () => {
   it("offers no Pick on the sibling a pick kept, and says what became of the rest", async () => {
     const picked: CompareResponse = compareResponse({ pickedTaskId: "task1" });
     const { container, unmount } = await view({
-      client: { compare: () => Promise.resolve(picked) },
+      client: { getCompare: () => Promise.resolve(picked) },
     });
     const [kept, removed] = [...container.querySelectorAll("section")];
     expect(button(kept as HTMLElement, "Picked").disabled).toBe(true);
@@ -178,7 +178,7 @@ describe("CompareView", () => {
     let reads = 0;
     const { container, unmount } = await view({
       client: {
-        compare: () => {
+        getCompare: () => {
           reads += 1;
           return Promise.resolve(compareResponse());
         },
@@ -197,7 +197,7 @@ describe("CompareView", () => {
       action: "pick",
       host: "compare",
       at: 1,
-      error: new ApiError("the worktree has uncommitted work", {
+      error: new DaemonApiError("the worktree has uncommitted work", {
         code: "worktree-dirty",
         status: 409,
         hint: "Run `agn clean <task> --force`.",
@@ -211,13 +211,13 @@ describe("CompareView", () => {
   });
 
   it("shows the daemon's refusal when there is nothing to draw", async () => {
-    const failure = new ApiError('no compare matches "cmp1"', {
+    const failure = new DaemonApiError('no compare matches "cmp1"', {
       code: "compare-not-found",
       status: 404,
       hint: "Run `agn compare show <id>`.",
     });
     const { container, unmount } = await view({
-      client: { compare: () => Promise.reject(failure) },
+      client: { getCompare: () => Promise.reject(failure) },
     });
     expect(container.textContent).toContain('no compare matches "cmp1"');
     unmount();
@@ -226,7 +226,7 @@ describe("CompareView", () => {
   it("drops an answer that arrives after the view has moved on to another compare", async () => {
     const settle: Record<string, (response: CompareResponse) => void> = {};
     const client = stubClient({
-      compare: (id: string) =>
+      getCompare: (id: string) =>
         new Promise<CompareResponse>((resolve) => {
           settle[id] = resolve;
         }),
@@ -264,7 +264,7 @@ describe("CompareView", () => {
   it("reads the compare again when a sibling's usage stamp moves", async () => {
     let reads = 0;
     const client = stubClient({
-      compare: () => {
+      getCompare: () => {
         reads += 1;
         return Promise.resolve(compareResponse());
       },

@@ -1,6 +1,5 @@
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { browserTimers, createRefreshScheduler, type RefreshScheduler } from "./usage-refresh";
 import { IDLE_USAGE, type UsageState, usageReducer } from "./usage-state";
 
@@ -10,7 +9,7 @@ import { IDLE_USAGE, type UsageState, usageReducer } from "./usage-state";
  * already show; the scheduler's own debounce would make the user wait a second for it.
  */
 export function useUsage(
-  client: WorkspaceClient,
+  client: DaemonClient,
   stamp: number,
 ): { state: UsageState; refresh: () => void } {
   const [state, dispatch] = useReducer(usageReducer, IDLE_USAGE);
@@ -21,7 +20,7 @@ export function useUsage(
     try {
       dispatch({ type: "loaded", response: await client.usage(), at: Date.now() });
     } catch (cause) {
-      dispatch({ type: "failed", error: asApiError(cause) });
+      dispatch({ type: "failed", error: asDaemonApiError(cause) });
     }
   }, [client]);
 
@@ -56,11 +55,11 @@ export function useUsage(
   return { state, refresh };
 }
 
-function asApiError(cause: unknown): ApiError {
-  if (cause instanceof ApiError) {
+function asDaemonApiError(cause: unknown): DaemonApiError {
+  if (cause instanceof DaemonApiError) {
     return cause;
   }
-  return new ApiError(cause instanceof Error ? cause.message : "usage could not be read", {
+  return new DaemonApiError(cause instanceof Error ? cause.message : "usage could not be read", {
     code: "usage-failed",
     status: null,
     cause,

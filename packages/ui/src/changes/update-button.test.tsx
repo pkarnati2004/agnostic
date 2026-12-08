@@ -1,18 +1,19 @@
 // @vitest-environment happy-dom
+
 import type { UpdateTaskResponse } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { TooltipProvider } from "../components/tooltip";
 import { click, render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import { changesResponse, taskRow } from "./changes-fixture";
 import { ChangesPanel } from "./changes-panel";
 
-function panelClient(over: Partial<WorkspaceClient> = {}): WorkspaceClient {
+function panelClient(over: Partial<DaemonClient> = {}): DaemonClient {
   return stubClient({
-    changes: () => Promise.resolve(changesResponse()),
-    diff: () => Promise.resolve({ patch: "" }),
+    taskChanges: () => Promise.resolve(changesResponse()),
+    taskDiff: () => Promise.resolve({ patch: "" }),
     editors: () => Promise.resolve({ editors: [], default: null }),
     ...over,
   });
@@ -30,7 +31,7 @@ function response(over: Partial<UpdateTaskResponse> = {}): UpdateTaskResponse {
 }
 
 async function panel(
-  client: WorkspaceClient,
+  client: DaemonClient,
   onUpdate: () => Promise<UpdateTaskResponse | null>,
   task = taskRow(),
 ) {
@@ -92,7 +93,7 @@ describe("Bring up to date", () => {
 
   it("is enabled with the merge tooltip once the branch has been pushed", async () => {
     const client = panelClient({
-      changes: () => Promise.resolve(changesResponse({ pushed: true })),
+      taskChanges: () => Promise.resolve(changesResponse({ pushed: true })),
     });
     const { container, unmount } = await panel(client, () => Promise.resolve(null));
     const control = button(container, "Bring up to date");

@@ -6,9 +6,9 @@ import type {
   RepoListRow,
   TaskListRow,
 } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { GitBranch } from "lucide-react";
 import { useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { NoticeLine } from "../notice/notice-line";
 import { ProfileChip } from "../profile/profile-chip";
 import { useTaskRowActions } from "../sidebar/task-row-actions";
@@ -32,7 +32,7 @@ export type TaskHeaderProps = {
   /** Passed to the handoff dialog, which refuses a counted profile the daemon would refuse. */
   budget: BudgetReport | null;
   /** Passed to the handoff dialog, whose card asks agn who should take the task next. */
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** How many files the Changes panel found on its last read of this task; null before one. */
   files: number | null;
   /** This task's latest failure, drawn here when that is where it was asked for. */

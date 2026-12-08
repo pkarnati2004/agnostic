@@ -1,9 +1,9 @@
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { changesResponse, FILES } from "./changes-fixture";
 import { changesReducer, IDLE_CHANGES, selectedAfterLoad } from "./changes-state";
 
-const REFUSED = new ApiError("the branch agn/invite-links-a1b2 no longer exists", {
+const REFUSED = new DaemonApiError("the branch agn/invite-links-a1b2 no longer exists", {
   code: "branch-gone",
   status: 409,
 });

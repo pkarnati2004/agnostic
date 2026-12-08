@@ -1,5 +1,5 @@
 import type { CompareResponse } from "@agnostic/core";
-import type { ApiError } from "../api/error";
+import type { DaemonApiError } from "@agnostic/core/browser";
 
 /**
  * What the Compare view is showing and where its read of `GET /compares/:id` got to. Every state
@@ -9,12 +9,12 @@ export type CompareState =
   | { kind: "idle" }
   | { kind: "loading"; previous: CompareResponse | null }
   | { kind: "ready"; response: CompareResponse; fetchedAt: number }
-  | { kind: "error"; error: ApiError; previous: CompareResponse | null };
+  | { kind: "error"; error: DaemonApiError; previous: CompareResponse | null };
 
 export type CompareAction =
   | { type: "fetch" }
   | { type: "loaded"; response: CompareResponse; at: number }
-  | { type: "failed"; error: ApiError }
+  | { type: "failed"; error: DaemonApiError }
   /** The view is about another compare now, so nothing it holds is about the one in front. */
   | { type: "reset" };
 

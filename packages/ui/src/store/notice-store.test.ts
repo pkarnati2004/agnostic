@@ -1,5 +1,5 @@
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { noticesReducer } from "./notice-store";
 import type { TaskNotice } from "./task-notices";
 
@@ -7,7 +7,7 @@ function notice(over: Partial<TaskNotice> = {}): TaskNotice {
   return {
     action: "resume",
     host: "header",
-    error: new ApiError("the worktree is gone", { code: "worktree-missing", status: 409 }),
+    error: new DaemonApiError("the worktree is gone", { code: "worktree-missing", status: 409 }),
     at: 1000,
     ...over,
   };

@@ -4,9 +4,9 @@ import type {
   PickCompareResponse,
   TaskListRow,
 } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { FailedLine } from "../changes/panel-state";
 import { Dialog, DialogContent } from "../components/dialog";
 import { IconAction } from "../sidebar/icon-action";
@@ -26,7 +26,7 @@ type CompareViewProps = {
   compareId: string;
   /** The group's tasks from the page's own store: what makes the read of the compare stale. */
   siblings: TaskListRow[];
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** The latest pick failure among the siblings, drawn here because the click was here. */
   notice: TaskNotice | null;
   usageStamp: UsageStamp;

@@ -1,7 +1,7 @@
 import type { Task, TaskListRow } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import type { NoticeHost } from "../store/task-notices";
 import type { Workspace } from "../store/use-workspace";
 import { type ToastState, useToast } from "../toast/use-toast";
@@ -42,7 +42,7 @@ export type ArchiveDelete = {
  */
 export function useArchiveDelete(
   tasks: Record<string, TaskListRow>,
-  client: WorkspaceClient,
+  client: DaemonClient,
   act: Workspace["act"],
   resume: (taskId: string, host: NoticeHost) => Promise<void>,
 ): ArchiveDelete {
@@ -83,12 +83,12 @@ export function useArchiveDelete(
   };
 
   const deleteTask = async (taskId: string): Promise<void> => {
-    const caught: { error: ApiError | null } = { error: null };
+    const caught: { error: DaemonApiError | null } = { error: null };
     await act({ taskId, action: "delete", host: "dialog" }, async (api) => {
       try {
         await api.deleteTask(taskId);
       } catch (cause) {
-        caught.error = asApiError(cause);
+        caught.error = asDaemonApiError(cause);
         throw cause;
       }
       // The row and its tab leave on `task.deleted`; there is nothing left to put in the store.
@@ -126,17 +126,17 @@ export function useArchiveDelete(
  * already has costs no second request.
  */
 async function cleanOnce(
-  client: WorkspaceClient,
+  client: DaemonClient,
   act: Workspace["act"],
   taskId: string,
   force: boolean,
-): Promise<ApiError | null> {
+): Promise<DaemonApiError | null> {
   const scope = { taskId, action: "archive" as const, host: "header" as const };
   let task: Task;
   try {
     task = (await client.cleanTask(taskId, force ? { force: true } : {})).task;
   } catch (cause) {
-    const error = asApiError(cause);
+    const error = asDaemonApiError(cause);
     if (error.code !== "worktree-unsaved") {
       await act(scope, () => Promise.reject(error));
     }
@@ -147,8 +147,8 @@ async function cleanOnce(
 }
 
 /** How many paths the worktree is holding that no commit has, or null when it could not be read. */
-async function uncommittedCount(client: WorkspaceClient, taskId: string): Promise<number | null> {
-  return client.changes(taskId).then(
+async function uncommittedCount(client: DaemonClient, taskId: string): Promise<number | null> {
+  return client.taskChanges(taskId).then(
     (response) => response.uncommitted,
     () => null,
   );
@@ -156,7 +156,7 @@ async function uncommittedCount(client: WorkspaceClient, taskId: string): Promis
 
 /** The daemon's message reads "the worktree for task <id> was not removed: <reason>", as `agn
  * clean` reads it too. */
-function reasonOf(error: ApiError): string {
+function reasonOf(error: DaemonApiError): string {
   const tail = error.message.split(": ").slice(1).join(": ");
   return tail === "" ? error.message : tail;
 }

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Repo } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import { useBrowseRepo } from "./use-browse-repo";
@@ -19,7 +19,7 @@ const REPO: Repo = {
 
 type Api = ReturnType<typeof useBrowseRepo>;
 
-function mount(client: WorkspaceClient, pickFolder?: () => Promise<string | null>) {
+function mount(client: DaemonClient, pickFolder?: () => Promise<string | null>) {
   if (pickFolder === undefined) {
     window.agnostic = undefined;
   } else {
@@ -106,7 +106,7 @@ describe("useBrowseRepo", () => {
   });
 
   it("surfaces the daemon's refusal as the error, and selects nothing", async () => {
-    const refusal = new ApiError("/Users/dev/notes is not a git repo", {
+    const refusal = new DaemonApiError("/Users/dev/notes is not a git repo", {
       code: "repo-not-git",
       hint: "Run git init there.",
       status: 409,
@@ -126,7 +126,7 @@ describe("useBrowseRepo", () => {
   it("clears an earlier error when the next pick starts", async () => {
     const registerRepo = vi
       .fn()
-      .mockRejectedValueOnce(new ApiError("refused", { code: "x", status: 409 }))
+      .mockRejectedValueOnce(new DaemonApiError("refused", { code: "x", status: 409 }))
       .mockResolvedValueOnce({ repo: REPO, created: true });
     const page = mount(stubClient({ registerRepo }), () => Promise.resolve("/Users/dev/petal"));
     await page.browse();

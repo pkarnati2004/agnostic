@@ -15,14 +15,7 @@ import type { TaskStatus } from "./task-status.js";
 export const DEFAULT_DAEMON_PORT = 7431;
 
 // Every error the daemon answers with, at every status: `code` is the CoreError code the CLI prints.
-export const ApiErrorBodySchema = z.object({
-  error: z.object({
-    code: z.string().min(1),
-    message: z.string(),
-    hint: z.string().optional(),
-  }),
-});
-export type ApiErrorBody = z.infer<typeof ApiErrorBodySchema>;
+export type ApiErrorBody = { error: { code: string; message: string; hint?: string } };
 
 // The contents of ~/.agnostic/daemon.json. A hint, not truth: readers verify the pid and the port.
 export const DaemonInfoSchema = z.strictObject({

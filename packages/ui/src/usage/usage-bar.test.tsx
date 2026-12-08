@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { DoctorRequest, UsageResponse } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { TooltipProvider } from "../components/tooltip";
 import { click, render } from "../test/render";
 import { UsageBar } from "./usage-bar";
@@ -22,13 +23,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function stubClient(calls: DoctorRequest[] = []): WorkspaceClient {
+function stubClient(calls: DoctorRequest[] = []): DaemonClient {
   return {
     doctor: (body: DoctorRequest) => {
       calls.push(body);
       return Promise.resolve(doctorResponse());
     },
-  } as unknown as WorkspaceClient;
+  } as unknown as DaemonClient;
 }
 
 function footer(container: HTMLElement): HTMLElement {
@@ -57,7 +58,7 @@ describe("UsageBar cells", () => {
 
   function bar(
     state: UsageState,
-    over: { client?: WorkspaceClient; showTask?: boolean; refresh?: () => void } = {},
+    over: { client?: DaemonClient; showTask?: boolean; refresh?: () => void } = {},
   ) {
     return render(
       <TooltipProvider>
@@ -170,12 +171,12 @@ describe("UsageBar cells", () => {
 
   it("keeps the question at '…' with no error line when detection itself fails", async () => {
     const calls: DoctorRequest[] = [];
-    const failing: WorkspaceClient = {
+    const failing: DaemonClient = {
       doctor: (body: DoctorRequest) => {
         calls.push(body);
         return Promise.reject(new Error("doctor is not answering"));
       },
-    } as unknown as WorkspaceClient;
+    } as unknown as DaemonClient;
     const { container, unmount } = bar(loaded(claudeOnly(null, null)), { client: failing });
     await flush();
 

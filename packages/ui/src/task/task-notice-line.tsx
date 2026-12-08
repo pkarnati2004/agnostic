@@ -14,7 +14,7 @@ export function TaskNoticeLine({
   return (
     <NoticeLine tone="error">
       {noticeLine(notice, task)}
-      {notice.error.hint !== null && (
+      {notice.error.hint !== undefined && (
         <span className="mt-0.5 block text-muted-foreground">
           <HintText hint={notice.error.hint} />
         </span>

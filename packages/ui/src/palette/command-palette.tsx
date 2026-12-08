@@ -1,6 +1,7 @@
 import type { Recommendation, RunTaskRequest } from "@agnostic/core";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import { Fragment, type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog";
 import { HintText } from "../hint-text";
 import { filterCommands, moveSelection } from "./filter-commands";
@@ -26,7 +27,7 @@ type PaletteState =
   | { mode: "recommending" }
   | { mode: "recommended"; repoId: string; prompt: string; recommendation: Recommendation }
   | { mode: "running" }
-  | { mode: "failed"; error: ApiError };
+  | { mode: "failed"; error: DaemonApiError };
 
 const LIST_ID = "palette-commands";
 
@@ -73,7 +74,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       },
       (cause: unknown) => {
         if (asked.current === mine) {
-          go({ mode: "failed", error: asApiError(cause) });
+          go({ mode: "failed", error: asDaemonApiError(cause) });
         }
       },
     );
@@ -196,11 +197,11 @@ function PaletteBody({ state, rows, cursor, onRun, onHover }: BodyProps) {
 }
 
 /** What the daemon said, in its own words, as the notice and the dialogs say it. */
-function Refusal({ error }: { error: ApiError }) {
+function Refusal({ error }: { error: DaemonApiError }) {
   return (
     <div className="px-4 pt-3">
       <p className="text-destructive text-sm">{error.message}</p>
-      {error.hint !== null && (
+      {error.hint !== undefined && (
         <p className="mt-1 text-muted-foreground text-xs">
           <HintText hint={error.hint} />
         </p>

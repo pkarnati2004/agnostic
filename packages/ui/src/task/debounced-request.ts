@@ -1,4 +1,4 @@
-import { isAbortError } from "../api/error";
+import { isAbortError } from "@agnostic/core/browser";
 
 export type DebouncedRequest<In> = {
   /** Replaces whatever was pending or in flight with this input. */

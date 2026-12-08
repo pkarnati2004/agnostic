@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Appearance, ConfigResponse, MachineConfig, TerminalConfig } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import type { AppearanceRoot } from "../styles/appearance-root";
 import { render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
@@ -111,7 +112,7 @@ it("repaints with the daemon's answer, which wins over what was painted on the c
 it("keeps what it painted when the daemon refuses, and says what it said", async () => {
   const refused = () =>
     Promise.reject(
-      new ApiError("config.yaml is read-only", { code: "ag-file-invalid", status: 400 }),
+      new DaemonApiError("config.yaml is read-only", { code: "ag-file-invalid", status: 400 }),
     );
   const { state, unmount, applied } = await openConfig(refused);
   await act(async () => {

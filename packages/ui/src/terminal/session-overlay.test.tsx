@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+
 import type { TaskListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { taskRow } from "../changes/changes-fixture";
 import type { NoticeHost, TaskNotice } from "../store/task-notices";
 import { click, render } from "../test/render";
@@ -32,7 +33,7 @@ function failure(host: NoticeHost): TaskNotice {
   return {
     action: "resume",
     host,
-    error: new ApiError("the branch agn/port-the-parser is gone", {
+    error: new DaemonApiError("the branch agn/port-the-parser is gone", {
       code: "worktree-missing",
       hint: "Start a new task from this one.",
       status: 409,

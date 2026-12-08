@@ -1,8 +1,8 @@
 import type { CatalogSummary } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { Button } from "../components/button";
 import {
   Select,
@@ -19,7 +19,7 @@ import { SettingsRow } from "./settings-row";
 const STALE_DAYS = [1, 3, 7, 14, 30];
 
 type RecommendationsSectionProps = {
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** Null until `GET /config` answers. */
   staleDays: number | null;
   onStaleDays: (days: number) => void;
@@ -87,7 +87,7 @@ function dayOptions(days: number | null): number[] {
 }
 
 /** Which catalog the daemon serves and how old its last check is, read when the section opens. */
-function useCatalog(client: WorkspaceClient) {
+function useCatalog(client: DaemonClient) {
   const [summary, setSummary] = useState<CatalogSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<string | null>(null);
@@ -102,7 +102,7 @@ function useCatalog(client: WorkspaceClient) {
       },
       (cause: unknown) => {
         if (live) {
-          setOutcome(asApiError(cause).message);
+          setOutcome(asDaemonApiError(cause).message);
         }
       },
     );
@@ -114,7 +114,7 @@ function useCatalog(client: WorkspaceClient) {
   const update = () => {
     setBusy(true);
     setOutcome(null);
-    void client.updateCatalog().then(
+    void client.catalogUpdate().then(
       (response) => {
         setBusy(false);
         setSummary(response.catalog);
@@ -126,7 +126,7 @@ function useCatalog(client: WorkspaceClient) {
       },
       (cause: unknown) => {
         setBusy(false);
-        setOutcome(asApiError(cause).message);
+        setOutcome(asDaemonApiError(cause).message);
       },
     );
   };

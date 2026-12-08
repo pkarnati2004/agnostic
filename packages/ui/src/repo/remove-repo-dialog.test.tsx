@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { RepoListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { RemoveRepoDialog } from "./remove-repo-dialog";
 
@@ -38,7 +39,7 @@ async function clickRemove(): Promise<void> {
   });
 }
 
-const BUSY = new ApiError("repo petal has a task that is still running", {
+const BUSY = new DaemonApiError("repo petal has a task that is still running", {
   code: "repo-busy",
   hint: "Run `agn stop task1` first.",
   status: 409,

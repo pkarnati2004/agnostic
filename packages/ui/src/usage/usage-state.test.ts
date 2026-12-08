@@ -1,9 +1,9 @@
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { usageResponse } from "./usage-response.fixture";
 import { IDLE_USAGE, lastResponse, type UsageState, usageReducer } from "./usage-state";
 
-const FAILURE = new ApiError("the scan failed", { code: "usage-failed", status: 500 });
+const FAILURE = new DaemonApiError("the scan failed", { code: "usage-failed", status: 500 });
 
 function ready(): UsageState {
   return usageReducer(IDLE_USAGE, { type: "loaded", response: usageResponse(), at: 1_000 });

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Event, RepoListRow, TaskListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { TooltipProvider } from "../components/tooltip";
 import type { PaneColumn } from "../layout/workspace-columns";
 import type { RepoNotices } from "../repo/repo-notices";
@@ -183,7 +184,7 @@ describe("managing repos from the sidebar", () => {
       r1: {
         action: "close",
         at: 1000,
-        error: new ApiError("repo petal has a task that is still running", {
+        error: new DaemonApiError("repo petal has a task that is still running", {
           code: "repo-busy",
           hint: "Run `agn stop task1` first.",
           status: 409,
@@ -247,7 +248,7 @@ describe("managing repos from the sidebar", () => {
       r1: {
         action: "reopen",
         at: 1000,
-        error: new ApiError("no repo matches r1", { code: "not-found", status: 404 }),
+        error: new DaemonApiError("no repo matches r1", { code: "not-found", status: 404 }),
       },
     };
     const closed = workspaceReducer(loaded(), {

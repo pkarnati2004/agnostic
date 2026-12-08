@@ -1,11 +1,11 @@
 import type { Repo } from "@agnostic/core";
-import type { ApiError } from "../api/error";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import type { Notices } from "../store/notice-store";
 
 export type RepoAction = "close" | "reopen" | "remove" | "sync";
 
 /** One per repo: what the daemon said about the last action asked of it. */
-export type RepoNotices = Notices<{ action: RepoAction; error: ApiError }>;
+export type RepoNotices = Notices<{ action: RepoAction; error: DaemonApiError }>;
 export type RepoNotice = RepoNotices[string];
 
 const LABEL: Record<RepoAction, string> = {

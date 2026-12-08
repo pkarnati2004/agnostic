@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { ChangesResponse } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { TooltipProvider } from "../components/tooltip";
 import { click, find, render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
@@ -15,10 +15,10 @@ const PATCHES: Record<string, string> = {
   "src/invite.test.ts": "@@ -0,0 +1 @@\n+test('signs', () => {});\n",
 };
 
-function panelClient(over: Partial<WorkspaceClient> = {}): WorkspaceClient {
+function panelClient(over: Partial<DaemonClient> = {}): DaemonClient {
   return stubClient({
-    changes: () => Promise.resolve(changesResponse()),
-    diff: (_id, path) => Promise.resolve({ patch: PATCHES[path] ?? "" }),
+    taskChanges: () => Promise.resolve(changesResponse()),
+    taskDiff: (_id, path) => Promise.resolve({ patch: PATCHES[path] ?? "" }),
     editors: () => Promise.resolve({ editors: [], default: null }),
     ...over,
   });
@@ -35,7 +35,7 @@ const HANDLERS = {
 };
 
 /** The list and the first file's patch both arrive before the panel has drawn anything. */
-async function panel(client: WorkspaceClient, task = taskRow()) {
+async function panel(client: DaemonClient, task = taskRow()) {
   const view = render(
     <TooltipProvider>
       <ChangesPanel task={task} client={client} notice={null} {...HANDLERS} />
@@ -83,7 +83,7 @@ describe("ChangesPanel", () => {
   it("reads the patch of a file that is clicked, and marks it selected", async () => {
     const asked: string[] = [];
     const client = panelClient({
-      diff: (_id, path) => {
+      taskDiff: (_id, path) => {
         asked.push(path);
         return Promise.resolve({ patch: PATCHES[path] ?? "" });
       },
@@ -105,7 +105,7 @@ describe("ChangesPanel", () => {
     let answer: (response: ChangesResponse) => void = () => undefined;
     let reads = 0;
     const client = panelClient({
-      changes: () => {
+      taskChanges: () => {
         reads += 1;
         return reads === 1
           ? Promise.resolve(changesResponse())
@@ -127,12 +127,12 @@ describe("ChangesPanel", () => {
   });
 
   it("says how to make a folder repo a git one", async () => {
-    const refused = new ApiError("petal is a folder repo, so it has no changes to read", {
+    const refused = new DaemonApiError("petal is a folder repo, so it has no changes to read", {
       code: "repo-not-git",
       hint: "Run `git init` in /repos/petal, or `agn add /repos/petal --git-init`.",
       status: 409,
     });
-    const client = panelClient({ changes: () => Promise.reject(refused) });
+    const client = panelClient({ taskChanges: () => Promise.reject(refused) });
     const { container, unmount } = await panel(client);
     expect(container.textContent).toContain("This folder is not a git repo.");
     expect(container.querySelector("code")?.textContent).toBe("git init");
@@ -143,12 +143,12 @@ describe("ChangesPanel", () => {
   });
 
   it("says a branch that is gone, with Refresh the only control left", async () => {
-    const gone = new ApiError("the branch agn/invite-links-a1b2 no longer exists", {
+    const gone = new DaemonApiError("the branch agn/invite-links-a1b2 no longer exists", {
       code: "branch-gone",
       hint: "Run `agn clean task1` to drop the task.",
       status: 409,
     });
-    const client = panelClient({ changes: () => Promise.reject(gone) });
+    const client = panelClient({ taskChanges: () => Promise.reject(gone) });
     const { container, unmount } = await panel(client);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "the branch agn/invite-links-a1b2 no longer exists",
@@ -159,7 +159,9 @@ describe("ChangesPanel", () => {
   });
 
   it("shows a loading line and no controls while the first read is in flight", async () => {
-    const client = panelClient({ changes: () => new Promise<ChangesResponse>(() => undefined) });
+    const client = panelClient({
+      taskChanges: () => new Promise<ChangesResponse>(() => undefined),
+    });
     const { container, unmount } = render(
       <TooltipProvider>
         <ChangesPanel task={taskRow()} client={client} notice={null} {...HANDLERS} />
@@ -180,7 +182,9 @@ describe("ChangesPanel", () => {
   });
 
   it("says a base the branch is behind", async () => {
-    const client = panelClient({ changes: () => Promise.resolve(changesResponse({ behind: 4 })) });
+    const client = panelClient({
+      taskChanges: () => Promise.resolve(changesResponse({ behind: 4 })),
+    });
     const { container, unmount } = await panel(client);
     expect(container.textContent).toContain("4 behind");
     unmount();
@@ -213,7 +217,7 @@ describe("ChangesPanel", () => {
 
   it("says there is nothing changed against the task's base", async () => {
     const client = panelClient({
-      changes: () => Promise.resolve(changesResponse({ files: [], uncommitted: 0 })),
+      taskChanges: () => Promise.resolve(changesResponse({ files: [], uncommitted: 0 })),
     });
     const { container, unmount } = await panel(client);
     expect(container.textContent).toContain("No changes against main yet.");
@@ -230,8 +234,8 @@ describe("ChangesPanel", () => {
       deletions: null,
     };
     const client = panelClient({
-      changes: () => Promise.resolve(changesResponse({ files: [binaryFile] })),
-      diff: () =>
+      taskChanges: () => Promise.resolve(changesResponse({ files: [binaryFile] })),
+      taskDiff: () =>
         Promise.resolve({ patch: "Binary files a/assets/logo.png and b/assets/logo.png differ\n" }),
     });
     const { container, unmount } = await panel(client);
@@ -253,7 +257,7 @@ describe("ChangesPanel", () => {
   });
 
   it("draws a panel notice under the action row, and drops it once it is cleared", async () => {
-    const failed = new ApiError("zed did not start", {
+    const failed = new DaemonApiError("zed did not start", {
       code: "editor-failed",
       hint: "Run `agn doctor`.",
       status: 409,

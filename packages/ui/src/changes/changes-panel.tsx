@@ -7,8 +7,8 @@ import type {
   TaskListRow,
   UpdateTaskResponse,
 } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { DiffView } from "../diff/diff-view";
 import { PaneHandle } from "../layout/pane-handle";
 import type { PaneColumn } from "../layout/workspace-columns";
@@ -34,7 +34,7 @@ import { type Changes, useChanges } from "./use-changes";
 
 type ChangesPanelProps = {
   task: TaskListRow;
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** This task's latest failure, drawn here when the click that raised it was on this panel. */
   notice: TaskNotice | null;
   onOpen: (editor: EditorId | null) => Promise<void>;

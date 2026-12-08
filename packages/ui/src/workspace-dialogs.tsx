@@ -1,5 +1,5 @@
 import type { HealthResponse, MachineConfig, Profile, RepoListRow } from "@agnostic/core";
-import type { WorkspaceClient } from "./api/client";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { AddRepoDialog } from "./repo/add-repo-dialog";
 import { RemoveRepoDialog } from "./repo/remove-repo-dialog";
 import type { RepoActions } from "./repo/use-repo-actions";
@@ -10,7 +10,7 @@ import { DeleteTaskDialog } from "./task/delete-task-dialog";
 import type { RowActionsState } from "./task/use-row-actions";
 
 type WorkspaceDialogsProps = {
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** The repo list the Delete confirmation names the task's repo from, and the daemon's state. */
   state: WorkspaceState;
   rows: RowActionsState;

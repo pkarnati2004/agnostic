@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 // The spec-step story lives in new-task-tab-spec.test.tsx; the shared helpers in the fixture.
+
 import type { BudgetReport, RecommendRequest, RecommendResponse } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { click } from "../test/render";
 import { KEYED_PROFILE, PROFILE, REPO, stubClient } from "../test/workspace-fixture";
 import {
@@ -23,11 +24,14 @@ const OVER_BUDGET: BudgetReport = {
   week: null,
 };
 
-const BUDGET_REFUSED = new ApiError("today's priced spend is $5.20, over the $5.00 daily budget", {
-  code: "budget-exceeded",
-  hint: "Pass --ignore-budget to run this task anyway, or raise budget.daily_usd in ~/.agnostic/config.yaml.",
-  status: 409,
-});
+const BUDGET_REFUSED = new DaemonApiError(
+  "today's priced spend is $5.20, over the $5.00 daily budget",
+  {
+    code: "budget-exceeded",
+    hint: "Pass --ignore-budget to run this task anyway, or raise budget.daily_usd in ~/.agnostic/config.yaml.",
+    status: 409,
+  },
+);
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

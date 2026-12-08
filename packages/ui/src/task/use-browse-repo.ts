@@ -1,6 +1,6 @@
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { desktopBridge } from "../desktop/desktop-bridge";
 import { addResult } from "../repo/add-repo-request";
 
@@ -10,11 +10,11 @@ import { addResult } from "../repo/add-repo-request";
  * browser `browse` is null and the chip draws no item.
  */
 export function useBrowseRepo(opts: {
-  client: WorkspaceClient;
+  client: DaemonClient;
   onPicked: (repoId: string) => void;
   onReopen: (repoId: string) => Promise<void>;
-}): { browse: (() => void) | null; error: ApiError | null } {
-  const [error, setError] = useState<ApiError | null>(null);
+}): { browse: (() => void) | null; error: DaemonApiError | null } {
+  const [error, setError] = useState<DaemonApiError | null>(null);
   const bridge = desktopBridge();
   if (bridge === null) {
     return { browse: null, error: null };
@@ -31,7 +31,7 @@ export function useBrowseRepo(opts: {
     bridge
       .pickFolder()
       .then((path) => (path === null ? undefined : register(path)))
-      .catch((cause: unknown) => setError(asApiError(cause)));
+      .catch((cause: unknown) => setError(asDaemonApiError(cause)));
   };
   return { browse, error };
 }

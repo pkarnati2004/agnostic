@@ -1,7 +1,7 @@
 import type { TaskListRow } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useEffect, useReducer, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import type { UsageStamp } from "../store/workspace-state";
 import { type CompareState, compareReducer, IDLE_COMPARE } from "./compare-state";
 
@@ -14,7 +14,7 @@ export type Compare = { state: CompareState; refresh(): void };
  * tests column can lag a stop by seconds until the next event or a click on Refresh.
  */
 export function useCompare(
-  client: WorkspaceClient,
+  client: DaemonClient,
   compareId: string | null,
   siblings: TaskListRow[],
   usageStamp: UsageStamp,
@@ -40,7 +40,7 @@ export function useCompare(
     // An answer the view has already asked past is dropped, never drawn.
     let live = true;
     dispatch({ type: "fetch" });
-    void client.compare(compareId).then(
+    void client.getCompare(compareId).then(
       (response) => {
         if (live) {
           dispatch({ type: "loaded", response, at: Date.now() });
@@ -48,7 +48,7 @@ export function useCompare(
       },
       (cause: unknown) => {
         if (live) {
-          dispatch({ type: "failed", error: asApiError(cause) });
+          dispatch({ type: "failed", error: asDaemonApiError(cause) });
         }
       },
     );

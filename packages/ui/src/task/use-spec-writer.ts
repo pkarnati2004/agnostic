@@ -1,12 +1,12 @@
 import type { SpecRequest, SpecResponse } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 
 type SpecWriterState = {
   busy: boolean;
   /** A machine with no eligible agent (409) or an agent that did not answer (502). */
-  error: ApiError | null;
+  error: DaemonApiError | null;
   writtenBy: string | null;
 };
 
@@ -22,7 +22,7 @@ const IDLE: SpecWriterState = { busy: false, error: null, writtenBy: null };
  * empty with the daemon's words above the footer, because the spec is optional.
  */
 export function useSpecWriter(input: {
-  client: WorkspaceClient;
+  client: DaemonClient;
   onWritten: (spec: SpecResponse) => void;
 }): SpecWriter {
   const [state, setState] = useState<SpecWriterState>(IDLE);
@@ -60,7 +60,7 @@ export function useSpecWriter(input: {
         // The fields still hold the spec an earlier call wrote, so they keep its attribution.
         setState((current) => ({
           busy: false,
-          error: asApiError(cause),
+          error: asDaemonApiError(cause),
           writtenBy: current.writtenBy,
         }));
       },

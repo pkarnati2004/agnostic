@@ -1,7 +1,7 @@
 import type { ChangesResponse, TaskListRow, TaskStatus } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import {
   type ChangesState,
   changesReducer,
@@ -34,7 +34,7 @@ type Read = { taskId: string; status: TaskStatus | null; worktree: boolean; aske
  * caller passing an inline function would otherwise make each render a new read.
  */
 export function useChanges(
-  client: WorkspaceClient,
+  client: DaemonClient,
   task: TaskListRow | null,
   onLoaded: (response: ChangesResponse) => void,
 ): Changes {
@@ -62,7 +62,7 @@ export function useChanges(
     (id: string, path: string) => {
       wanted.current = { taskId: id, path };
       const fresh = () => wanted.current.taskId === id && wanted.current.path === path;
-      void client.diff(id, path).then(
+      void client.taskDiff(id, path).then(
         (response) => {
           if (fresh()) {
             setPatch({ path, patch: response.patch });
@@ -70,7 +70,7 @@ export function useChanges(
         },
         (cause: unknown) => {
           if (fresh()) {
-            setPatch({ path, error: asApiError(cause) });
+            setPatch({ path, error: asDaemonApiError(cause) });
           }
         },
       );
@@ -106,7 +106,7 @@ export function useChanges(
     }
     let live = true;
     dispatch({ type: "fetch" });
-    void client.changes(taskId).then(
+    void client.taskChanges(taskId).then(
       (response) => {
         if (!live) {
           return;
@@ -124,7 +124,7 @@ export function useChanges(
       },
       (cause: unknown) => {
         if (live) {
-          dispatch({ type: "failed", error: asApiError(cause) });
+          dispatch({ type: "failed", error: asDaemonApiError(cause) });
         }
       },
     );

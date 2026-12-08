@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { ChangesResponse, CreatePrRequest, CreatePrResponse } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import type { TaskNotice } from "../store/task-notices";
 import { render } from "../test/render";
 import { changesResponse, taskRow } from "./changes-fixture";
@@ -23,7 +24,7 @@ const RESPONSE: CreatePrResponse = {
 const REFUSED: TaskNotice = {
   action: "pr",
   host: "dialog",
-  error: new ApiError("git refused to push agn/invite-links-a1b2: rejected", {
+  error: new DaemonApiError("git refused to push agn/invite-links-a1b2: rejected", {
     code: "push-rejected",
     hint: "Bring the branch up to date first.",
     status: 409,
@@ -34,7 +35,7 @@ const REFUSED: TaskNotice = {
 const REFUSED_WITH_COMMAND: TaskNotice = {
   action: "pr",
   host: "dialog",
-  error: new ApiError("git refused to push agn/invite-links-a1b2: rejected", {
+  error: new DaemonApiError("git refused to push agn/invite-links-a1b2: rejected", {
     code: "push-rejected",
     hint: "Bring the branch up to date first (`agn update t1`), then try again.",
     status: 409,

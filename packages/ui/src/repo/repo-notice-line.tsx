@@ -8,7 +8,7 @@ export function RepoNoticeLine({ notice, repo }: { notice: RepoNotice; repo: Pic
   return (
     <NoticeLine tone="error" className="border-b-0 px-2 py-1">
       {repoNoticeLine(notice, repo)}
-      {notice.error.hint !== null && (
+      {notice.error.hint !== undefined && (
         <span className="mt-0.5 block text-muted-foreground">
           <HintText hint={notice.error.hint} />
         </span>

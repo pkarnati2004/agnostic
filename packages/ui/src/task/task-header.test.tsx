@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { RepoListRow, TaskListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { CHANGES_KEY, readPanelOpen, writePanelOpen } from "../changes/panel-open";
 import type { TaskNotice } from "../store/task-notices";
 import { selectModifier } from "../terminal/select-modifier";
@@ -45,7 +46,7 @@ function notice(taskLabel: string): TaskNotice {
   return {
     action: "stop",
     host: "header",
-    error: new ApiError(`stop refused for ${taskLabel}`, { code: "x", status: 409 }),
+    error: new DaemonApiError(`stop refused for ${taskLabel}`, { code: "x", status: 409 }),
     at: 1000,
   };
 }

@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Event, RepoListRow, Task } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { click, render } from "../test/render";
 import { noticeLine } from "./task-notices";
 import { followWorkspace, useWorkspace } from "./use-workspace";
@@ -41,7 +41,7 @@ function stubClient(cursors: { repos: number; tasks: number }, feed: Event[] = [
   const asked: number[] = [];
   const client = {
     listRepos: () => Promise.resolve({ repos: [REPO], cursor: cursors.repos }),
-    listTasks: () => Promise.resolve({ tasks: [TASK], cursor: cursors.tasks }),
+    listAllTasks: () => Promise.resolve({ tasks: [TASK], cursor: cursors.tasks }),
     getTask: () => Promise.resolve({ task: TASK }),
     events: (after: number) => {
       asked.push(after);
@@ -49,11 +49,11 @@ function stubClient(cursors: { repos: number; tasks: number }, feed: Event[] = [
         yield* feed;
       })();
     },
-  } as unknown as WorkspaceClient;
+  } as unknown as DaemonClient;
   return { client, asked };
 }
 
-async function run(client: WorkspaceClient): Promise<WorkspaceAction[]> {
+async function run(client: DaemonClient): Promise<WorkspaceAction[]> {
   const actions: WorkspaceAction[] = [];
   await followWorkspace(client, (action) => actions.push(action), new AbortController().signal);
   return actions;
@@ -75,18 +75,18 @@ describe("followWorkspace", () => {
   });
 
   it("fails with the daemon's own error when the first snapshot is refused", async () => {
-    const forbidden = new ApiError("origin http://evil.test is not allowed", {
+    const forbidden = new DaemonApiError("origin http://evil.test is not allowed", {
       code: "origin-forbidden",
       hint: "Open the workspace from the address `agn ui` prints.",
       status: 403,
     });
     const client = {
       listRepos: () => Promise.reject(forbidden),
-      listTasks: () => Promise.resolve({ tasks: [], cursor: 0 }),
+      listAllTasks: () => Promise.resolve({ tasks: [], cursor: 0 }),
       events: () => {
         throw new Error("the feed must not open after a refused snapshot");
       },
-    } as unknown as WorkspaceClient;
+    } as unknown as DaemonClient;
     const actions: WorkspaceAction[] = [];
     const failure = await followWorkspace(
       client,
@@ -112,14 +112,14 @@ describe("followWorkspace", () => {
   });
 });
 
-const BUSY = new ApiError("the session is already gone", {
+const BUSY = new DaemonApiError("the session is already gone", {
   code: "session-missing",
   hint: "Reload the workspace.",
   status: 409,
 });
 
 /** One task's header, wired the way the page wires Stop: the answer shows where the click was. */
-function Header({ client, stop }: { client: WorkspaceClient; stop: () => Promise<Task> }) {
+function Header({ client, stop }: { client: DaemonClient; stop: () => Promise<Task> }) {
   const { state, notices, act: onStop } = useWorkspace(client);
   const failure = notices[TASK.id];
   return (
@@ -146,7 +146,7 @@ function retryClient() {
   let feeds = 0;
   const client = {
     listRepos: () => Promise.resolve({ repos: [REPO], cursor: 0 }),
-    listTasks: () => Promise.resolve({ tasks: [], cursor: 0 }),
+    listAllTasks: () => Promise.resolve({ tasks: [], cursor: 0 }),
     getTask: () => Promise.resolve({ task: TASK }),
     events: (_after: number, signal: AbortSignal) => {
       feeds += 1;
@@ -154,11 +154,11 @@ function retryClient() {
         await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
       })();
     },
-  } as unknown as WorkspaceClient;
+  } as unknown as DaemonClient;
   return { client, feeds: () => feeds };
 }
 
-function RetryHarness({ client }: { client: WorkspaceClient }) {
+function RetryHarness({ client }: { client: DaemonClient }) {
   const { retry } = useWorkspace(client);
   return (
     <button type="button" onClick={retry}>

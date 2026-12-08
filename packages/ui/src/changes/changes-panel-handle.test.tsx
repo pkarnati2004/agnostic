@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { TooltipProvider } from "../components/tooltip";
 import type { PaneColumn } from "../layout/workspace-columns";
 import { render } from "../test/render";
@@ -27,10 +27,10 @@ const HANDLERS = {
   onClose: () => undefined,
 };
 
-function client(): WorkspaceClient {
+function client(): DaemonClient {
   return stubClient({
-    changes: () => Promise.resolve(changesResponse()),
-    diff: () => Promise.resolve({ patch: "" }),
+    taskChanges: () => Promise.resolve(changesResponse()),
+    taskDiff: () => Promise.resolve({ patch: "" }),
     editors: () => Promise.resolve({ editors: [], default: null }),
   });
 }

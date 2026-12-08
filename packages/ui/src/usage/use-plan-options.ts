@@ -1,13 +1,13 @@
 import type { PlanOption, PlanVendor } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 
 /**
  * The plans the catalog knows, read once a page load and only for a page that has to ask. Detection
  * re-runs every harness, which takes seconds, so a machine where every plan is known never pays for
  * it. `setPlan` writes one vendor's plan into config.yaml and rejects if the daemon refuses.
  */
-export function usePlanOptions(client: WorkspaceClient, needed: boolean) {
+export function usePlanOptions(client: DaemonClient, needed: boolean) {
   const [options, setOptions] = useState<PlanOption[] | null>(null);
   const [busy, setBusy] = useState(false);
   const asked = useRef(false);

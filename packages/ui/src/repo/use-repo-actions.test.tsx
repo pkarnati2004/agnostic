@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Repo } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import type { RepoActions } from "./use-repo-actions";
@@ -23,14 +23,14 @@ function Harness({
   client,
   onRender,
 }: {
-  client: WorkspaceClient;
+  client: DaemonClient;
   onRender: (actions: RepoActions) => void;
 }) {
   onRender(useRepoActions(client));
   return null;
 }
 
-function harness(client: WorkspaceClient) {
+function harness(client: DaemonClient) {
   let latest: RepoActions | undefined;
   const page = render(<Harness client={client} onRender={(actions) => (latest = actions)} />);
   return {
@@ -44,7 +44,7 @@ function harness(client: WorkspaceClient) {
   };
 }
 
-const BUSY = new ApiError("repo petal has a task that is still running", {
+const BUSY = new DaemonApiError("repo petal has a task that is still running", {
   code: "repo-busy",
   hint: "Run `agn stop task1` first.",
   status: 409,
@@ -72,7 +72,7 @@ describe("useRepoActions", () => {
   });
 
   it("records a reopen failure with the reopen action, not close", async () => {
-    const NOT_FOUND = new ApiError("no repo matches r1", { code: "not-found", status: 404 });
+    const NOT_FOUND = new DaemonApiError("no repo matches r1", { code: "not-found", status: 404 });
     const client = stubClient({ openRepo: () => Promise.reject(NOT_FOUND) });
     const { current, unmount } = harness(client);
     await act(async () => {
@@ -109,7 +109,7 @@ describe("useRepoActions", () => {
   });
 
   it("keeps two repos closed at once as two separate notices", async () => {
-    const other = new ApiError("repo katha has a task that is still running", {
+    const other = new DaemonApiError("repo katha has a task that is still running", {
       code: "repo-busy",
       status: 409,
     });

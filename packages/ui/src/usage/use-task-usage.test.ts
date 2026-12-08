@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { TaskUsageResponse } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { render } from "../test/render";
 import { subscriptionTaskUsage } from "./usage-response.fixture";
 import { useTaskUsage } from "./use-task-usage";
@@ -12,8 +13,8 @@ import { useTaskUsage } from "./use-task-usage";
 
 const USAGE: TaskUsageResponse = subscriptionTaskUsage;
 
-function stubClient(taskUsage: (id: string) => Promise<TaskUsageResponse>): WorkspaceClient {
-  return { taskUsage } as unknown as WorkspaceClient;
+function stubClient(taskUsage: (id: string) => Promise<TaskUsageResponse>): DaemonClient {
+  return { taskUsage } as unknown as DaemonClient;
 }
 
 async function flush() {
@@ -24,7 +25,7 @@ async function flush() {
   });
 }
 
-function mount(client: WorkspaceClient, initial: { taskId: string | null; stamp: number }) {
+function mount(client: DaemonClient, initial: { taskId: string | null; stamp: number }) {
   const latest: { current: TaskUsageResponse | null } = { current: null };
   function Host(props: { taskId: string | null; stamp: number }) {
     latest.current = useTaskUsage(client, props.taskId, props.stamp);

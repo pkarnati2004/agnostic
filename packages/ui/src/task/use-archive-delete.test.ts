@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { CleanTaskRequest, Task, TaskListRow } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { createElement, act as reactAct } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { changesResponse, taskRow } from "../changes/changes-fixture";
 import type { ActionScope, Workspace } from "../store/use-workspace";
 import { render } from "../test/render";
@@ -12,8 +12,8 @@ import { type ArchiveDelete, useArchiveDelete } from "./use-archive-delete";
 
 const TASK: TaskListRow = taskRow({ status: "stopped" });
 
-function refused(code: string, message: string): ApiError {
-  return new ApiError(message, { code, status: 409 });
+function refused(code: string, message: string): DaemonApiError {
+  return new DaemonApiError(message, { code, status: 409 });
 }
 
 const UNSAVED = refused(
@@ -28,7 +28,7 @@ const HANDOFF_FAILED: ActionScope = { taskId: "task1", action: "handoff", host: 
  * success clears whatever that task's last failure was, and the row it answered with reaches the
  * store. The real `useWorkspace` does all three, and the archive depends on each of them.
  */
-function harness(client: WorkspaceClient) {
+function harness(client: DaemonClient) {
   const notices = new Map<string, ActionScope>();
   const recorded: ActionScope[] = [];
   const stored: Task[] = [];
@@ -92,7 +92,7 @@ describe("useArchiveDelete archive", () => {
     const page = harness(
       stubClient({
         cleanTask: () => Promise.reject(UNSAVED),
-        changes: () => Promise.resolve(changesResponse({ uncommitted: 3 })),
+        taskChanges: () => Promise.resolve(changesResponse({ uncommitted: 3 })),
       }),
     );
     const outcome = await run(() => page.api().archive("task1", "header"));
@@ -112,7 +112,7 @@ describe("useArchiveDelete archive", () => {
     const page = harness(
       stubClient({
         cleanTask: () => Promise.reject(refused("worktree-unsaved", "no colon here")),
-        changes: () => Promise.reject(refused("repo-not-git", "not a git repo")),
+        taskChanges: () => Promise.reject(refused("repo-not-git", "not a git repo")),
       }),
     );
     const outcome = await run(() => page.api().archive("task1", "header"));
@@ -158,7 +158,7 @@ describe("useArchiveDelete archive", () => {
     const page = harness(
       stubClient({
         cleanTask: () => Promise.reject(UNSAVED),
-        changes: () => Promise.resolve(changesResponse({ uncommitted: 3 })),
+        taskChanges: () => Promise.resolve(changesResponse({ uncommitted: 3 })),
       }),
     );
     page.notices.set("task1", HANDOFF_FAILED);

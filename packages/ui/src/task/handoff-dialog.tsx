@@ -1,7 +1,7 @@
 import type { BudgetReport, HandoffTaskRequest, Profile, Task } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { ArrowRight, ArrowRightLeft, GitFork } from "lucide-react";
 import { useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { Button } from "../components/button";
 import {
   Dialog,
@@ -32,7 +32,7 @@ type HandoffDialogProps = {
   /** This task's latest failure, drawn in the dialog when that is where it was asked for. */
   notice: TaskNotice | null;
   /** Asks agn who should take the task next, for the prompt the task already has. */
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** False when the daemon refused: the dialog stays open where the profile can be changed. */
   onSubmit: (body: HandoffTaskRequest) => Promise<boolean>;
   /** Given when something other than the trigger opens the dialog, as the command palette does. */

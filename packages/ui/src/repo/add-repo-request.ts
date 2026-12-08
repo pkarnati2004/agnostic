@@ -4,7 +4,7 @@ import type { RegisterRepoRequest, RegisterRepoResponse, Repo } from "@agnostic/
 export type AddRepoForm = { path: string; gitInit: boolean };
 
 /** The two lines a failure shows, whether it came from here or from the daemon. */
-export type Failure = { message: string; hint: string | null };
+export type Failure = { message: string; hint?: string | undefined };
 
 /**
  * Null when the path is usable. A browser has no cwd and no picker that yields a real path - the

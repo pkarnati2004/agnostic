@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { AskCommitResponse, ChangesResponse, TaskListRow } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { TooltipProvider } from "../components/tooltip";
 import { click, render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
@@ -12,10 +13,10 @@ import { ChangesPanel } from "./changes-panel";
 
 const LABEL = "Ask the agent to commit";
 
-function panelClient(read: Partial<ChangesResponse>): WorkspaceClient {
+function panelClient(read: Partial<ChangesResponse>): DaemonClient {
   return stubClient({
-    changes: () => Promise.resolve(changesResponse(read)),
-    diff: () => Promise.resolve({ patch: "" }),
+    taskChanges: () => Promise.resolve(changesResponse(read)),
+    taskDiff: () => Promise.resolve({ patch: "" }),
     editors: () => Promise.resolve({ editors: [], default: null }),
   });
 }
