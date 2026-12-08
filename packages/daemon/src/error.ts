@@ -99,6 +99,8 @@ const statusByCode: Record<string, number> = {
   "ambiguous-id": 400,
   "path-not-found": 400,
   "path-not-directory": 400,
+  // The memory folder, or one of the subfolders init makes, is a file: the user names another.
+  "memory-path-not-directory": 400,
   "path-inside-worktrees": 400,
   "ag-file-malformed": 400,
   "ag-file-invalid": 400,

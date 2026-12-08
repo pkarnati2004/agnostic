@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { z } from "zod";
 import { type Appearance, COLOR_MODES, type TerminalConfig, THEME_IDS } from "./appearance.js";
 import { type EditorId, EditorIdSchema } from "./editor.js";
@@ -15,6 +16,13 @@ export const TerminalSizeSchema = z.number().int().min(8).max(32);
 /** A year is the longest wait worth offering; zero days would call every catalog stale at once. */
 export const CatalogStaleDaysSchema = z.number().int().min(1).max(365);
 
+/** The memory folder; relative would mean relative to wherever the daemon was started. */
+export const MemoryPathSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .refine(isAbsolute, "must be an absolute path");
+
 /** The file as the daemon reads it; null where it says nothing and no default applies. */
 export type MachineConfig = {
   port: number | null;
@@ -30,6 +38,8 @@ export type MachineConfig = {
   catalogStaleDays: number;
   /** What the New task tab's "Write the spec first" toggle starts as. */
   specFirst: boolean;
+  /** The folder of Markdown files every repo task is told about; null until `agn memory init`. */
+  memory: { path: string | null };
 };
 
 export type ConfigResponse = { config: MachineConfig; file: string };
@@ -60,6 +70,7 @@ export const ConfigPatchRequestSchema = z.strictObject({
     .optional(),
   catalogStaleDays: CatalogStaleDaysSchema.optional(),
   specFirst: z.boolean().optional(),
+  memory: z.strictObject({ path: MemoryPathSchema.nullable().optional() }).optional(),
 });
 
 export type ConfigPatchRequest = z.infer<typeof ConfigPatchRequestSchema>;

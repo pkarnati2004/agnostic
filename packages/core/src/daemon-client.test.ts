@@ -106,6 +106,19 @@ describe("createDaemonClient", () => {
     await daemon.close();
   });
 
+  it("reads the config and posts a memory init", async () => {
+    const seen: string[] = [];
+    const daemon = await stubDaemon((url, _headers, method) => {
+      seen.push(`${method} ${url}`);
+      return { status: 200, body: {} };
+    });
+    const client = createDaemonClient({ baseUrl: daemon.baseUrl, token: "sekrit" });
+    await client.config();
+    await client.memoryInit({ path: "/m" });
+    expect(seen).toEqual(["GET /config", "POST /memory/init"]);
+    await daemon.close();
+  });
+
   it("puts the status filter in the query string", async () => {
     let seen = "";
     const daemon = await stubDaemon((url) => {
