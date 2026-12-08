@@ -25,6 +25,18 @@ agn's, a file of that name is yours - move it aside and install again.
 
 **Codex asks whether you trust the directory.** Codex reads directory trust from the nearest `.git`, and a task's worktree has one of its own, so the entry for your repo never covers it. agn passes `-c projects."<worktree path>".trust_level="trusted"` when it starts Codex in a worktree agn made, which answers that screen for that launch only: nothing is written to `~/.codex/config.toml`, and no approval or sandbox setting is changed. A folder repo and an adopted session run in your own checkout, where Codex asks once and keeps your answer. The other screen, "Hooks need review", you answer once with "Trust all and continue"; Codex writes its own trust table and agn keeps it when it next rewrites the file.
 
+**The login service's daemon does not start: "port-in-use" in `~/.agnostic/logs/agnd.log`.** Another process holds the port in `~/.agnostic/config.yaml`, often a daemon started from a terminal with another `AGNOSTIC_HOME`. launchd tries again every 10 seconds and systemd every 5. Stop the other process, or move the service to a free port with `agn daemon install --port <n>`.
+
+**The login service's daemon finds no agents, or no tmux.** The service runs with the `PATH` of the shell you ran `agn daemon install` from. Run `agn daemon install` again from a shell where `which claude` (or your agent) and `which tmux` answer, and after any change to `PATH`.
+
+**The login service's daemon does not start after a Node upgrade.** The unit file records the path of the `node` binary that ran `agn daemon install`. nvm and fnm keep each Node version at its own path, so the old path no longer exists after an upgrade or a switch. Run `agn daemon install` again with the new Node.
+
+**The login service's daemon writes no log on Linux.** The unit sends output to `~/.agnostic/logs/agnd.log` with systemd's `append:` setting, which needs systemd 240 or newer. `systemctl --version` prints the version. On an older systemd, start the daemon from a terminal with `agn daemon start`.
+
+**`agn daemon install` refuses with "agnd is running from source".** A unit that starts agnd through tsx cannot run at login, because launchd and systemd do not run it inside the source checkout. Install the published `agnostic-dev` package or a built bundle and run `agn daemon install` from it. `agn daemon install --dry-run` still prints the file and the commands.
+
+**`agn doctor` prints `service: not available on this system`.** agn installs a login service only with launchd (macOS) or systemd (Linux). Start the daemon with `agn daemon start`; it keeps running after the shell exits.
+
 **`agn catalog update` says it could not fetch.** The check could not reach the published catalog: no network, a proxy in the way, or the host is down. Nothing changed - the catalog already on disk stays in use, and the version it names is in the message. Try again later, or point `AGNOSTIC_CATALOG_URL` at a mirror or a local copy of the two files. If you would rather agn never reached out on its own, put `catalog_check: false` in `~/.agnostic/config.yaml`; `agn catalog update` still works when you run it.
 
 **The workspace says "403 origin-forbidden".** The page was opened from an address the daemon does not serve, so it refuses every request from it. Open the workspace from the URL `agn ui` prints, which is the daemon's own `http://127.0.0.1:<port>`.

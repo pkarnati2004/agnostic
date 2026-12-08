@@ -3,7 +3,13 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agnosticPaths, type DaemonInfo, type DaemonProbe, type spawn } from "@agnostic/core";
+import {
+  agnosticPaths,
+  type DaemonInfo,
+  type DaemonProbe,
+  type ServiceProbe,
+  type spawn,
+} from "@agnostic/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { daemonArgv, daemonEnv, ensureDaemon, stopDaemon } from "./daemon-launch.js";
 
@@ -37,6 +43,24 @@ function probes(...states: DaemonProbe[]) {
 
 const RUNNING: DaemonProbe = { state: "running", info: INFO, health: null };
 const STOPPED: DaemonProbe = { state: "stopped", info: null, health: null };
+
+const NO_SERVICE: ServiceProbe = {
+  platform: "launchd",
+  file: "/h/Library/LaunchAgents/dev.agnostic.agnd.plist",
+  installed: false,
+  loaded: false,
+  pid: null,
+  home: null,
+};
+
+/** A probeService that answers without a file or a launchctl, and a startService that records. */
+function fakeService(probe: ServiceProbe = NO_SERVICE) {
+  return {
+    userHome: "/h",
+    probeService: vi.fn(async () => probe),
+    startService: vi.fn(async () => undefined),
+  };
+}
 
 function fakeSpawn() {
   const child = { unref: vi.fn(), catch: vi.fn() };
@@ -74,8 +98,9 @@ describe("ensureDaemon", () => {
       env,
       probe: probes(RUNNING),
       spawn: fake,
+      ...fakeService(),
     });
-    expect(result).toEqual({ kind: "running", info: INFO, reused: true });
+    expect(result).toEqual({ kind: "running", info: INFO, via: "reused" });
     expect(fake).not.toHaveBeenCalled();
   });
 
@@ -83,8 +108,10 @@ describe("ensureDaemon", () => {
     const { fake, child } = fakeSpawn();
     const paths = tempPaths();
     const probe = probes(STOPPED, STOPPED, RUNNING);
-    const result = await ensureDaemon({ paths, argv, env, probe, spawn: fake });
-    expect(result).toEqual({ kind: "running", info: INFO, reused: false });
+    const service = fakeService();
+    const result = await ensureDaemon({ paths, argv, env, probe, spawn: fake, ...service });
+    expect(result).toEqual({ kind: "running", info: INFO, via: "spawned" });
+    expect(service.startService).not.toHaveBeenCalled();
     expect(fake).toHaveBeenCalledOnce();
     expect(fake).toHaveBeenCalledWith("/App/MacOS/agnostic", ["/app/agnd/agnd.js", "run"], {
       detached: true,
@@ -110,7 +137,8 @@ describe("ensureDaemon", () => {
       return { unref: vi.fn(), catch: vi.fn() };
     }) as never);
     const stale: DaemonProbe = { state: "stale", info: INFO, health: null };
-    await ensureDaemon({ paths, argv, env, probe: probes(stale, RUNNING), spawn: fake });
+    const probe = probes(stale, RUNNING);
+    await ensureDaemon({ paths, argv, env, probe, spawn: fake, ...fakeService() });
     expect(fileAtSpawn).toBe(false);
   });
 
@@ -127,6 +155,7 @@ describe("ensureDaemon", () => {
       env,
       probe: probes(foreign),
       spawn: fake,
+      ...fakeService(),
     });
     expect(result).toEqual({ kind: "foreign", home: "/Users/other/.agnostic", port: 7555 });
     expect(fake).not.toHaveBeenCalled();
@@ -142,10 +171,48 @@ describe("ensureDaemon", () => {
       env,
       probe: probes(STOPPED),
       spawn: fake,
+      ...fakeService(),
       waitMs: 250,
     });
     expect(result).toEqual({ kind: "failed", logFile: join(paths.logs, "agnd.log") });
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+});
+
+describe("ensureDaemon with a login service", () => {
+  const argv = ["/App/MacOS/agnostic", "/app/agnd/agnd.js", "run"];
+  const env = { PATH: "/usr/bin", ELECTRON_RUN_AS_NODE: "1" };
+
+  it("starts an installed service for this home through the manager and spawns nothing", async () => {
+    const { fake } = fakeSpawn();
+    const paths = tempPaths();
+    const service = fakeService({ ...NO_SERVICE, installed: true, home: paths.home });
+    const probe = probes(STOPPED, STOPPED, RUNNING);
+    const result = await ensureDaemon({ paths, argv, env, probe, spawn: fake, ...service });
+    expect(result).toEqual({ kind: "running", info: INFO, via: "service" });
+    expect(service.startService).toHaveBeenCalledOnce();
+    expect(service.startService).toHaveBeenCalledWith(
+      expect.objectContaining({ userHome: "/h", platform: process.platform }),
+    );
+    expect(fake).not.toHaveBeenCalled();
+  });
+
+  it("spawns when the installed service runs another home's daemon", async () => {
+    const { fake } = fakeSpawn();
+    const paths = tempPaths();
+    const service = fakeService({ ...NO_SERVICE, installed: true, home: "/Users/dev/.agnostic" });
+    const probe = probes(STOPPED, RUNNING);
+    const result = await ensureDaemon({ paths, argv, env, probe, spawn: fake, ...service });
+    expect(result).toMatchObject({ via: "spawned" });
+    expect(service.startService).not.toHaveBeenCalled();
+    expect(fake).toHaveBeenCalledOnce();
+  });
+
+  it("never asks about the service when a daemon is already running", async () => {
+    const service = fakeService();
+    const paths = tempPaths();
+    await ensureDaemon({ paths, argv, env, probe: probes(RUNNING), ...service });
+    expect(service.probeService).not.toHaveBeenCalled();
   });
 });
 
@@ -183,9 +250,10 @@ describe("ensureDaemon with the real probe", () => {
       paths,
       argv: ["/App/MacOS/agnostic", "/app/agnd/agnd.js", "run"],
       env: { ELECTRON_RUN_AS_NODE: "1" },
+      userHome: paths.home,
       spawn: fake,
     });
-    expect(result).toMatchObject({ kind: "running", reused: true, info: { port } });
+    expect(result).toMatchObject({ kind: "running", via: "reused", info: { port } });
     expect(fake).not.toHaveBeenCalled();
   });
 });

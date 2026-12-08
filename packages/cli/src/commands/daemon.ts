@@ -2,14 +2,16 @@ import { Command } from "commander";
 import type { CliContext } from "../context.js";
 import { runDaemonCommand } from "../daemon-entry.js";
 
-type DaemonFlags = { port?: string; force?: boolean };
+type DaemonFlags = { port?: string; force?: boolean; dryRun?: boolean };
 
 /**
  * The daemon runs as a child of this command, never as an import: the CLI stays a client of the
  * HTTP API even when it is the thing starting the server.
  */
 export function daemonCommand(ctx: CliContext): Command {
-  const daemon = new Command("daemon").description("start, stop or inspect the agn daemon");
+  const daemon = new Command("daemon").description(
+    "start, stop, inspect or install the agn daemon as a login service",
+  );
   daemon
     .command("start")
     .description("start the daemon")
@@ -39,6 +41,22 @@ export function daemonCommand(ctx: CliContext): Command {
         ...port(flags),
       ]),
     );
+  daemon
+    .command("install")
+    .description("start the daemon at login and after a crash (launchd or systemd)")
+    .option("--port <n>", "write this port to config.yaml; the service always starts on it")
+    .option("--dry-run", "print the file and the commands, and change nothing")
+    .action((flags: DaemonFlags, command: Command) =>
+      forward(ctx, command, [
+        "install",
+        ...(flags.dryRun === true ? ["--dry-run"] : []),
+        ...port(flags),
+      ]),
+    );
+  daemon
+    .command("uninstall")
+    .description("stop the login service and remove its file; logs and config.yaml stay")
+    .action((_flags: DaemonFlags, command: Command) => forward(ctx, command, ["uninstall"]));
   return daemon;
 }
 

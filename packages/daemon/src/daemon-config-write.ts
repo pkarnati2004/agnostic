@@ -10,8 +10,11 @@ import {
 } from "@agnostic/core";
 import { HEADER, readDaemonConfig } from "./daemon-config.js";
 
-/** `plans` is doctor's alone: it re-detects, so no route offers it on the config body. */
-export type ConfigPatch = ConfigPatchRequest & { plans?: Plans };
+/**
+ * `plans` is doctor's alone: it re-detects, so no route offers it on the config body. `port` is
+ * `agn daemon install --port`'s, which restarts the daemon that reads it.
+ */
+export type ConfigPatch = ConfigPatchRequest & { plans?: Plans; port?: number };
 
 /**
  * Reads the file through its own schema, merges the patch over it, and writes the result back.
@@ -30,8 +33,8 @@ export async function writeDaemonConfig(
 
 function merge(current: MachineConfig, patch: ConfigPatch): MachineConfig {
   return {
-    // The daemon has already bound a port, so a change here would only confuse the running one.
-    port: current.port,
+    // No route sends a port: the running daemon has bound one. Only install, which restarts it, does.
+    port: patch.port ?? current.port,
     plans: patch.plans === undefined ? current.plans : { ...current.plans, ...patch.plans },
     editor: kept(patch.editor, current.editor),
     catalogCheck: patch.catalogCheck ?? current.catalogCheck,

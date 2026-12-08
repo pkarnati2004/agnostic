@@ -79,3 +79,11 @@ export class DaemonApiError extends CoreError {
     this.status = opts.status;
   }
 }
+
+/** The login service: an unsupported platform, no unit installed, or launchctl/systemctl refusing. */
+export class ServiceError extends CoreError {
+  constructor(message: string, opts: CoreErrorOptions) {
+    super(message, opts);
+    this.name = "ServiceError";
+  }
+}

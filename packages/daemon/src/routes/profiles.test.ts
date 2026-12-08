@@ -51,6 +51,7 @@ describe("POST /doctor", () => {
     expect(doctor.named).toEqual([]);
     // The rows with a one-shot run form, installed or not, in registry order.
     expect(doctor.unattended).toEqual(["claude-code", "codex"]);
+    expect(doctor.service).toMatchObject({ installed: false, runsThisDaemon: false });
   });
 
   it("says which key variables are set, and never carries one's value", async () => {

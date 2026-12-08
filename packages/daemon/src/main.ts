@@ -1,21 +1,23 @@
 #!/usr/bin/env node
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { CoreError, errorMessage } from "@agnostic/core";
+import { CoreError, type DaemonProbe, errorMessage } from "@agnostic/core";
+import { parseFlags, USAGE } from "./agnd-flags.js";
 import { DaemonError } from "./error.js";
 import { daemonStatus, restartDaemon, startDaemon, stopDaemon } from "./lifecycle.js";
 import { runDaemon } from "./server.js";
-
-const USAGE = "usage: agnd run|start|stop|status|restart [--port <n>] [--force]";
+import { serviceDeps } from "./service-lifecycle.js";
+import { install, serviceLine, uninstall } from "./service-output.js";
 
 // Restart this bin exactly the way it was started, so `start` works from source and from dist.
 const ENTRY = [process.execPath, ...process.execArgv, fileURLToPath(import.meta.url)];
 
-type Flags = { port?: number; force: boolean };
+const SERVICE = serviceDeps(homedir());
 
 /** `agn daemon <cmd>` (chunk 6) execs this bin, so the CLI never has to import the daemon. */
 async function main(argv: string[]): Promise<number | null> {
   const [command, ...rest] = argv;
-  const flags = parseFlags(rest);
+  const flags = parseFlags(command, rest);
   const port = flags.port;
   switch (command) {
     case "run": {
@@ -25,7 +27,8 @@ async function main(argv: string[]): Promise<number | null> {
       return null;
     }
     case "start": {
-      const info = await startDaemon({ entry: ENTRY, ...(port === undefined ? {} : { port }) });
+      const started = { entry: ENTRY, deps: SERVICE, ...(port === undefined ? {} : { port }) };
+      const info = await startDaemon(started);
       process.stdout.write(`agnd started pid=${info.pid} port=${info.port}\n`);
       return 0;
     }
@@ -38,6 +41,7 @@ async function main(argv: string[]): Promise<number | null> {
       const restarted = {
         force: flags.force,
         entry: ENTRY,
+        deps: SERVICE,
         ...(port === undefined ? {} : { port }),
       };
       const info = await restartDaemon(restarted);
@@ -46,6 +50,12 @@ async function main(argv: string[]): Promise<number | null> {
     }
     case "status":
       return status();
+    case "install":
+      await install({ entry: ENTRY, deps: SERVICE, dryRun: flags.dryRun, port });
+      return 0;
+    case "uninstall":
+      await uninstall(SERVICE);
+      return 0;
     default:
       throw new DaemonError(`unknown command "${command ?? ""}"`, {
         code: "request-invalid",
@@ -57,6 +67,12 @@ async function main(argv: string[]): Promise<number | null> {
 /** Exit 0 running, 2 stale or foreign, 1 stopped, so a script can branch without parsing text. */
 async function status(): Promise<number> {
   const probe = await daemonStatus({});
+  const code = statusLine(probe);
+  process.stdout.write(`${await serviceLine(SERVICE, probe.info?.pid ?? null)}\n`);
+  return code;
+}
+
+function statusLine(probe: DaemonProbe): number {
   if (probe.state === "running" && probe.info !== null) {
     process.stdout.write(`running pid=${probe.info.pid} port=${probe.info.port}\n`);
     return 0;
@@ -74,31 +90,6 @@ async function status(): Promise<number> {
   }
   process.stdout.write("stopped\n");
   return 1;
-}
-
-function parseFlags(args: string[]): Flags {
-  const flags: Flags = { force: false };
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "--force") {
-      flags.force = true;
-      continue;
-    }
-    if (arg === "--port") {
-      i += 1;
-      const value = Number(args[i]);
-      if (!Number.isInteger(value) || value < 0 || value > 65535) {
-        throw new DaemonError(`--port needs a number from 0 to 65535, not "${args[i] ?? ""}"`, {
-          code: "request-invalid",
-          hint: USAGE,
-        });
-      }
-      flags.port = value;
-      continue;
-    }
-    throw new DaemonError(`unknown flag "${arg ?? ""}"`, { code: "request-invalid", hint: USAGE });
-  }
-  return flags;
 }
 
 const code = await main(process.argv.slice(2)).catch((cause: unknown) => {

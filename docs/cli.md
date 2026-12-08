@@ -6,6 +6,7 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | Command | What it does |
 |---|---|
 | `agn daemon start\|stop\|status\|restart` | Run, inspect or replace the background daemon. `--port <n>` on `start` and `restart`, `--force` on `restart` |
+| `agn daemon install\|uninstall` | Start the daemon at login and after a crash through launchd or systemd, or stop doing so. `--port <n>` and `--dry-run` on `install`; see [setup](setup.md#run-it-as-a-service) |
 | `agn add <path>` | Register a repo. `--git-init` runs `git init` on a plain folder first; `--new-id` registers a second clone |
 | `agn repos` | List the registered repos and mark a repo whose folder is missing. `--all` includes closed ones and names each one's status |
 | `agn repo close\|open\|remove <repo>` | Close a repo so it leaves the list and the workspace, keeping its history, or open it again. `remove` hides a repo for good and deletes the worktrees agn made for its tasks, keeping its history; `agn add <path>` brings it back. Close and remove are refused while a task is running or waiting |

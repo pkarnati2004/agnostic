@@ -8,6 +8,7 @@ import {
   type HarnessId,
   type HarnessReport,
   type Profile,
+  type ServiceReport,
 } from "@agnostic/core";
 import {
   harnessDefinition,
@@ -140,3 +141,12 @@ export const fixtureEditors: Editor[] = [
   { id: "vscode", name: "Visual Studio Code", via: "path", path: "/opt/bin/code" },
   { id: "cursor", name: "Cursor", via: "app", path: "/Applications/Cursor.app" },
 ];
+
+/** A machine with no login service, so no route test asks launchctl or systemctl anything. */
+export const NO_SERVICE: ServiceReport = {
+  platform: "launchd",
+  installed: false,
+  file: null,
+  loaded: false,
+  runsThisDaemon: false,
+};
