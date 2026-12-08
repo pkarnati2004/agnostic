@@ -1,6 +1,6 @@
 import type { Profile, RepoListRow } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import type { ReactNode } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { type TaskRowActions, TaskRowActionsProvider } from "../sidebar/task-row-actions";
 
 /** One repo, two profiles and a client that answers nothing: what a component test needs to render. */
@@ -33,7 +33,7 @@ export const KEYED_PROFILE: Profile = {
   billing: "api-key",
 };
 
-export function stubClient(overrides: Partial<WorkspaceClient> = {}): WorkspaceClient {
+export function stubClient(overrides: Partial<DaemonClient> = {}): DaemonClient {
   return {
     listRepos: () => Promise.reject(new Error("unused")),
     registerRepo: () => Promise.reject(new Error("unused")),
@@ -41,6 +41,17 @@ export function stubClient(overrides: Partial<WorkspaceClient> = {}): WorkspaceC
     openRepo: () => Promise.reject(new Error("unused")),
     removeRepo: () => Promise.reject(new Error("unused")),
     listTasks: () => Promise.reject(new Error("unused")),
+    listAllTasks: () => Promise.reject(new Error("unused")),
+    attachInfo: () => Promise.reject(new Error("unused")),
+    listSessions: () => Promise.reject(new Error("unused")),
+    adoptTask: () => Promise.reject(new Error("unused")),
+    installHooks: () => Promise.reject(new Error("unused")),
+    uninstallHooks: () => Promise.reject(new Error("unused")),
+    initRepo: () => Promise.reject(new Error("unused")),
+    openInfo: () => Promise.reject(new Error("unused")),
+    taskOutcome: () => Promise.reject(new Error("unused")),
+    startCompare: () => Promise.reject(new Error("unused")),
+    catalogRows: () => Promise.reject(new Error("unused")),
     getTask: () => Promise.reject(new Error("unused")),
     profiles: () => Promise.reject(new Error("unused")),
     config: () => Promise.reject(new Error("unused")),
@@ -53,17 +64,17 @@ export function stubClient(overrides: Partial<WorkspaceClient> = {}): WorkspaceC
     writeSpec: () => new Promise(() => undefined),
     usage: () => Promise.reject(new Error("unused")),
     taskUsage: () => Promise.reject(new Error("unused")),
-    changes: () => Promise.reject(new Error("unused")),
-    diff: () => Promise.reject(new Error("unused")),
+    taskChanges: () => Promise.reject(new Error("unused")),
+    taskDiff: () => Promise.reject(new Error("unused")),
     createPr: () => Promise.reject(new Error("unused")),
     updateTask: () => Promise.reject(new Error("unused")),
-    askCommit: () => Promise.reject(new Error("unused")),
+    commitTask: () => Promise.reject(new Error("unused")),
     syncRepo: () => Promise.reject(new Error("unused")),
     health: () => Promise.reject(new Error("unused")),
     catalog: () => Promise.reject(new Error("unused")),
     doctor: () => Promise.reject(new Error("unused")),
-    updateCatalog: () => Promise.reject(new Error("unused")),
-    compare: () => Promise.reject(new Error("unused")),
+    catalogUpdate: () => Promise.reject(new Error("unused")),
+    getCompare: () => Promise.reject(new Error("unused")),
     pickCompare: () => Promise.reject(new Error("unused")),
     editors: () => Promise.reject(new Error("unused")),
     openTask: () => Promise.reject(new Error("unused")),

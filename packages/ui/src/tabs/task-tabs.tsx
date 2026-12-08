@@ -1,5 +1,5 @@
 import type { TaskListRow } from "@agnostic/core";
-import type { WorkspaceClient } from "../api/client";
+import type { DaemonClient } from "@agnostic/core/browser";
 import type { TaskNotices } from "../store/task-notices";
 import { TerminalView } from "../terminal/terminal-view";
 import type { ResumeNotice } from "./resume-notice";
@@ -10,7 +10,7 @@ type TaskTabsProps = {
   /** Every open tab's task, in tab order. */
   tasks: TaskListRow[];
   token: string;
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** The last resume's answer, for whichever tab it was; only that tab shows it. */
   resumed: ResumeNotice | null;
   /** Keyed by task: every tab is mounted, so each one draws only its own failure. */

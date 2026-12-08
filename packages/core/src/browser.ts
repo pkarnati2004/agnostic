@@ -5,7 +5,11 @@
 // `browser.test.ts` enforces the rule.
 export * from "./appearance.js";
 export * from "./config-defaults.js";
+export * from "./daemon-client.js";
+export { isAbortError } from "./daemon-errors.js";
 export * from "./desktop-bridge.js";
+export { CoreError, DaemonApiError } from "./error.js";
+export type { FeedState } from "./event-stream.js";
 export { isKind } from "./is-kind.js";
 export * from "./profile-id.js";
 export * from "./task-status.js";

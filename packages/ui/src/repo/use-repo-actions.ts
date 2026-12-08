@@ -1,6 +1,6 @@
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useCallback } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { useNotices } from "../store/notice-store";
 import type { RepoAction, RepoNotice, RepoNotices } from "./repo-notices";
 
@@ -20,7 +20,7 @@ export type RepoActions = {
  * `repo.updated` it makes arrives through the feed, which is how the sidebar moves the row. Each
  * rejects after recording the failure, so a caller with somewhere better to show it still can.
  */
-export function useRepoActions(client: WorkspaceClient): RepoActions {
+export function useRepoActions(client: DaemonClient): RepoActions {
   const { notices, failed, cleared } = useNotices<Omit<RepoNotice, "at">>();
   const act = useCallback(
     async (repoId: string, action: RepoAction, run: () => Promise<unknown>) => {
@@ -28,7 +28,7 @@ export function useRepoActions(client: WorkspaceClient): RepoActions {
         await run();
         cleared(repoId);
       } catch (cause) {
-        failed(repoId, { action, error: asApiError(cause) });
+        failed(repoId, { action, error: asDaemonApiError(cause) });
         throw cause;
       }
     },

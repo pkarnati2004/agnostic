@@ -1,8 +1,8 @@
 import type { BudgetReport, Profile, RepoListRow, Task } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { FolderGit2, Laptop } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { cn } from "../class-names";
 import { FailureNotice } from "../notice/failure-notice";
 import { Composer } from "./composer";
@@ -31,7 +31,7 @@ export type NewTaskTabProps = {
   budget: BudgetReport | null;
   /** What the prompt starts as, from the palette's "Run: <prompt>"; a new `at` re-seeds the tab. */
   seed: { prompt: string; at: number } | null;
-  client: WorkspaceClient;
+  client: DaemonClient;
   onStarted: (task: Task) => void;
   onAddRepo: () => void;
   /** Reopens a closed repo that the Mac app's "Browse…" picked; rejects when the daemon refused. */
@@ -224,7 +224,7 @@ function useNewTask(props: NewTaskTabProps) {
  */
 function useRunTask(props: NewTaskTabProps, repoId: string, body: ReturnType<typeof runRequest>) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
+  const [error, setError] = useState<DaemonApiError | null>(null);
   const run = () => {
     if (body === null || busy) {
       return;
@@ -238,7 +238,7 @@ function useRunTask(props: NewTaskTabProps, repoId: string, body: ReturnType<typ
       },
       (cause: unknown) => {
         setBusy(false);
-        setError(asApiError(cause));
+        setError(asDaemonApiError(cause));
       },
     );
   };

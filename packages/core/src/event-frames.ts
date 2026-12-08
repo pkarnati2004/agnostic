@@ -1,4 +1,4 @@
-import { type Event, EventSchema } from "./event.js";
+import type { Event } from "./event.js";
 
 // The SSE line terminator is CRLF, CR or LF, and a blank line ends a frame (WHATWG "event stream").
 const LINE = /\r\n|\r|\n/;
@@ -45,8 +45,24 @@ function parseFrame(lines: string[]): Event | null {
     return null;
   }
   try {
-    return EventSchema.parse(JSON.parse(data.join("\n")));
+    return asEvent(JSON.parse(data.join("\n")));
   } catch {
     return null;
   }
+}
+
+/**
+ * The ledger row is the daemon's, written from the same types and already parsed there, so the
+ * client checks the frame is an event and trusts the payload the kind implies. No schema here keeps
+ * zod out of the page's bundle.
+ */
+function asEvent(value: unknown): Event | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const row = value as { id?: unknown; kind?: unknown; ts?: unknown; payload?: unknown };
+  if (!Number.isInteger(row.id) || typeof row.kind !== "string" || typeof row.ts !== "string") {
+    return null;
+  }
+  return typeof row.payload === "object" && row.payload !== null ? (value as Event) : null;
 }

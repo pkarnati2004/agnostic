@@ -1,6 +1,6 @@
 import type { TaskListRow, TerminalSize } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import type { TaskNotice } from "../store/task-notices";
 import { type OverlayPhase, SessionOverlay } from "./session-overlay";
 import { type SessionTarget, sessionTarget } from "./terminal-phase";
@@ -19,7 +19,7 @@ type TerminalViewProps = {
   token: string;
   /** A hidden tab keeps its terminal, its buffer and its socket; only the element is hidden. */
   active: boolean;
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** What the last resume of this task said, null when it had nothing to say. */
   resumeNotice: string | null;
   /** This task's latest failure; named apart from the close notice the socket sets below. */

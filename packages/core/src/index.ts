@@ -17,6 +17,7 @@ export * from "./doctor-api.js";
 export * from "./editor.js";
 export * from "./error.js";
 export * from "./event.js";
+export type { FeedState } from "./event-stream.js";
 export * from "./executor.js";
 export * from "./handoff-note.js";
 export * from "./id.js";

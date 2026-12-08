@@ -1,8 +1,8 @@
 import type { CatalogSummary } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { ClockAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { Button } from "../components/button";
 import { HintText } from "../hint-text";
 import { catalogStaleLine } from "./catalog-stale";
@@ -17,13 +17,13 @@ export function CatalogNotice({
   now,
   staleDays,
 }: {
-  client: WorkspaceClient;
+  client: DaemonClient;
   now: number;
   /** `catalog_stale_days` from config.yaml, or its default until `GET /config` answers. */
   staleDays: number;
 }) {
   const [summary, setSummary] = useState<CatalogSummary | null>(null);
-  const [failure, setFailure] = useState<ApiError | null>(null);
+  const [failure, setFailure] = useState<DaemonApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -44,14 +44,14 @@ export function CatalogNotice({
   const update = () => {
     setBusy(true);
     setFailure(null);
-    void client.updateCatalog().then(
+    void client.catalogUpdate().then(
       (response) => {
         setBusy(false);
         setSummary(response.catalog);
       },
       (cause: unknown) => {
         setBusy(false);
-        setFailure(asApiError(cause));
+        setFailure(asDaemonApiError(cause));
       },
     );
   };
@@ -60,7 +60,7 @@ export function CatalogNotice({
     return (
       <NoticeLine tone="error">
         {failure.message}
-        {failure.hint !== null && (
+        {failure.hint !== undefined && (
           <span className="mt-0.5 block text-muted-foreground">
             <HintText hint={failure.hint} />
           </span>

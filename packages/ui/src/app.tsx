@@ -1,6 +1,6 @@
 import type { ChangesResponse, RepoListRow } from "@agnostic/core";
+import { createDaemonClient } from "@agnostic/core/browser";
 import { useMemo, useReducer, useState } from "react";
-import { createClient } from "./api/client";
 import { browserTokenSources, readToken } from "./auth/token";
 import { Centre, Centred } from "./centre";
 import { ChangesPanel } from "./changes/changes-panel";
@@ -51,7 +51,7 @@ export function App({ root }: { root: AppearanceRoot }) {
 }
 
 function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
-  const client = useMemo(() => createClient({ token }), [token]);
+  const client = useMemo(() => createDaemonClient({ token }), [token]);
   const { state, error, notices, act, put, retry } = useWorkspace(client);
   const profiles = useProfiles(client);
   const [collapsed, setCollapsed] = useState(false);

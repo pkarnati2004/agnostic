@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { UsageResponse } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { render } from "../test/render";
 import { REFRESH_INTERVAL_MS } from "./usage-refresh";
 import { usageResponse } from "./usage-response.fixture";
@@ -18,8 +19,8 @@ const RESPONSE: UsageResponse = usageResponse();
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-function stubClient(usage: () => Promise<UsageResponse>): WorkspaceClient {
-  return { usage } as unknown as WorkspaceClient;
+function stubClient(usage: () => Promise<UsageResponse>): DaemonClient {
+  return { usage } as unknown as DaemonClient;
 }
 
 /** A few empty microtask turns: enough for a passive effect and a resolved promise to settle. */
@@ -40,7 +41,7 @@ async function tick(ms: number) {
   await flush();
 }
 
-function mount(client: WorkspaceClient, initialStamp = 0) {
+function mount(client: DaemonClient, initialStamp = 0) {
   const latest: { current: ReturnType<typeof useUsage> | null } = { current: null };
   function Host(props: { stamp: number }) {
     latest.current = useUsage(client, props.stamp);

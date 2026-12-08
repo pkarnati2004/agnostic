@@ -1,5 +1,5 @@
 import type { TaskListRow } from "@agnostic/core";
-import type { WorkspaceClient } from "../api/client";
+import type { DaemonClient } from "@agnostic/core/browser";
 import type { TaskRowActions } from "../sidebar/task-row-actions";
 import type { NoticeHost } from "../store/task-notices";
 import type { Workspace } from "../store/use-workspace";
@@ -7,7 +7,7 @@ import type { ToastState } from "../toast/use-toast";
 import { useArchiveDelete } from "./use-archive-delete";
 
 type RowActionDeps = {
-  client: WorkspaceClient;
+  client: DaemonClient;
   tasks: Record<string, TaskListRow>;
   act: Workspace["act"];
   resume: (taskId: string, host: NoticeHost) => Promise<void>;

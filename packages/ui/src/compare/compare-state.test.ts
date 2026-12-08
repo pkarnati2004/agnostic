@@ -1,10 +1,13 @@
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { compareResponse } from "./compare-fixture";
 import { type CompareState, compareReducer, IDLE_COMPARE, lastCompare } from "./compare-state";
 
 const RESPONSE = compareResponse();
-const FAILURE = new ApiError("the compare is gone", { code: "compare-not-found", status: 404 });
+const FAILURE = new DaemonApiError("the compare is gone", {
+  code: "compare-not-found",
+  status: 404,
+});
 
 const READY: CompareState = { kind: "ready", response: RESPONSE, fetchedAt: 1 };
 

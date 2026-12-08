@@ -1,6 +1,6 @@
 import type { ChangesResponse } from "@agnostic/core";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import { Folder } from "lucide-react";
-import type { ApiError } from "../api/error";
 import { HintText } from "../hint-text";
 import { NoticeLine } from "../notice/notice-line";
 import { type ChangesState, lastChanges } from "./changes-state";
@@ -8,8 +8,8 @@ import { type ChangesState, lastChanges } from "./changes-state";
 /** What the panel draws now: the list, or the one line that stands in for it. */
 export type PanelView =
   | { kind: "loading" }
-  | { kind: "folder"; error: ApiError }
-  | { kind: "failed"; error: ApiError }
+  | { kind: "folder"; error: DaemonApiError }
+  | { kind: "failed"; error: DaemonApiError }
   | { kind: "changes"; response: ChangesResponse };
 
 /**
@@ -35,7 +35,7 @@ export function LoadingPatch() {
 }
 
 /** A folder repo has no git to read; the daemon's hint says how to give it one. */
-export function FolderLine({ error }: { error: ApiError }) {
+export function FolderLine({ error }: { error: DaemonApiError }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
       <Folder className="size-[18px] text-muted-foreground" />
@@ -45,7 +45,7 @@ export function FolderLine({ error }: { error: ApiError }) {
   );
 }
 
-export function FailedLine({ error }: { error: ApiError }) {
+export function FailedLine({ error }: { error: DaemonApiError }) {
   return (
     <div role="alert" className="px-4 py-3">
       <p className="text-destructive text-sm">{error.message}</p>
@@ -75,8 +75,8 @@ function PanelLine({ children }: { children: string }) {
   );
 }
 
-function Hint({ hint }: { hint: string | null }) {
-  if (hint === null) {
+function Hint({ hint }: { hint: string | undefined }) {
+  if (hint === undefined) {
     return null;
   }
   return (

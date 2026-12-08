@@ -1,5 +1,5 @@
 import type { ChangedFile, ChangesResponse } from "@agnostic/core";
-import type { ApiError } from "../api/error";
+import type { DaemonApiError } from "@agnostic/core/browser";
 
 /**
  * What the panel is showing and where its read of `GET /tasks/:id/changes` got to. Every state but
@@ -9,12 +9,12 @@ export type ChangesState =
   | { kind: "idle" }
   | { kind: "loading"; previous: ChangesResponse | null }
   | { kind: "ready"; response: ChangesResponse; fetchedAt: number }
-  | { kind: "error"; error: ApiError; previous: ChangesResponse | null };
+  | { kind: "error"; error: DaemonApiError; previous: ChangesResponse | null };
 
 export type ChangesAction =
   | { type: "fetch" }
   | { type: "loaded"; response: ChangesResponse; at: number }
-  | { type: "failed"; error: ApiError }
+  | { type: "failed"; error: DaemonApiError }
   /** The panel is about another task now, so nothing it holds is about the task in front. */
   | { type: "reset" };
 
@@ -46,7 +46,10 @@ export function lastChanges(state: ChangesState): ChangesResponse | null {
 }
 
 /** One file's patch, or why it could not be read; the path says which file it answers for. */
-export type PatchState = { path: string; patch: string } | { path: string; error: ApiError } | null;
+export type PatchState =
+  | { path: string; patch: string }
+  | { path: string; error: DaemonApiError }
+  | null;
 
 /** The path to select after a load: the one already selected while it is still listed, else the
  * first row, else nothing. */

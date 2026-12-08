@@ -1,7 +1,7 @@
 import type { HealthResponse, MachineConfig, Profile } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { DEFAULT_APPEARANCE, DEFAULT_TERMINAL_SIZE } from "@agnostic/core/browser";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog";
 import { useEditors } from "../store/use-editors";
 import type { ConnectionState } from "../store/workspace-state";
@@ -22,7 +22,7 @@ import { type DoctorState, useDoctor } from "./use-doctor";
 type SettingsDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  client: WorkspaceClient;
+  client: DaemonClient;
   root: AppearanceRoot;
   /** The daemon's version, pid and home, or null until `GET /health` answers. */
   health: HealthResponse | null;

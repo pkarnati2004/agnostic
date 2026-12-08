@@ -9,10 +9,9 @@ import type {
   TaskListRow,
   TaskUsageResponse,
 } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { DEFAULT_CATALOG_STALE_DAYS } from "@agnostic/core/browser";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "./api/client";
-import type { ApiError } from "./api/error";
 import { CompareView } from "./compare/compare-view";
 import { CENTRE_MIN_PX } from "./layout/pane-width";
 import { Notice } from "./notice";
@@ -38,7 +37,7 @@ type CentreProps = {
   loaded: boolean;
   profiles: Profile[];
   token: string;
-  client: WorkspaceClient;
+  client: DaemonClient;
   usage: UsageState;
   /** The ceilings from config.yaml, read with the usage the bar draws; null until one arrives. */
   budget: BudgetReport | null;
@@ -49,7 +48,7 @@ type CentreProps = {
   /** How many files the Changes panel found on its last read of the tab in front; null before one. */
   files: number | null;
   /** The bootstrap failure, and only that: every other failure is in `notices`. */
-  error: ApiError | null;
+  error: DaemonApiError | null;
   /** Where the page stands with the daemon, which is what the banner watches. */
   connection: ConnectionState;
   /** Opens the feed again: the banner's Retry. */

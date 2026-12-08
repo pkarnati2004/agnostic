@@ -1,7 +1,7 @@
 import type { BudgetReport, Profile, RepoListRow, SpecResponse, Task } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { render } from "../test/render";
 import { PROFILE, REPO } from "../test/workspace-fixture";
 import { NewTaskTab } from "./new-task-tab";
@@ -53,7 +53,7 @@ type TabOptions = {
   specFirst?: boolean;
 };
 
-export function tab(client: WorkspaceClient, opts: TabOptions = {}) {
+export function tab(client: DaemonClient, opts: TabOptions = {}) {
   const repos = opts.repos ?? [REPO];
   let seeded = opts.seed ?? null;
   let specFirst = opts.specFirst ?? false;

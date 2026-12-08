@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { DoctorResponse } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import { doctorResponse } from "../usage/usage-response.fixture";
@@ -85,7 +86,9 @@ it("sends a plan pick as the detection's own body", async () => {
 
 it("keeps the daemon's message when a detection fails, and no report", async () => {
   const doctor = vi.fn(() =>
-    Promise.reject(new ApiError("tmux is not installed", { code: "tmux-not-found", status: 500 })),
+    Promise.reject(
+      new DaemonApiError("tmux is not installed", { code: "tmux-not-found", status: 500 }),
+    ),
   );
   const { state, want, unmount } = host(doctor);
   want(true);

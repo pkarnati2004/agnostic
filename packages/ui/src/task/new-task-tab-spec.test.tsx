@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // The spec-step story for NewTaskTab; the shared helpers live in new-task-tab-fixture.tsx.
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { button, buttonWith, PROFILE, REPO, stubClient } from "../test/workspace-fixture";
 import {
   arrow,
@@ -16,7 +16,7 @@ import {
   type,
 } from "./new-task-tab-fixture";
 
-const REFUSED = new ApiError("no subscription-billed agent can write specs on this machine", {
+const REFUSED = new DaemonApiError("no subscription-billed agent can write specs on this machine", {
   code: "spec-writer-unavailable",
   hint: "Write the spec yourself.",
   status: 409,

@@ -1,8 +1,8 @@
 import type { ChangedFile, RepoListRow, TaskListRow } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { Button } from "../components/button";
 import {
   Dialog,
@@ -21,7 +21,7 @@ type DeleteTaskDialogProps = {
   /** The task the user asked to delete, or null while nothing is being deleted. */
   task: TaskListRow | null;
   repo: RepoListRow | null;
-  client: WorkspaceClient;
+  client: DaemonClient;
   onOpenChange: (open: boolean) => void;
   /** Rejects when the daemon refused, so the answer shows in the dialog the click was in. */
   onDelete: (taskId: string) => Promise<void>;
@@ -37,7 +37,7 @@ type ConfirmProps = Omit<DeleteTaskDialogProps, "task"> & { task: TaskListRow };
 
 function Confirm({ task, repo, client, onOpenChange, onDelete }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<ApiError | null>(null);
+  const [failure, setFailure] = useState<DaemonApiError | null>(null);
   const copy = deleteCopy(task, repo?.name ?? null, useUncommitted(client, task));
   const remove = () => {
     setBusy(true);
@@ -50,7 +50,7 @@ function Confirm({ task, repo, client, onOpenChange, onDelete }: ConfirmProps) {
       },
       (cause: unknown) => {
         setBusy(false);
-        setFailure(asApiError(cause));
+        setFailure(asDaemonApiError(cause));
       },
     );
   };
@@ -108,11 +108,11 @@ function Lost({ warning, files, more }: { warning: string; files: string[]; more
   );
 }
 
-function Refusal({ failure }: { failure: ApiError }) {
+function Refusal({ failure }: { failure: DaemonApiError }) {
   return (
     <NoticeLine tone="error" className="border-b-0 px-0">
       {failure.message}
-      {failure.hint !== null && (
+      {failure.hint !== undefined && (
         <span className="mt-0.5 block text-muted-foreground">
           <HintText hint={failure.hint} />
         </span>
@@ -126,14 +126,14 @@ function Refusal({ failure }: { failure: ApiError }) {
  * Null while the read is in flight, for a task with no worktree, and when the read failed - a
  * dialog with no list is better than one that refuses to open.
  */
-function useUncommitted(client: WorkspaceClient, task: TaskListRow): ChangedFile[] | null {
+function useUncommitted(client: DaemonClient, task: TaskListRow): ChangedFile[] | null {
   const [files, setFiles] = useState<ChangedFile[] | null>(null);
   useEffect(() => {
     if (!task.worktreePresent) {
       return;
     }
     let live = true;
-    void client.changes(task.id).then(
+    void client.taskChanges(task.id).then(
       (response) => {
         if (live) {
           setFiles(response.files.filter((file) => file.state !== "committed"));

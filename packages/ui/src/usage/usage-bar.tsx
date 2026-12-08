@@ -6,9 +6,9 @@ import type {
   TaskUsageResponse,
   UsageResponse,
 } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { emptyPlans } from "@agnostic/core/browser";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { cn } from "../class-names";
 import { BudgetCell } from "./budget-cell";
 import { planLabel } from "./format-usage";
@@ -40,7 +40,7 @@ type UsageBarProps = {
   /** False for the Compare tab and the New task tab, which have no task of their own. */
   showTask: boolean;
   /** For the plan question alone: `POST /doctor` reads the options and writes the answer. */
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** Re-reads `GET /usage`, so a plan the user just named shows its figures at once. */
   refresh: () => void;
 };

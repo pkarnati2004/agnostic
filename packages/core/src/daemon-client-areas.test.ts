@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { createDaemonClient } from "./daemon-client.js";
+import { branchCalls } from "./daemon-client-branch.js";
+import { machineCalls } from "./daemon-client-machine.js";
+import { repoCalls } from "./daemon-client-repos.js";
+import { taskCalls } from "./daemon-client-tasks.js";
+
+const json = (): Promise<never> => Promise.reject(new Error("not called"));
+
+describe("createDaemonClient", () => {
+  it("exposes every method of every area file, plus events", () => {
+    const areas = [repoCalls, taskCalls, branchCalls, machineCalls].flatMap((calls) =>
+      Object.keys(calls(json)),
+    );
+    const client = Object.keys(createDaemonClient({ token: "tok" })).sort();
+    expect(client).toEqual([...areas, "events"].sort());
+  });
+
+  it("has no method name in two area files", () => {
+    const areas = [repoCalls, taskCalls, branchCalls, machineCalls].flatMap((calls) =>
+      Object.keys(calls(json)),
+    );
+    expect(new Set(areas).size).toBe(areas.length);
+  });
+});

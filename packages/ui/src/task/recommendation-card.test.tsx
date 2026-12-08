@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+
 import type { Profile, Recommendation } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { PROFILE } from "../test/workspace-fixture";
 import { RecommendationCard } from "./recommendation-card";
@@ -139,7 +140,7 @@ describe("RecommendationCard", () => {
   });
 
   it("shows the daemon's own words when it refuses, with the command as code", () => {
-    const error = new ApiError("no profile is eligible", {
+    const error = new DaemonApiError("no profile is eligible", {
       code: "no-eligible-profile",
       hint: "Run `agn doctor`.",
       status: 409,

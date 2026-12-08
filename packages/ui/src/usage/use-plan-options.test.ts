@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { DoctorRequest } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { render } from "../test/render";
 import { doctorResponse, planOptions } from "./usage-response.fixture";
 import { usePlanOptions } from "./use-plan-options";
@@ -10,16 +11,16 @@ import { usePlanOptions } from "./use-plan-options";
 function stubClient(
   calls: DoctorRequest[],
   answer: () => Promise<ReturnType<typeof doctorResponse>>,
-): WorkspaceClient {
+): DaemonClient {
   return {
     doctor: (body: DoctorRequest) => {
       calls.push(body);
       return answer();
     },
-  } as unknown as WorkspaceClient;
+  } as unknown as DaemonClient;
 }
 
-function mount(client: WorkspaceClient, needed: boolean) {
+function mount(client: DaemonClient, needed: boolean) {
   const latest: { current: ReturnType<typeof usePlanOptions> | null } = { current: null };
   function Host(props: { needed: boolean }) {
     latest.current = usePlanOptions(client, props.needed);

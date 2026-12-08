@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { RepoListRow, TaskListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act, useEffect } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "./api/error";
 import { Centre } from "./centre";
 import { taskRow } from "./changes/changes-fixture";
 import { TooltipProvider } from "./components/tooltip";
@@ -51,7 +52,7 @@ const TASKS: Record<string, TaskListRow> = {
 type Extra = {
   loaded?: boolean;
   connection?: ConnectionState;
-  error?: ApiError | null;
+  error?: DaemonApiError | null;
   onRetry?: () => void;
   repos?: RepoListRow[];
 };
@@ -69,7 +70,7 @@ function centre(tabs: TabsState, extra: Extra = {}) {
           loaded={extra.loaded ?? true}
           profiles={[]}
           token="tok"
-          client={stubClient({ compare: () => new Promise(() => undefined) })}
+          client={stubClient({ getCompare: () => new Promise(() => undefined) })}
           usage={IDLE_USAGE}
           budget={null}
           taskUsage={null}
@@ -238,7 +239,7 @@ describe("Centre and a daemon that stopped answering", () => {
   });
 
   it("says so at once when the page never loaded at all", () => {
-    const error = new ApiError("the agn daemon is not answering on this page", {
+    const error = new DaemonApiError("the agn daemon is not answering on this page", {
       code: "daemon-unreachable",
       hint: "Run `agn daemon start`.",
       status: null,
@@ -253,7 +254,7 @@ describe("Centre and a daemon that stopped answering", () => {
   });
 
   it("shows a bootstrap failure the daemon did answer as a notice, not as the banner", () => {
-    const error = new ApiError("the token in this page's address is not the daemon's", {
+    const error = new DaemonApiError("the token in this page's address is not the daemon's", {
       code: "unauthorized",
       hint: "Open the workspace with `agn ui`.",
       status: 401,

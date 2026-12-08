@@ -1,6 +1,6 @@
 import type { MachineConfig } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import type { AppearanceRoot } from "../styles/appearance-root";
 
 /**
@@ -10,7 +10,7 @@ import type { AppearanceRoot } from "../styles/appearance-root";
  * so the catalog notice and the New task tab keep their own defaults.
  */
 export function useMachineConfig(
-  client: WorkspaceClient,
+  client: DaemonClient,
   root: AppearanceRoot,
 ): { config: MachineConfig | null; setConfig: (config: MachineConfig) => void } {
   const [config, setConfig] = useState<MachineConfig | null>(null);

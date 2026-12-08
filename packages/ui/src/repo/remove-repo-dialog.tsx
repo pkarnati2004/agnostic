@@ -1,6 +1,7 @@
 import type { RepoListRow } from "@agnostic/core";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import { useState } from "react";
-import { type ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { Button } from "../components/button";
 import {
   Dialog,
@@ -33,7 +34,7 @@ type ConfirmProps = Omit<RemoveRepoDialogProps, "repo"> & { repo: RepoListRow };
 
 function Confirm({ repo, onOpenChange, onRemove }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<ApiError | null>(null);
+  const [failure, setFailure] = useState<DaemonApiError | null>(null);
   const remove = () => {
     setBusy(true);
     setFailure(null);
@@ -45,7 +46,7 @@ function Confirm({ repo, onOpenChange, onRemove }: ConfirmProps) {
       },
       (cause: unknown) => {
         setBusy(false);
-        setFailure(asApiError(cause));
+        setFailure(asDaemonApiError(cause));
       },
     );
   };
@@ -68,7 +69,7 @@ function Confirm({ repo, onOpenChange, onRemove }: ConfirmProps) {
           {failure !== null && (
             <NoticeLine tone="error" className="border-b-0 px-0">
               {failure.message}
-              {failure.hint !== null && (
+              {failure.hint !== undefined && (
                 <span className="mt-0.5 block text-muted-foreground">
                   <HintText hint={failure.hint} />
                 </span>

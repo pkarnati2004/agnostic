@@ -1,9 +1,9 @@
 import type { Profile } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useEffect, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 
 /** The profile list changes only when the daemon re-detects, so the page reads it once. */
-export function useProfiles(client: WorkspaceClient): Profile[] {
+export function useProfiles(client: DaemonClient): Profile[] {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   useEffect(() => {
     let live = true;

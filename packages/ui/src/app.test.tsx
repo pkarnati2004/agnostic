@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Event, RepoListRow, TaskListRow } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act, useEffect, useReducer } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "./api/client";
 import { useRepoActions } from "./repo/use-repo-actions";
 import { useWorkspace } from "./store/use-workspace";
 import { NEW_TASK_TAB, NO_TABS, tabbableTasks, tabsReducer } from "./tabs/tabs-state";
@@ -92,14 +93,14 @@ function repoRow(status: RepoListRow["status"]) {
   };
 }
 
-function stubClient(overrides: Partial<WorkspaceClient>, feed: ReturnType<typeof pushableFeed>) {
+function stubClient(overrides: Partial<DaemonClient>, feed: ReturnType<typeof pushableFeed>) {
   return {
     listRepos: () => Promise.resolve({ repos: [REPO], cursor: 1 }),
-    listTasks: () => Promise.resolve({ tasks: [TASK], cursor: 1 }),
+    listAllTasks: () => Promise.resolve({ tasks: [TASK], cursor: 1 }),
     getTask: () => Promise.resolve({ task: TASK }),
     events: () => feed.events(),
     ...overrides,
-  } as unknown as WorkspaceClient;
+  } as unknown as DaemonClient;
 }
 
 /**
@@ -108,7 +109,7 @@ function stubClient(overrides: Partial<WorkspaceClient>, feed: ReturnType<typeof
  * since that hook itself is private to `app.tsx`. `Remove` wires the real `useRepoActions`, the
  * hook `RemoveRepoDialog` calls.
  */
-function Harness({ client }: { client: WorkspaceClient }) {
+function Harness({ client }: { client: DaemonClient }) {
   const { state, act: run, put } = useWorkspace(client);
   const [tabs, dispatchTabs] = useReducer(tabsReducer, NO_TABS);
   const repoActions = useRepoActions(client);

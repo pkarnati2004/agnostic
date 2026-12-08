@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { TaskListRow } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { changesResponse, MIXED_FILES, taskRow } from "../changes/changes-fixture";
 import { render } from "../test/render";
 import { REPO, stubClient } from "../test/workspace-fixture";
@@ -10,7 +11,7 @@ import { DeleteTaskDialog } from "./delete-task-dialog";
 
 const TASK: TaskListRow = taskRow({ status: "stopped" });
 
-const ACTIVE = new ApiError("task task1 is still running", {
+const ACTIVE = new DaemonApiError("task task1 is still running", {
   code: "task-active",
   hint: "Run `agn stop task1` first.",
   status: 409,
@@ -21,11 +22,11 @@ async function dialog(
   over: {
     task?: TaskListRow | null;
     onDelete?: (taskId: string) => Promise<void>;
-    changes?: ReturnType<typeof stubClient>["changes"];
+    changes?: ReturnType<typeof stubClient>["taskChanges"];
   } = {},
 ) {
   const onOpenChange = vi.fn();
-  const client = stubClient(over.changes === undefined ? {} : { changes: over.changes });
+  const client = stubClient(over.changes === undefined ? {} : { taskChanges: over.changes });
   let page: ReturnType<typeof render> | null = null;
   await act(async () => {
     page = render(

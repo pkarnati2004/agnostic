@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { BudgetReport, Profile, RecommendRequest, Task } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import type { TaskNotice } from "../store/task-notices";
 import { click, render } from "../test/render";
 import { KEYED_PROFILE, PROFILE, stubClient } from "../test/workspace-fixture";
@@ -33,7 +33,7 @@ const TASK: Task = {
 const REFUSED: TaskNotice = {
   action: "handoff",
   host: "dialog",
-  error: new ApiError("codex is not installed", {
+  error: new DaemonApiError("codex is not installed", {
     code: "profile-unavailable",
     hint: "Run `agn doctor`.",
     status: 409,
@@ -58,7 +58,7 @@ function open(
     profiles?: Profile[];
     budget?: BudgetReport | null;
     pick?: string;
-    client?: WorkspaceClient;
+    client?: DaemonClient;
   } = {},
 ) {
   const profiles = opts.profiles ?? [PROFILE];
@@ -91,7 +91,7 @@ const CODEX: Profile = {
   model: "gpt-5.6",
 };
 
-function recommending(asked: RecommendRequest[]): WorkspaceClient {
+function recommending(asked: RecommendRequest[]): DaemonClient {
   return stubClient({
     recommend: (body) => {
       asked.push(body);

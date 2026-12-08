@@ -5,10 +5,10 @@ import type {
   MachineConfig,
   TerminalConfig,
 } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { DEFAULT_APPEARANCE, DEFAULT_TERMINAL_SIZE } from "@agnostic/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import type { AppearanceRoot } from "../styles/appearance-root";
 
 export type ConfigState = {
@@ -27,7 +27,7 @@ export type ConfigState = {
  * read and each patch, so the page's own copy follows a change without a reload.
  */
 export function useConfig(
-  client: WorkspaceClient,
+  client: DaemonClient,
   root: AppearanceRoot,
   open: boolean,
   onConfig: (config: MachineConfig) => void,
@@ -53,7 +53,7 @@ export function useConfig(
       },
       (cause: unknown) => {
         if (live) {
-          setError(asApiError(cause).message);
+          setError(asDaemonApiError(cause).message);
         }
       },
     );
@@ -75,7 +75,7 @@ export function useConfig(
         root.apply(answer.config.appearance);
         root.applyTerminal(answer.config.terminal);
       } catch (cause: unknown) {
-        setError(asApiError(cause).message);
+        setError(asDaemonApiError(cause).message);
       }
     },
     [client, root, response],

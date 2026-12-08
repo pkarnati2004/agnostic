@@ -1,12 +1,12 @@
 import type { RunTaskRequest, Task } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useCallback } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { CommandPalette } from "./command-palette";
 import type { PaletteContext, PaletteHandlers } from "./palette-commands";
 import { usePaletteShortcut } from "./palette-shortcut";
 
 type WorkspacePaletteProps = {
-  client: WorkspaceClient;
+  client: DaemonClient;
   context: Omit<PaletteContext, "query">;
   handlers: Omit<PaletteHandlers, "recommend">;
   onStarted: (task: Task) => void;

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import type { Recommendation } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import type { Rendered } from "../test/render";
 import {
   field,
@@ -82,7 +82,7 @@ describe("CommandPalette recommend answers", () => {
   });
 
   it("keeps the prompt and shows the hint as code when the daemon refuses to start the run", async () => {
-    const refused = new ApiError("that folder is in use", {
+    const refused = new DaemonApiError("that folder is in use", {
       code: "folder-busy",
       status: 409,
       hint: "Run `agn stop task1` first.",

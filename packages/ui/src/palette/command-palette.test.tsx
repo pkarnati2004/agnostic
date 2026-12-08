@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
+import { DaemonApiError } from "@agnostic/core/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import type { Rendered } from "../test/render";
 import {
   field,
@@ -114,7 +114,7 @@ describe("CommandPalette", () => {
   });
 
   it("keeps the prompt and says why when the daemon refuses the recommendation", async () => {
-    const refused = new ApiError("no profile is available", {
+    const refused = new DaemonApiError("no profile is available", {
       code: "no-profile",
       status: 409,
     });

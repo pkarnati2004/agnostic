@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { ConfigResponse, MachineConfig } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { TooltipProvider } from "../components/tooltip";
 import { createAppearanceRoot } from "../styles/appearance-root";
 import { click, find, render, typeInto } from "../test/render";
@@ -159,7 +160,7 @@ it("asks for the mode the user picked", async () => {
 it("leaves a refused change on screen and says what the daemon said", async () => {
   const refused = vi.fn(() =>
     Promise.reject(
-      new ApiError("config.yaml is not writable", { code: "ag-file-invalid", status: 400 }),
+      new DaemonApiError("config.yaml is not writable", { code: "ag-file-invalid", status: 400 }),
     ),
   );
   const { unmount } = open(refused);
@@ -205,7 +206,9 @@ it("hands the page every config answer, so its own copy follows a change", async
 
 it("shows what the daemon said under each section that asked it for a detection", async () => {
   const doctor = vi.fn(() =>
-    Promise.reject(new ApiError("tmux is not installed", { code: "tmux-not-found", status: 500 })),
+    Promise.reject(
+      new DaemonApiError("tmux is not installed", { code: "tmux-not-found", status: 500 }),
+    ),
   );
   const client = stubClient({ config: () => Promise.resolve(ANSWER), doctor });
   const root = createAppearanceRoot(document.documentElement, MEDIA, localStorage);

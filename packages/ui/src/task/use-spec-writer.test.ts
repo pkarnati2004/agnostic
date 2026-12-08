@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { SpecResponse } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { type SpecWriter, useSpecWriter } from "./use-spec-writer";
 
@@ -23,8 +23,8 @@ const OTHER_SPEC: SpecResponse = {
   model: "gpt-5",
 };
 
-function stubClient(writeSpec: WorkspaceClient["writeSpec"]): WorkspaceClient {
-  return { writeSpec } as unknown as WorkspaceClient;
+function stubClient(writeSpec: DaemonClient["writeSpec"]): DaemonClient {
+  return { writeSpec } as unknown as DaemonClient;
 }
 
 function deferred<T>() {
@@ -36,7 +36,7 @@ function deferred<T>() {
 }
 
 /** Exposes the hook's latest return value on every render, so a test can read it after an act(). */
-function mount(client: WorkspaceClient) {
+function mount(client: DaemonClient) {
   const latest: { current: SpecWriter | null } = { current: null };
   const written: SpecResponse[] = [];
   function Host() {
@@ -72,11 +72,14 @@ describe("useSpecWriter", () => {
   });
 
   it("exposes the message and hint of a 409 and leaves the step usable", async () => {
-    const failure = new ApiError("no subscription-billed agent can write specs on this machine", {
-      code: "spec-writer-unavailable",
-      hint: "Write the spec yourself.",
-      status: 409,
-    });
+    const failure = new DaemonApiError(
+      "no subscription-billed agent can write specs on this machine",
+      {
+        code: "spec-writer-unavailable",
+        hint: "Write the spec yourself.",
+        status: 409,
+      },
+    );
     const host = mount(stubClient(() => Promise.reject(failure)));
 
     await act(async () => {
@@ -92,7 +95,7 @@ describe("useSpecWriter", () => {
   });
 
   it("exposes the message and hint of a 502 the same way", async () => {
-    const failure = new ApiError("claude exited with code 3", {
+    const failure = new DaemonApiError("claude exited with code 3", {
       code: "spec-writer-failed",
       hint: "Write the spec yourself, or run `claude -p` in the repo to see why.",
       status: 502,
@@ -125,7 +128,7 @@ describe("useSpecWriter", () => {
   });
 
   it("keeps the first attribution when a second write fails and its text stays", async () => {
-    const failure = new ApiError("claude exited with code 3", {
+    const failure = new DaemonApiError("claude exited with code 3", {
       code: "spec-writer-failed",
       hint: "Write the spec yourself.",
       status: 502,

@@ -48,7 +48,7 @@ export function useChangesActions(act: Workspace["act"]) {
   const askCommit = async (taskId: string): Promise<AskCommitResponse | null> => {
     let asked: AskCommitResponse | null = null;
     await act({ taskId, action: "commit", host: "panel" }, async (api) => {
-      asked = await api.askCommit(taskId);
+      asked = await api.commitTask(taskId);
       return asked.task;
     });
     return asked;

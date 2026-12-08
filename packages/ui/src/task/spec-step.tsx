@@ -1,6 +1,6 @@
 import type { Profile } from "@agnostic/core";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import type { ReactNode } from "react";
-import type { ApiError } from "../api/error";
 import { Button } from "../components/button";
 import { FailureNotice } from "../notice/failure-notice";
 import { HarnessMark } from "../profile/harness-mark";
@@ -16,7 +16,7 @@ export type SpecStepProps = {
   /** The profile that wrote it, or null while nothing has been written yet. */
   writtenBy: string | null;
   busy: boolean;
-  error: ApiError | null;
+  error: DaemonApiError | null;
   /** The profile the task will run on, which the Approve button marks. */
   profile: Profile | null;
   onBack: () => void;

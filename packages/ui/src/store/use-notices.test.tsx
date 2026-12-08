@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { SessionOverlay } from "../terminal/session-overlay";
 import { render } from "../test/render";
 import { useNotices } from "./notice-store";
@@ -17,7 +18,7 @@ const TASK = {
   worktreePresent: true,
 };
 
-const REFUSED = new ApiError("the worktree /tmp/petal-wt is gone", {
+const REFUSED = new DaemonApiError("the worktree /tmp/petal-wt is gone", {
   code: "worktree-missing",
   hint: "Start a new task from this one.",
   status: 409,
@@ -30,7 +31,7 @@ function Pane({ resume }: { resume: () => Promise<void> }) {
     resume().then(
       () => cleared(TASK.id),
       (cause: unknown) =>
-        failed(TASK.id, { action: "resume", host: "overlay", error: asApiError(cause) }),
+        failed(TASK.id, { action: "resume", host: "overlay", error: asDaemonApiError(cause) }),
     );
   return (
     <SessionOverlay
@@ -116,7 +117,10 @@ describe("useNotices", () => {
   });
 
   it("keeps a replaced notice past the older failure's own deadline, then clears on its own", async () => {
-    const FIRST = new ApiError("stop refused: session busy", { code: "session-busy", status: 409 });
+    const FIRST = new DaemonApiError("stop refused: session busy", {
+      code: "session-busy",
+      status: 409,
+    });
     let call = 0;
     const resume = () => Promise.reject(call++ === 0 ? FIRST : REFUSED);
     const { container, unmount } = render(<Pane resume={resume} />);

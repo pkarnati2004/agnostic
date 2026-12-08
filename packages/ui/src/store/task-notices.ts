@@ -1,5 +1,5 @@
 import type { Task } from "@agnostic/core";
-import type { ApiError } from "../api/error";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import type { Notices } from "./notice-store";
 
 export type TaskAction =
@@ -18,7 +18,7 @@ export type TaskAction =
 export type NoticeHost = "header" | "overlay" | "dialog" | "panel" | "compare";
 
 /** One per task: the latest failure, because an older one is no longer what the daemon said. */
-export type TaskNotices = Notices<{ action: TaskAction; host: NoticeHost; error: ApiError }>;
+export type TaskNotices = Notices<{ action: TaskAction; host: NoticeHost; error: DaemonApiError }>;
 export type TaskNotice = TaskNotices[string];
 
 const LABEL: Record<TaskAction, string> = {

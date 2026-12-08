@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "./api/error";
 import { Notice } from "./notice";
 import { render } from "./test/render";
 
-const BOOTSTRAP = new ApiError("the agn daemon is not answering on this page", {
+const BOOTSTRAP = new DaemonApiError("the agn daemon is not answering on this page", {
   code: "daemon-unreachable",
   hint: "Run `agn daemon start`.",
   status: null,

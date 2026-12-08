@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { ChangesResponse, TaskListRow } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act, createElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import { changesResponse, taskRow } from "./changes-fixture";
@@ -17,7 +18,7 @@ function deferred<T>() {
 }
 
 /** Exposes the hook's latest return value on every render, so a test can read it after an act(). */
-function mount(client: WorkspaceClient, task: TaskListRow | null) {
+function mount(client: DaemonClient, task: TaskListRow | null) {
   const latest: { current: Changes | null } = { current: null };
   const loaded: ChangesResponse[] = [];
   function Host(props: { task: TaskListRow | null }) {
@@ -47,8 +48,8 @@ async function flush(): Promise<void> {
   });
 }
 
-function client(over: Partial<WorkspaceClient> = {}): WorkspaceClient {
-  return stubClient({ diff: () => Promise.resolve({ patch: "" }), ...over });
+function client(over: Partial<DaemonClient> = {}): DaemonClient {
+  return stubClient({ taskDiff: () => Promise.resolve({ patch: "" }), ...over });
 }
 
 function readyResponse(host: { latest(): Changes }): ChangesResponse {
@@ -66,7 +67,7 @@ describe("useChanges stale-answer guard", () => {
     const task2 = taskRow({ id: "task2", branch: "agn/other" });
     const host = mount(
       client({
-        changes: (id) =>
+        taskChanges: (id) =>
           id === "task1"
             ? first.promise
             : Promise.resolve(changesResponse({ task: task2, files: [] })),
@@ -91,7 +92,7 @@ describe("useChanges onLoaded", () => {
     let reads = 0;
     const host = mount(
       client({
-        changes: () => {
+        taskChanges: () => {
           reads += 1;
           return Promise.resolve(changesResponse({ files: [], uncommitted: 4 }));
         },
@@ -115,7 +116,7 @@ describe("useChanges refetch triggers", () => {
     let reads = 0;
     const host = mount(
       client({
-        changes: () => {
+        taskChanges: () => {
           reads += 1;
           return Promise.resolve(changesResponse({ files: [] }));
         },
@@ -134,7 +135,7 @@ describe("useChanges refetch triggers", () => {
     let reads = 0;
     const host = mount(
       client({
-        changes: () => {
+        taskChanges: () => {
           reads += 1;
           return Promise.resolve(changesResponse({ files: [] }));
         },
@@ -153,7 +154,7 @@ describe("useChanges refetch triggers", () => {
     let reads = 0;
     const host = mount(
       client({
-        changes: () => {
+        taskChanges: () => {
           reads += 1;
           return Promise.resolve(changesResponse({ files: [] }));
         },

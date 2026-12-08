@@ -1,6 +1,6 @@
 import type { TaskUsageResponse } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
 import { POKE_DEBOUNCE_MS } from "./usage-refresh";
 
 /**
@@ -9,7 +9,7 @@ import { POKE_DEBOUNCE_MS } from "./usage-refresh";
  * a scan problem is reported.
  */
 export function useTaskUsage(
-  client: WorkspaceClient,
+  client: DaemonClient,
   taskId: string | null,
   stamp: number,
 ): TaskUsageResponse | null {

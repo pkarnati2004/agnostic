@@ -1,7 +1,7 @@
 import type { DesktopBridge } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 import { cn } from "../class-names";
 import { Button } from "../components/button";
 import {
@@ -28,7 +28,7 @@ import {
 type AddRepoDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  client: WorkspaceClient;
+  client: DaemonClient;
   /** Rejects when the daemon refused, so the answer shows where the click was. */
   onReopen: (repoId: string) => Promise<void>;
 };
@@ -95,7 +95,7 @@ export function AddRepoDialog(props: AddRepoDialogProps) {
           {add.failure !== null && (
             <div role="alert" className="min-w-0">
               <p className="text-destructive text-sm">{add.failure.message}</p>
-              {add.failure.hint !== null && (
+              {add.failure.hint !== undefined && (
                 <p className="mt-1 text-muted-foreground text-xs">
                   <HintText hint={add.failure.hint} />
                 </p>
@@ -186,7 +186,7 @@ function useAddRepo(props: AddRepoDialogProps, bridge: DesktopBridge | null) {
       },
       (cause: unknown) => {
         setBusy(false);
-        setFailure(asApiError(cause));
+        setFailure(asDaemonApiError(cause));
       },
     );
   };
@@ -200,7 +200,7 @@ function useAddRepo(props: AddRepoDialogProps, bridge: DesktopBridge | null) {
       },
       (cause: unknown) => {
         setBusy(false);
-        setFailure(asApiError(cause));
+        setFailure(asDaemonApiError(cause));
       },
     );
   };
@@ -214,7 +214,7 @@ function useAddRepo(props: AddRepoDialogProps, bridge: DesktopBridge | null) {
           setForm((current) => ({ ...current, path }));
         }
       },
-      (cause: unknown) => setFailure(asApiError(cause)),
+      (cause: unknown) => setFailure(asDaemonApiError(cause)),
     );
   };
 

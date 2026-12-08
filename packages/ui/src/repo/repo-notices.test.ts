@@ -1,11 +1,11 @@
+import { DaemonApiError } from "@agnostic/core/browser";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../api/error";
 import { type RepoNotice, repoNoticeLine } from "./repo-notices";
 
 function notice(over: Partial<RepoNotice> = {}): RepoNotice {
   return {
     action: "close",
-    error: new ApiError("repo petal has a task that is still running", {
+    error: new DaemonApiError("repo petal has a task that is still running", {
       code: "repo-busy",
       hint: "Run `agn stop task1` first.",
       status: 409,

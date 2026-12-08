@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ApiErrorBodySchema,
   CleanTaskRequestSchema,
   DaemonInfoSchema,
   EventsQuerySchema,
@@ -12,24 +11,6 @@ import {
   RunTaskRequestSchema,
   TaskListQuerySchema,
 } from "./daemon-api.js";
-
-describe("ApiErrorBodySchema", () => {
-  it("accepts an error with a hint and one without", () => {
-    expect(
-      ApiErrorBodySchema.safeParse({ error: { code: "repo-not-found", message: "no repo" } })
-        .success,
-    ).toBe(true);
-    expect(
-      ApiErrorBodySchema.safeParse({
-        error: { code: "ambiguous-id", message: "two match", hint: "abcdefghjk, mnpqrstuvw" },
-      }).success,
-    ).toBe(true);
-  });
-
-  it("rejects a body with no code", () => {
-    expect(ApiErrorBodySchema.safeParse({ error: { message: "no code" } }).success).toBe(false);
-  });
-});
 
 describe("DaemonInfoSchema", () => {
   const info = { pid: 4321, port: 7431, startedAt: "2026-09-11T10:00:00.000Z" };

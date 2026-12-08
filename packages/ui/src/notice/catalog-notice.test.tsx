@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { CatalogCheckState, CatalogSummary, CatalogUpdateResponse } from "@agnostic/core";
+import { DaemonApiError } from "@agnostic/core/browser";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "../api/error";
 import { click, find, render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import { CatalogNotice } from "./catalog-notice";
@@ -62,7 +63,10 @@ describe("CatalogNotice", () => {
   it("updates the catalog and reads the new summary back", async () => {
     const updateCatalog = vi.fn(() => Promise.resolve(UPDATED));
     const { container, unmount } = await notice(
-      stubClient({ catalog: () => Promise.resolve({ catalog: STALE }), updateCatalog }),
+      stubClient({
+        catalog: () => Promise.resolve({ catalog: STALE }),
+        catalogUpdate: updateCatalog,
+      }),
     );
     click(find(container, "button"));
     await act(async () => undefined);
@@ -72,7 +76,7 @@ describe("CatalogNotice", () => {
   });
 
   it("says what the daemon refused with when the update fails", async () => {
-    const refusal = new ApiError("the catalog host did not answer", {
+    const refusal = new DaemonApiError("the catalog host did not answer", {
       code: "catalog-fetch-failed",
       hint: "Try again, or run `agn catalog update`.",
       status: 502,
@@ -80,7 +84,7 @@ describe("CatalogNotice", () => {
     const { container, unmount } = await notice(
       stubClient({
         catalog: () => Promise.resolve({ catalog: STALE }),
-        updateCatalog: () => Promise.reject(refusal),
+        catalogUpdate: () => Promise.reject(refusal),
       }),
     );
     click(find(container, "button"));

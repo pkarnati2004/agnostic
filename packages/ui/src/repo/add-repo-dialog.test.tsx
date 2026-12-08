@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+
 import type { Repo } from "@agnostic/core";
+import { DaemonApiError, type DaemonClient } from "@agnostic/core/browser";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
-import { ApiError } from "../api/error";
 import { render } from "../test/render";
 import { stubClient } from "../test/workspace-fixture";
 import { AddRepoDialog } from "./add-repo-dialog";
@@ -19,7 +19,7 @@ const REPO: Repo = {
 
 const CLOSED: Repo = { ...REPO, status: "archived" };
 
-function dialog(client: WorkspaceClient, onReopen = (_id: string) => Promise.resolve()) {
+function dialog(client: DaemonClient, onReopen = (_id: string) => Promise.resolve()) {
   const onOpenChange = vi.fn();
   const page = render(
     <AddRepoDialog open onOpenChange={onOpenChange} client={client} onReopen={onReopen} />,
@@ -130,7 +130,7 @@ describe("AddRepoDialog", () => {
   });
 
   it("shows the daemon's words when Reopen is refused, and stays open with Add ready again", async () => {
-    const refusal = new ApiError("repo petal has a task that is still running", {
+    const refusal = new DaemonApiError("repo petal has a task that is still running", {
       code: "repo-busy",
       hint: "Run `agn stop task1` first.",
       status: 409,
@@ -157,7 +157,7 @@ describe("AddRepoDialog", () => {
   it("shows the daemon's own words when the path is not there, with Add ready to try again", async () => {
     const registerRepo = () =>
       Promise.reject(
-        new ApiError("/Users/dev/nope does not exist", {
+        new DaemonApiError("/Users/dev/nope does not exist", {
           code: "path-not-found",
           hint: "Check the path and try again.",
           status: 400,

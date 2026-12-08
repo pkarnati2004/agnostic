@@ -66,7 +66,7 @@ it("syncs on request and reports what came back", async () => {
       catalog: CHECKED,
     }),
   );
-  const { container, unmount } = await section({ updateCatalog });
+  const { container, unmount } = await section({ catalogUpdate: updateCatalog });
   const button = [...container.querySelectorAll("button")].find((row) =>
     row.textContent?.includes("Sync now"),
   );

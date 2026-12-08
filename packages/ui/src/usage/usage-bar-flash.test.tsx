@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import type { DaemonClient } from "@agnostic/core/browser";
 import { act, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WorkspaceClient } from "../api/client";
 import { render } from "../test/render";
 import { UsageBar } from "./usage-bar";
 import { doctorResponse } from "./usage-response.fixture";
@@ -16,10 +16,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function stubClient(): WorkspaceClient {
+function stubClient(): DaemonClient {
   return {
     doctor: () => Promise.resolve(doctorResponse()),
-  } as unknown as WorkspaceClient;
+  } as unknown as DaemonClient;
 }
 
 // Holds `flash` the way the page does: a counter bumped once per ask, never reset. Swapping the

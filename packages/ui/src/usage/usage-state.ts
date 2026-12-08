@@ -1,5 +1,5 @@
 import type { UsageResponse } from "@agnostic/core";
-import type { ApiError } from "../api/error";
+import type { DaemonApiError } from "@agnostic/core/browser";
 
 /**
  * What the bar is showing and where it got to. Every state but `idle` can carry the last body that
@@ -9,12 +9,12 @@ export type UsageState =
   | { kind: "idle" }
   | { kind: "loading"; previous: UsageResponse | null }
   | { kind: "ready"; response: UsageResponse; fetchedAt: number }
-  | { kind: "error"; error: ApiError; previous: UsageResponse | null };
+  | { kind: "error"; error: DaemonApiError; previous: UsageResponse | null };
 
 export type UsageAction =
   | { type: "fetch" }
   | { type: "loaded"; response: UsageResponse; at: number }
-  | { type: "failed"; error: ApiError };
+  | { type: "failed"; error: DaemonApiError };
 
 export const IDLE_USAGE: UsageState = { kind: "idle" };
 

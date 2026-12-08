@@ -1,7 +1,7 @@
 import type { DoctorRequest, DoctorResponse, Plan, PlanVendor } from "@agnostic/core";
+import type { DaemonClient } from "@agnostic/core/browser";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceClient } from "../api/client";
-import { asApiError } from "../api/error";
+import { asDaemonApiError } from "../api/error";
 
 export type DoctorState = {
   /** Null until the first answer lands, which is what the rows read as "Checking…". */
@@ -18,7 +18,7 @@ export type DoctorState = {
  * re-detects nothing. Recheck and a plan pick ask again and replace it. The answer outlives a
  * close, which is why the Agents header prints when it was taken and offers Recheck beside it.
  */
-export function useDoctor(client: WorkspaceClient, wanted: boolean): DoctorState {
+export function useDoctor(client: DaemonClient, wanted: boolean): DoctorState {
   const [report, setReport] = useState<DoctorResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function useDoctor(client: WorkspaceClient, wanted: boolean): DoctorState
       try {
         setReport(await client.doctor(body));
       } catch (cause: unknown) {
-        setError(asApiError(cause).message);
+        setError(asDaemonApiError(cause).message);
       } finally {
         setBusy(false);
       }
