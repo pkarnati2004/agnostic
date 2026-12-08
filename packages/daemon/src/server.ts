@@ -25,6 +25,7 @@ import { readDaemonConfig } from "./daemon-config.js";
 import { DaemonError } from "./error.js";
 import { createEventFeed, type EventFeed } from "./event-feed.js";
 import { createLogger, type Logger } from "./log.js";
+import { serviceDeps, serviceReport } from "./service-lifecycle.js";
 import type { UpgradeHandler } from "./terminal-socket.js";
 import { resolveUiDist } from "./ui-dist.js";
 import { createVerdictSweep, type VerdictSweep } from "./verdict-sweep.js";
@@ -87,6 +88,7 @@ export async function runDaemon(
     executor,
     tmuxConfigStale: () => tmuxConfigStale({ paths }),
     tmuxVersion: () => readTmuxVersion(env),
+    service: () => serviceReport(serviceDeps(home), process.pid),
     env,
     home,
     catalog,

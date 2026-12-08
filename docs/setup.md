@@ -30,7 +30,7 @@ pnpm agn doctor                  # runs the CLI from source; flags as on the rea
 
 ### Mac app
 
-The Mac app is the same workspace in its own window, with the daemon inside it: Node is not needed, tmux still is (`brew install tmux`; the app says so on first open if it is missing). It starts the daemon if none is running and reuses the one `agn` started, so the terminal and the app see the same tasks. Quit leaves the daemon running, like closing a terminal does; "Quit and Stop Daemon" in the app menu ends it. A download link arrives with the first release.
+The Mac app is the same workspace in its own window, with the daemon inside it: Node is not needed, tmux still is (`brew install tmux`; the app says so on first open if it is missing). It starts the daemon if none is running and reuses the one `agn` started, so the terminal and the app see the same tasks. Quit leaves the daemon running, like closing a terminal does; "Quit and Stop Daemon" in the app menu ends it. When the daemon is installed as a login service, the app starts it through launchd instead of starting its own, and "Quit and Stop Daemon" leaves it stopped until the next login or `agn daemon start`. A download link arrives with the first release.
 
 ## Agents
 
@@ -133,6 +133,54 @@ longer answering. `--port <n>` on `start` or `restart` overrides the port in `~/
 The daemon sees the environment of whatever started it. Export provider keys before your first `agn`
 command of the session, or run `agn daemon restart` after exporting one.
 
+### Run it as a service
+
+`agn daemon install` makes launchd (macOS) or systemd (Linux) start the daemon at login and restart
+it after a crash. Run it from the shell whose `PATH` finds your agents and tmux:
+
+```bash
+agn daemon install              # writes the unit file, loads it, waits for the daemon
+agn daemon install --dry-run    # prints the file and the commands, and changes nothing
+agn daemon install --port 7500  # also writes port: 7500 to ~/.agnostic/config.yaml
+agn daemon status               # adds a line: service: launchd dev.agnostic.agnd, loaded, pid 812
+agn daemon uninstall            # stops the daemon and removes the unit file
+```
+
+The unit file is `~/Library/LaunchAgents/dev.agnostic.agnd.plist` on macOS and
+`~/.config/systemd/user/agnd.service` on Linux. A daemon you started from a terminal is stopped
+first; its tasks keep running in tmux and the new daemon reattaches to them. Uninstall keeps the
+logs and `config.yaml`.
+
+While the service is installed:
+
+- `agn daemon stop` stops the daemon. launchd and systemd do not restart it; the next login, the
+  next `agn daemon start` or the next `agn` command that needs the daemon starts it again.
+- `agn daemon start` and `agn daemon restart` go through launchd or systemd, and so does the
+  start that any other `agn` command makes when the daemon is not running.
+- The port comes from `config.yaml`. `--port` on `start` or `restart` is refused; run
+  `agn daemon install --port <n>` to change it.
+- The daemon writes to `~/.agnostic/logs/agnd.log`, as it does when started from a terminal.
+
+The unit file carries four variables from the shell you installed from: `PATH`, `HOME`, `LANG`
+and `AGNOSTIC_HOME`. It carries no provider key, so agents that read a key from the environment
+do not get one from the service's daemon, and `agn doctor` reports those keys as not set. Run
+`agn daemon install` again after you change `PATH`.
+
+The unit file also records the path of the `node` binary you installed with. Version managers
+such as nvm and fnm keep each Node version at its own path, so run `agn daemon install` again
+after you upgrade or switch Node.
+
+`agn daemon install` needs agn installed from the published `agnostic-dev` package or a built
+bundle. From a source checkout run under tsx it refuses with `service-from-source`;
+`agn daemon install --dry-run` still shows what it would write. On Linux, the unit writes its log
+with systemd's `append:` output, which needs systemd 240 or newer.
+
+`agn doctor` prints a `service:` line. On a system with neither launchd nor systemd it reads
+`service: not available on this system`, and `agn daemon start` runs the daemon from a terminal.
+
+On Linux, systemd stops user services when you log out. To keep the daemon running on a machine
+you do not stay logged in to, run `loginctl enable-linger $USER` once.
+
 ## Register a repo
 
 ```bash
@@ -148,7 +196,7 @@ Both generated files start with a comment saying they are generated, and both ar
 
 agnostic never merges for you. Creating a pull request from the workspace, or `agn pr <task>`, pushes the task branch and, if the `gh` CLI is installed and logged in (`gh auth login`), opens the PR directly and shows you the link. Without `gh`, it opens GitHub's compare page in your browser with the title filled in and the description on your clipboard. `agn doctor` shows whether `gh` is available.
 
-agn pushes with git's own credentials and never force-pushes. A daemon started by launchd has no ssh agent, so start `agnd` from a shell that can already `git push` - one with your ssh agent or credential helper reachable - or the push fails with git's authentication message.
+agn pushes with git's own credentials and never force-pushes. HTTPS pushes work wherever git's credential helper does, including under the login service. ssh pushes need the ssh agent's socket: launchd gives the service's daemon the macOS agent, and systemd gives it none by default, so on Linux start the daemon from a shell that can already `git push`, or the push fails with git's authentication message.
 
 A task started with `agn run --base <task>` opens its pull request against that task's branch rather than the base branch, so its diff holds only its own work. GitHub retargets it when the parent's PR merges.
 
@@ -174,7 +222,7 @@ agn open <task> --editor zed     # this once, in Zed
 
 | Key | What it does |
 |---|---|
-| `port` | The port the daemon listens on; 7431 by default. `--port` on `agn daemon start` or `restart` wins over it. |
+| `port` | The port the daemon listens on; 7431 by default. `--port` on `agn daemon start` or `restart` wins over it, except under the login service, where `agn daemon install --port <n>` writes it. |
 | `editor` | Which editor `agn open` uses, as one of the ids above. Absent means the first editor agn detects. |
 | `catalog_check` | Whether agnostic checks once a day for a newer benchmark catalog, which is its only outbound call. Absent means yes; `false` turns it off and leaves `agn catalog update` working. |
 | `spec_writer` | The profile that writes specs in the workspace's spec step, as a full profile id. Absent means agn picks the cheapest model your subscription already covers. |
@@ -209,5 +257,5 @@ An unknown key or an unknown editor id is an error, not a silent default.
 
 The workspace's Settings dialog writes `editor`, `spec_writer`, `hooks`, `appearance`, `terminal`,
 `catalog_stale_days` and `spec_first`. It writes `plans` through `agn doctor`, which re-detects. A
-key left at its default is not written back. `port` stays a hand edit, because the daemon has
-already bound a port by the time the dialog can ask.
+key left at its default is not written back. The dialog does not write `port`, because the daemon has
+already bound a port by the time the dialog can ask; edit it by hand or with `agn daemon install --port <n>`.

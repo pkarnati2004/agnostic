@@ -53,6 +53,13 @@ describe("writeDaemonConfig", () => {
     });
   });
 
+  it("writes the port install was given over the one on file", async () => {
+    const paths = agnosticPaths(home);
+    await writeFile(paths.config, "port: 7439\neditor: cursor\n");
+    await writeDaemonConfig(paths, { port: 7500 });
+    expect(await readDaemonConfig(paths)).toMatchObject({ port: 7500, editor: "cursor" });
+  });
+
   it("keeps the header line, so the file still says what wrote it", async () => {
     const paths = agnosticPaths(home);
     await writeDaemonConfig(paths, { appearance: { theme: "ink" } });

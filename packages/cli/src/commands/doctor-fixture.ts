@@ -45,6 +45,13 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
     pathVar: "/opt/bin",
     plans: {},
     tmuxConfigStale: false,
+    service: {
+      platform: "launchd",
+      installed: false,
+      file: null,
+      loaded: false,
+      runsThisDaemon: false,
+    },
     keys: [],
     tmux: { version: "3.4", ok: true },
     planOptions: [

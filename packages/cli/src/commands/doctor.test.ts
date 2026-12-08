@@ -55,6 +55,7 @@ describe("agn doctor", () => {
       "claude-code  2.0.1    logged-in  full     transcripts  1 (probed)  max20  /opt/bin/claude",
       "not installed: codex, gemini (2)",
       "claude-code status-line capture: all sessions",
+      "service: not installed (agn daemon install starts agnd at login)",
       "profiles: 1 available (agn profiles)",
     ]);
   });

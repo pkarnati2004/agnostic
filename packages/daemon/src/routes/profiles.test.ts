@@ -49,6 +49,7 @@ describe("POST /doctor", () => {
     // Doctor prints support, not tier: hooks and a transcript reader are what the user gets.
     expect(doctor.harnesses[0]?.support).toBe("full");
     expect(doctor.named).toEqual([]);
+    expect(doctor.service).toMatchObject({ installed: false, runsThisDaemon: false });
   });
 
   it("says which key variables are set, and never carries one's value", async () => {
