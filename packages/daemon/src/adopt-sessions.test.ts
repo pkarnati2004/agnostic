@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import type { Repo } from "@agnostic/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { errorOf, type FakeSessions, fakeSessions, seedAdopted } from "./test-adopt.js";
 import { createTestDaemon, type TestDaemon } from "./test-daemon.js";
@@ -16,6 +17,33 @@ afterEach(async () => {
   await agents.killAll();
   await daemon.close();
 });
+
+/**
+ * The adopt runs its own detection, and under load `ps` or `lsof` can miss a pid the listing just
+ * saw; that refusal is adopt-pid-not-found, and nothing was written, so the test asks again. Any
+ * other answer, and any request or parse error, fails the test at once.
+ */
+async function adoptOnceSeen(repo: Repo, pid: number): Promise<number> {
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    const response = await daemon.request(`/repos/${repo.id}/adopt`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path: repo.path, pid }),
+    });
+    if (response.status === 201) {
+      return response.status;
+    }
+    const { code } = (await errorOf(response)).error;
+    if (response.status !== 400 || code !== "adopt-pid-not-found") {
+      throw new Error(`the adopt answered ${response.status} ${code}`);
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`the adopt of pid ${pid} still answered 400 ${code} after 20000ms`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
 
 describe("GET /repos/:id/sessions", () => {
   it("lists the agents running under a path, in tmux or not, and drops one-shots", async () => {
@@ -38,12 +66,7 @@ describe("GET /repos/:id/sessions", () => {
     const taken = await agents.outsideTmux(join(repo.path, "sub"));
     const free = await agents.outsideTmux(join(repo.path, "other"));
     await agents.waitForCount(repo, repo.path, 2);
-    const adopt = await daemon.request(`/repos/${repo.id}/adopt`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ path: repo.path, pid: taken }),
-    });
-    expect(adopt.status).toBe(201);
+    expect(await adoptOnceSeen(repo, taken)).toBe(201);
 
     // One of the two is a task now; the list is still an answer, not the already-adopted refusal.
     const sessions = await agents.waitForCount(repo, repo.path, 1);
