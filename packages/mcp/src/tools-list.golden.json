@@ -1,0 +1,226 @@
+{
+  "tools": [
+    {
+      "name": "agn_status",
+      "description": "Lists the repos agn knows and the tasks in them. `repo` takes a repo id, an id prefix or a path; give it and the answer holds that repo and its tasks alone, leave it out and the answer holds every repo and every task. `status` narrows the tasks to any of queued, running, waiting, done, failed and stopped, and defaults to every status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["queued", "running", "waiting", "done", "failed", "stopped"]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agn_task",
+      "description": "Everything agn holds about one task: the task row, the outcome recorded when it closed, the tokens it spent and how those are billed. `task` takes a task id or an id prefix and defaults to the task of the worktree this server is running in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agn_recommend",
+      "description": "Says which profile agn would run a prompt on and why, without starting anything. `prompt` is the task as the agent would be given it. `repo` takes a repo id, an id prefix or a path and defaults to the repo the working directory is in. `intent` replaces the class read out of the prompt and takes implement, debug, refactor, review, research, ui or general. `subscriptionsOnly` keeps the answer to profiles the user's plans already cover. `dryRun` answers without recording the recommendation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intent": {
+            "type": "string",
+            "enum": ["implement", "debug", "refactor", "review", "research", "ui", "general"]
+          },
+          "subscriptionsOnly": {
+            "type": "boolean"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["prompt"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agn_usage",
+      "description": "Today's and this week's tokens and cost, per plan, from the transcripts on this machine, with the budgets from config.yaml over the same windows. `task` takes a task id or an id prefix and answers with that one task's tokens instead; it defaults to the task of the worktree this server is running in, and to the two windows when the working directory is not a task worktree.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agn_profiles",
+      "description": "Lists the agent and model combinations that can run on this machine now, how each one is billed, and how much evidence the catalog holds for it. Takes no arguments.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agn_queue",
+      "description": "Lists what needs the user, oldest first. Each row has a `kind`: `question` is a task waiting for an answer in its own session, `blocked` is an unattended bot run that stopped on a tool it was refused (`needed` names the tools), and `result` is a finished bot run nobody has read (`failure` says how a failed one ended, `hasResult` whether it left a result.md). Takes no arguments.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "agn_run",
+      "description": "Starts an agent on a task in a git worktree of its own and answers as soon as it is running; nothing here waits for the agent to finish. `prompt` is what the agent should do. `title` defaults to the first line of the prompt. `profile` takes a profile id, or a bare harness id for that agent on its own defaults, and defaults to agn's own recommendation. `model` replaces the model of the resolved profile. `base` is a git ref or a task id to branch from, and defaults to the repo's head. `intent` replaces the class read out of the prompt. `skipTests` starts the agent without running the repo's test command first. `spec` and `acceptance` carry an approved spec. `ignoreBudget` starts the task although the budget in config.yaml is spent. `repo` takes a repo id, an id prefix or a path and defaults to the repo the working directory is in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intent": {
+            "type": "string",
+            "enum": ["implement", "debug", "refactor", "review", "research", "ui", "general"]
+          },
+          "skipTests": {
+            "type": "boolean"
+          },
+          "spec": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acceptance": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ignoreBudget": {
+            "type": "boolean"
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["prompt"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agn_handoff",
+      "description": "Stops a task and starts another agent on its work, from a note that says what was done. `profile` takes a profile id, or a bare harness id for that agent on its own defaults, and says who picks the work up. `note` is what the next agent should know; agn adds the mechanical context around it. `ignoreBudget` hands off although the budget in config.yaml is spent. `task` takes a task id or an id prefix and defaults to the task of the worktree this server is running in, which is the caller's own task when agn started it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ignoreBudget": {
+            "type": "boolean"
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["profile"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agn_stop",
+      "description": "Stops a task's session; its worktree and its branch stay until they are cleaned. `task` takes a task id or an id prefix and defaults to the task of the worktree this server is running in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agn_resume",
+      "description": "Brings a stopped task's session back, with its history where the agent supports it, and answers with the command that attaches a terminal to it; nothing attaches here. `task` takes a task id or an id prefix and defaults to the task of the worktree this server is running in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

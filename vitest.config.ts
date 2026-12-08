@@ -113,6 +113,16 @@ export default defineConfig({
       },
       {
         test: {
+          name: "mcp",
+          root: "packages/mcp",
+          include: ["src/**/*.test.ts"],
+        },
+        resolve: {
+          conditions: ["development"],
+        },
+      },
+      {
+        test: {
           name: "cli",
           root: "packages/cli",
           include: ["src/**/*.test.ts"],

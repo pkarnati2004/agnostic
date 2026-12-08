@@ -1,11 +1,26 @@
 import { PassThrough } from "node:stream";
-import type { TaskResponse } from "@agnostic/core";
+import type { Task, TaskResponse } from "@agnostic/core";
 import { describe, expect, it, vi } from "vitest";
 import type { CliContext } from "../context.js";
-import { TASK } from "../mcp/tools-fixture.js";
 import { runMain } from "../program.js";
 import { createTestContext } from "../test-context.js";
 import { mcpCommand } from "./mcp.js";
+
+const TASK: Task = {
+  id: "t3n9v2wxyz",
+  repoId: "r7k2m4pqrs",
+  title: "add a --verbose flag",
+  prompt: "add a --verbose flag",
+  profileId: "claude-code:default:native",
+  worktreePath: "/w/one",
+  branch: "agn/flag",
+  status: "running",
+  origin: "agn",
+  baseCommit: null,
+  compareId: null,
+  createdAt: "2026-09-11T10:00:00.000Z",
+  updatedAt: "2026-09-11T10:00:00.000Z",
+};
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => undefined;

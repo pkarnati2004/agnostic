@@ -60,6 +60,10 @@ describe("toolResult", () => {
     expect(result.isError).toBeUndefined();
     expect(JSON.parse(result.content[0].text)).toEqual(value);
   });
+
+  it("is 2-space pretty-printed JSON with no trailing newline, as --json prints", () => {
+    expect(toolResult({ a: 1 }).content[0].text).toBe('{\n  "a": 1\n}');
+  });
 });
 
 describe("toolError", () => {

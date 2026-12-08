@@ -1,8 +1,7 @@
 import { CoreError } from "@agnostic/core";
 import { z } from "zod";
-import type { CliContext } from "../context.js";
-import { CliError } from "../error.js";
-import { worktreeTaskId } from "../resolve-repo.js";
+import type { McpBackend } from "./backend.js";
+import { McpError } from "./error.js";
 
 /** What `tools/list` answers with, per MCP 2025-06-18. */
 export type ToolDefinition = {
@@ -18,7 +17,7 @@ export type McpTool<T> = {
   schema: z.ZodType<T>;
   readOnly: boolean;
   /** The JSON the daemon answered, or an object composed from more than one of its answers. */
-  run(ctx: CliContext, args: T): Promise<unknown>;
+  run(backend: McpBackend, args: T): Promise<unknown>;
 };
 
 export type ToolResult = { content: [{ type: "text"; text: string }]; isError?: true };
@@ -59,17 +58,17 @@ export function toolError(cause: unknown): ToolResult {
 export const TaskArgumentSchema = z.strictObject({ task: z.string().min(1).optional() });
 
 /**
- * The task a tool works on: its `task` argument, or the task of the worktree the server was
- * started in. A server the user started somewhere else has to be told which task they mean.
+ * The task a tool works on: its `task` argument, or the host's default task, which for the CLI is
+ * the task of the worktree the server was started in. Without either, the caller has to say.
  */
 export async function requireTask(
-  ctx: CliContext,
+  backend: McpBackend,
   tool: string,
   argument: string | undefined,
 ): Promise<string> {
-  const taskId = await worktreeTaskId(ctx, argument);
+  const taskId = argument ?? (await backend.defaultTaskId());
   if (taskId === null) {
-    throw new CliError(`${tool} needs a task id, or a task worktree as the working directory`, {
+    throw new McpError(`${tool} needs a task id, or a task worktree as the working directory`, {
       code: "task-required",
       hint: "Pass task, or list the tasks with agn_status and pass the id you want.",
     });

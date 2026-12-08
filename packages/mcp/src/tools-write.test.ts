@@ -1,36 +1,23 @@
-import { rm } from "node:fs/promises";
-import { DaemonApiError, type HandoffTaskRequest, type RunTaskRequest } from "@agnostic/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { toolError } from "./tool.js";
 import {
-  call,
-  context,
-  OTHER_REPO,
-  REPO,
-  type Sandbox,
-  sandbox,
-  TASK,
-  worktree,
-} from "./tools-fixture.js";
-
-let box: Sandbox;
-
-beforeEach(async () => {
-  box = await sandbox();
-});
-
-afterEach(() => rm(box.root, { recursive: true, force: true }));
+  CoreError,
+  DaemonApiError,
+  type HandoffTaskRequest,
+  type RunTaskRequest,
+} from "@agnostic/core";
+import { describe, expect, it } from "vitest";
+import { toolError } from "./tool.js";
+import { backend, call, OTHER_REPO, TASK } from "./tools-fixture.js";
 
 describe("agn_run", () => {
   it("sends the body to the resolved repo, without the repo argument", async () => {
     const sent: { repoId: string; body: RunTaskRequest }[] = [];
-    const { ctx } = context(box, {
+    const on = backend({
       runTask: (repoId, body) => {
         sent.push({ repoId, body });
         return Promise.resolve({ task: TASK });
       },
     });
-    const response = await call(ctx, "agn_run", {
+    const response = await call(on, "agn_run", {
       prompt: "add a --verbose flag",
       repo: "r7k",
       skipTests: true,
@@ -41,52 +28,34 @@ describe("agn_run", () => {
     expect(response).toEqual({ task: TASK });
   });
 
-  it("takes the repo from the worktree it runs in", async () => {
+  it("takes the backend's default repo when none is named", async () => {
     const sent: string[] = [];
-    const { ctx } = context(
-      box,
+    const on = backend(
       {
         runTask: (repoId) => {
           sent.push(repoId);
           return Promise.resolve({ task: TASK });
         },
       },
-      worktree(box),
+      { repoId: OTHER_REPO.id },
     );
-    await call(ctx, "agn_run", { prompt: "add a flag" });
-    expect(sent).toEqual([REPO.id]);
+    await call(on, "agn_run", { prompt: "add a flag" });
+    expect(sent).toEqual([OTHER_REPO.id]);
   });
 
-  it("resolves the repo the cwd sits in, outside any worktree, when none is named", async () => {
-    const sent: string[] = [];
-    const { ctx } = context(
-      box,
-      {
-        listRepos: () => Promise.resolve({ repos: [REPO, OTHER_REPO], cursor: 1 }),
-        runTask: (repoId) => {
-          sent.push(repoId);
-          return Promise.resolve({ task: TASK });
-        },
-      },
-      `${REPO.path}/nested`,
-    );
-    await call(ctx, "agn_run", { prompt: "add a flag" });
-    expect(sent).toEqual([REPO.id]);
-  });
-
-  it("refuses when the cwd is outside every registered repo and none is named", async () => {
-    const { ctx } = context(
-      box,
-      { listRepos: () => Promise.resolve({ repos: [REPO, OTHER_REPO], cursor: 1 }) },
-      "/nowhere/near/a/repo",
-    );
-    const cause = await call(ctx, "agn_run", { prompt: "add a flag" }).catch((err: unknown) => err);
+  it("hands on the backend's refusal when it has no repo to default to", async () => {
+    const on = {
+      ...backend({}),
+      resolveRepo: () =>
+        Promise.reject(new CoreError("no repo here", { code: "repo-not-resolved" })),
+    };
+    const cause = await call(on, "agn_run", { prompt: "add a flag" }).catch((err: unknown) => err);
     expect(cause).toMatchObject({ code: "repo-not-resolved" });
   });
 
   it("forwards every field of a full request, and nothing but them, to the resolved repo", async () => {
     const sent: RunTaskRequest[] = [];
-    const { ctx } = context(box, {
+    const on = backend({
       runTask: (_repoId, body) => {
         sent.push(body);
         return Promise.resolve({ task: TASK });
@@ -105,40 +74,38 @@ describe("agn_run", () => {
       ignoreBudget: true,
       repo: "r7k",
     };
-    await call(ctx, "agn_run", full);
+    await call(on, "agn_run", full);
     const { repo: _repo, ...body } = full;
     expect(sent).toEqual([body]);
   });
 });
 
 describe("agn_handoff", () => {
-  it("hands off the task of the worktree it runs in", async () => {
+  it("hands off the backend's default task", async () => {
     const sent: { id: string; profile: string }[] = [];
-    const { ctx } = context(
-      box,
+    const on = backend(
       {
         handoffTask: (id, body) => {
           sent.push({ id, profile: body.profile });
           return Promise.resolve({ task: TASK, parent: TASK });
         },
       },
-      worktree(box),
+      { taskId: TASK.id },
     );
-    await call(ctx, "agn_handoff", { profile: "codex" });
+    await call(on, "agn_handoff", { profile: "codex" });
     expect(sent).toEqual([{ id: TASK.id, profile: "codex" }]);
   });
 
   it("forwards every field of a full request, and nothing but them", async () => {
     const sent: HandoffTaskRequest[] = [];
-    const { ctx } = context(
-      box,
+    const on = backend(
       {
         handoffTask: (_id, body) => {
           sent.push(body);
           return Promise.resolve({ task: TASK, parent: TASK });
         },
       },
-      worktree(box),
+      { taskId: TASK.id },
     );
     const full = {
       profile: "codex",
@@ -146,7 +113,7 @@ describe("agn_handoff", () => {
       ignoreBudget: true,
       task: "t3n",
     };
-    await call(ctx, "agn_handoff", full);
+    await call(on, "agn_handoff", full);
     expect(sent).toEqual([{ profile: "codex", note: full.note, ignoreBudget: true }]);
   });
 });
@@ -154,35 +121,34 @@ describe("agn_handoff", () => {
 describe("agn_stop", () => {
   it("stops the task it was given", async () => {
     const asked: string[] = [];
-    const { ctx } = context(box, {
+    const on = backend({
       stopTask: (id) => {
         asked.push(id);
         return Promise.resolve({ task: { ...TASK, status: "stopped" } });
       },
     });
-    await call(ctx, "agn_stop", { task: "t3n" });
+    await call(on, "agn_stop", { task: "t3n" });
     expect(asked).toEqual(["t3n"]);
   });
 
-  it("takes the task from the worktree it runs in when none is named", async () => {
+  it("takes the backend's default task when none is named", async () => {
     const asked: string[] = [];
-    const { ctx } = context(
-      box,
+    const on = backend(
       {
         stopTask: (id) => {
           asked.push(id);
           return Promise.resolve({ task: { ...TASK, status: "stopped" } });
         },
       },
-      worktree(box),
+      { taskId: TASK.id },
     );
-    await call(ctx, "agn_stop");
+    await call(on, "agn_stop");
     expect(asked).toEqual([TASK.id]);
   });
 
-  it("says a task is needed when the working directory is not a worktree", async () => {
-    const { ctx } = context(box, {});
-    const cause = await call(ctx, "agn_stop").catch((err: unknown) => err);
+  it("says a task is needed when the backend has no default task", async () => {
+    const on = backend({});
+    const cause = await call(on, "agn_stop").catch((err: unknown) => err);
     const result = toolError(cause);
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("task-required");
@@ -190,7 +156,7 @@ describe("agn_stop", () => {
   });
 
   it("hands the daemon's own refusal on as an isError result", async () => {
-    const { ctx } = context(box, {
+    const on = backend({
       stopTask: () =>
         Promise.reject(
           new DaemonApiError("no task matches nope", {
@@ -200,7 +166,7 @@ describe("agn_stop", () => {
           }),
         ),
     });
-    const cause = await call(ctx, "agn_stop", { task: "nope" }).catch((err: unknown) => err);
+    const cause = await call(on, "agn_stop", { task: "nope" }).catch((err: unknown) => err);
     expect(toolError(cause).content[0].text).toBe(
       "task-not-found: no task matches nope\nhint: Run `agn status --all`.",
     );
@@ -210,10 +176,10 @@ describe("agn_stop", () => {
 describe("agn_resume", () => {
   it("answers with the attach command and attaches nothing", async () => {
     const attach = { kind: "tmux" as const, argv: ["tmux", "attach", "-t", "agn-t3n9v2wxyz"] };
-    const { ctx } = context(box, {
+    const on = backend({
       resumeTask: () => Promise.resolve({ task: TASK, via: "native", attach, recreatedFrom: null }),
     });
-    // Nothing attaches: the context's spawn throws, and the answer is the argv alone.
-    expect(await call(ctx, "agn_resume", { task: "t3n" })).toMatchObject({ attach });
+    // Nothing attaches here: the answer is the argv alone.
+    expect(await call(on, "agn_resume", { task: "t3n" })).toMatchObject({ attach });
   });
 });

@@ -26,4 +26,10 @@ describe("findTool", () => {
     expect(findTool("agn_clean")).toBeNull();
     expect(findTool("")).toBeNull();
   });
+
+  it("looks only in the list it is given", () => {
+    const readOnly = tools.filter((tool) => tool.readOnly);
+    expect(findTool("agn_status", readOnly)?.name).toBe("agn_status");
+    expect(findTool("agn_run", readOnly)).toBeNull();
+  });
 });
