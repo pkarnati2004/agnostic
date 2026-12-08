@@ -56,4 +56,17 @@ describe("ConfigPatchRequestSchema", () => {
     expect(parse({ port: 7431 }).success).toBe(false);
     expect(parse({ plans: { claude: "max20" } }).success).toBe(false);
   });
+
+  it("takes an absolute memory path, or null to clear it", () => {
+    expect(parse({ memory: { path: "/Users/me/notes" } }).success).toBe(true);
+    expect(parse({ memory: { path: null } }).success).toBe(true);
+    expect(parse({ memory: {} }).success).toBe(true);
+  });
+
+  it("refuses a relative or empty memory path", () => {
+    expect(parse({ memory: { path: "notes" } }).success).toBe(false);
+    expect(parse({ memory: { path: "~/notes" } }).success).toBe(false);
+    expect(parse({ memory: { path: "  " } }).success).toBe(false);
+    expect(parse({ memory: { folder: "/x" } }).success).toBe(false);
+  });
 });

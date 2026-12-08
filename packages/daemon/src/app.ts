@@ -48,6 +48,7 @@ import { editorRoutes } from "./routes/editors.js";
 import { eventRoutes } from "./routes/events.js";
 import { healthRoutes } from "./routes/health.js";
 import { hookRoutes } from "./routes/hooks.js";
+import { memoryRoutes } from "./routes/memory.js";
 import { outcomeRoutes } from "./routes/outcomes.js";
 import { profileRoutes } from "./routes/profiles.js";
 import { recommendRoutes } from "./routes/recommend.js";
@@ -148,6 +149,7 @@ export function createApp(deps: DaemonDeps): {
   app.route("/", catalogRoutes(ctx));
   app.route("/", configRoutes(ctx));
   app.route("/", connectionRoutes(ctx));
+  app.route("/", memoryRoutes(ctx));
   app.route("/", uiRoutes(ctx));
 
   app.notFound((c) => {

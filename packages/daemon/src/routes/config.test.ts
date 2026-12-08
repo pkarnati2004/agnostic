@@ -38,6 +38,7 @@ it("answers the whole config and the path of the file it came from", async () =>
     hooks: { claudeStatusline: "user" },
     appearance: { theme: "rosewood", mode: "system" },
     terminal: { font: null, size: 13 },
+    memory: { path: null },
   });
 });
 
@@ -128,6 +129,20 @@ it("answers 400 for a config.yaml that fails its own schema, not 500", async () 
   const response = await daemon.request("/config");
   expect(response.status).toBe(400);
   expect(((await response.json()) as ApiErrorBody).error.code).toBe("ag-file-invalid");
+});
+
+it("refuses a relative memory path, and a null removes the key and keeps every other one", async () => {
+  const relative = await patch('{"memory":{"path":"relative/x"}}');
+  expect(relative.status).toBe(400);
+  expect(((await relative.json()) as ApiErrorBody).error.code).toBe("request-invalid");
+
+  await patch('{"editor":"cursor","memory":{"path":"/Users/me/notes"}}');
+  expect(await readFile(daemon.paths.config, "utf8")).toContain("path: /Users/me/notes");
+  const cleared = await read(await patch('{"memory":{"path":null}}'));
+  expect(cleared.config).toMatchObject({ editor: "cursor", memory: { path: null } });
+  const file = await readFile(daemon.paths.config, "utf8");
+  expect(file).not.toContain("memory");
+  expect(file).toContain("editor: cursor");
 });
 
 it("refuses the request without the token", async () => {

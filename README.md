@@ -94,6 +94,7 @@ Model overrides (Kimi in Claude Code, a local model in Codex, anything through O
 - [Workspace](docs/workspace.md)
 - [Models and providers: OpenRouter, Kimi, local models](docs/models.md)
 - [Project context: `.ag/` and `agn sync`](docs/project-context.md)
+- [Memory: a folder of notes every repo task reads](docs/memory.md)
 - [Recommendations: how the catalog works](docs/recommendations.md)
 - [Usage and cost: what agn counts](docs/usage.md)
 - [Catalog: what it holds, how it updates](docs/catalog.md)

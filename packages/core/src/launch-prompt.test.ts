@@ -68,6 +68,7 @@ function input(over: Partial<LaunchPromptInput> = {}): LaunchPromptInput {
     decisions: null,
     handoff: null,
     commit: null,
+    memory: null,
     ...over,
   };
 }
@@ -142,6 +143,53 @@ describe("composeLaunchPrompt", () => {
     expect(prompt).not.toContain("instructions");
   });
 
+  it("has no Memory section when no folder is set", () => {
+    expect(composeLaunchPrompt(input({ memory: null }))).not.toContain("## Memory");
+    expect(composeLaunchPrompt(input({ memory: null }))).toBe(composeLaunchPrompt(input()));
+  });
+
+  it("puts the Memory section, notes included, after Repo state and before the handoff", () => {
+    const prompt = composeLaunchPrompt(
+      input({
+        task: task("aaaaaaaaaa", { parentTaskId: "eeeeeeeeee" }),
+        decisions: "a decision",
+        handoff: { toProfileId: "codex:default:native", at: NOW, body: "what is left" },
+        memory: {
+          root: "/m",
+          inbox: "/m/inbox",
+          project: { file: "/m/projects/a.md", body: "x\n" },
+        },
+      }),
+    );
+    const at = (text: string): number => prompt.indexOf(text);
+    expect(at("## Memory")).toBeGreaterThan(at("## Repo state"));
+    expect(at("## Memory")).toBeLessThan(at("## Handoff from eeeeeeeeee"));
+    expect(at("Notes for this repo")).toBeLessThan(at("## Handoff from eeeeeeeeee"));
+  });
+
+  it("names the memory folder and the write rule when no project notes exist", () => {
+    const prompt = composeLaunchPrompt(
+      input({ memory: { root: "/m", inbox: "/m/inbox", project: null } }),
+    );
+    expect(prompt).toBe(
+      "# Task aaaaaaaaaa: task aaaaaaaaaa\n\n## Spec\n\nadd a --verbose flag\n\n## Memory\n\n" +
+        "Your memory folder is `/m`. Read anything in it. Write only new files under `/m/inbox`; " +
+        "the user moves what is worth keeping. Change nothing else in the folder.\n",
+    );
+  });
+
+  it("adds the repo's notes verbatim after the write rule", () => {
+    const body = "# app\n\n- uses pnpm\n  - `not` *rendered*\n";
+    const prompt = composeLaunchPrompt(
+      input({
+        memory: { root: "/m", inbox: "/m/inbox", project: { file: "/m/projects/app.md", body } },
+      }),
+    );
+    expect(prompt).toContain(
+      `Change nothing else in the folder.\n\nNotes for this repo, from \`/m/projects/app.md\`:\n\n${body}`,
+    );
+  });
+
   it("orders every section the same way, and reproduces the same string twice", () => {
     const full = input({
       note: note({ acceptance: "the tests pass" }),
@@ -151,6 +199,7 @@ describe("composeLaunchPrompt", () => {
       decisions: "a decision",
       handoff: { toProfileId: "codex:default:native", at: NOW, body: "what is left" },
       commit: "Commit on `agn/task-aaaaaaaaaa`.",
+      memory: { root: "/m", inbox: "/m/inbox", project: null },
     });
     const prompt = composeLaunchPrompt(full);
     const headings = [
@@ -161,6 +210,7 @@ describe("composeLaunchPrompt", () => {
       "Done recently:",
       "In flight:",
       "Recent decisions:",
+      "## Memory",
       "## Handoff from eeeeeeeeee",
       "## Before you finish",
     ];

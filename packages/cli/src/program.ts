@@ -15,6 +15,7 @@ import { handoffCommand } from "./commands/handoff.js";
 import { hooksCommand } from "./commands/hooks.js";
 import { initCommand } from "./commands/init.js";
 import { mcpCommand } from "./commands/mcp.js";
+import { memoryCommand } from "./commands/memory.js";
 import { openCommand } from "./commands/open.js";
 import { outcomesCommand } from "./commands/outcomes.js";
 import { prCommand } from "./commands/pr.js";
@@ -72,6 +73,7 @@ export function createProgram(ctx: CliContext, version: string): Command {
     handoffCommand(ctx),
     hooksCommand(ctx),
     initCommand(ctx),
+    memoryCommand(ctx),
     syncCommand(ctx),
     usageCommand(ctx),
     outcomesCommand(ctx),
