@@ -9,6 +9,8 @@ import { gitIn, repoWithConfig, startTask, typeToAgent } from "./test-task-run.j
 import { seedTranscript } from "./test-transcript.js";
 
 let daemon: TestDaemon;
+// A full test run alongside a build can starve the fake agent's shell for seconds.
+const LOADED_CEILING_MS = 20_000;
 
 beforeEach(async () => {
   daemon = await createTestDaemon({ tmux: true });
@@ -158,8 +160,16 @@ describe("POST /tasks/:id/update", () => {
     const body = await updated(task.id);
 
     expect(body.via).toBe("native");
-    const log = await agentLog("--resume sess-42");
-    expect(log.indexOf("ready")).toBeGreaterThanOrEqual(0);
+    // The launch pastes the prompt before it answers, but the agent reads it in its own time.
+    const typedAfterReady = (log: string) =>
+      log.indexOf("ready") >= 0 && log.indexOf(body.prompt) > log.indexOf("ready");
+    await waitFor(
+      "the fake agent to log the prompt after ready",
+      async () => typedAfterReady((await daemon.launch?.readLog()) ?? ""),
+      LOADED_CEILING_MS,
+    );
+    const log = (await daemon.launch?.readLog()) ?? "";
+    expect(log).toContain("--resume sess-42");
     expect(log.indexOf(body.prompt)).toBeGreaterThan(log.indexOf("ready"));
   });
 
