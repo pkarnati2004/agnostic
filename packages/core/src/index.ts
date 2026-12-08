@@ -15,6 +15,14 @@ export * from "./connection-api.js";
 export * from "./daemon-api.js";
 export * from "./daemon-client.js";
 export * from "./daemon-probe.js";
+export * from "./daemon-service.js";
+export {
+  SERVICE_LABEL,
+  type ServiceDeps,
+  type ServiceManager,
+  type ServicePlatform,
+  type ServiceSpec,
+} from "./daemon-service-manager.js";
 export { describeIssues } from "./describe-issues.js";
 export * from "./desktop-bridge.js";
 export * from "./doctor-api.js";

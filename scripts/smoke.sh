@@ -149,6 +149,24 @@ if agn daemon status; then echo "smoke: daemon status answered with no daemon ru
 agn repos | grep -q "^no repos yet"
 agn daemon status | grep -q "^running"
 
+echo "smoke: the login service is reported, shown by a dry run, and never written by one"
+# HOME is this run's own, so a unit file the dry run wrongly wrote would land there and fail below.
+agn daemon status | grep -q "^service: not installed"
+agn daemon install --dry-run | grep -q "^would write .*agnd"
+agn daemon install --dry-run | grep -q "<string>run</string>\|ExecStart=.* run$"
+test ! -e "$EARLY_HOME/Library/LaunchAgents/dev.agnostic.agnd.plist"
+test ! -e "$EARLY_HOME/.config/systemd/user/agnd.service"
+if agn daemon uninstall 2> "$WORK/uninstall.txt"; then echo "smoke: uninstall succeeded with no service installed" >&2; exit 1; fi
+grep -q "not installed as a login service" "$WORK/uninstall.txt"
+# This agn runs from source under tsx, so a real install is refused before launchctl or systemctl
+# is asked anything; it is the one real-install path smoke can run without touching the machine.
+if agn daemon install 2> "$WORK/install-source.txt"; then echo "smoke: install from source succeeded" >&2; exit 1; fi
+grep -q "running from source" "$WORK/install-source.txt"
+grep -q "still works" "$WORK/install-source.txt"
+test ! -e "$EARLY_HOME/Library/LaunchAgents/dev.agnostic.agnd.plist"
+test ! -e "$EARLY_HOME/.config/systemd/user/agnd.service"
+agn daemon status | grep -q "^running"
+
 mkdir -p "$WORK/gitrepo" "$WORK/plain"
 git -C "$WORK/gitrepo" init -q
 agn add "$WORK/gitrepo" | grep -q "^added gitrepo (git) "
@@ -194,8 +212,9 @@ test "$(agn repos | wc -l)" -eq 3
 agn repos | grep -qv "(missing)"
 
 # Nothing is installed on this PATH, so the table has no rows, the harnesses agn supports are
-# named on one not-installed line, and gh is the only other row.
-test "$(agn doctor | grep -c "not installed")" -eq 2
+# named on one not-installed line, gh is the only other row, and no login service is installed.
+test "$(agn doctor | grep -c "not installed")" -eq 3
+agn doctor | grep -q "^service: not installed (agn daemon install starts agnd at login)$"
 agn doctor | grep -q "^not installed: claude-code, codex, .*(15)$"
 agn doctor | grep -q "^tools: gh"
 test "$(agn profiles | wc -l)" -eq 2

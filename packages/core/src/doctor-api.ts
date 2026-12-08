@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ServicePlatform } from "./daemon-service-manager.js";
 import { type Plan, type Plans, PlansSchema, type PlanVendor } from "./plans.js";
 import type { Billing, Profile } from "./profile.js";
 import type { HarnessId } from "./profile-id.js";
@@ -80,6 +81,20 @@ export type ApiKeyReport = { name: string; set: boolean; usedBy: HarnessId[] };
 /** `version` is null when `tmux -V` fails; `ok` is 3.3 or newer, or a `next`/`master` build. */
 export type TmuxReport = { version: string | null; ok: boolean };
 
+/**
+ * The login service as the daemon sees it. `runsThisDaemon` is whether the manager's pid is the
+ * daemon answering, so a service installed but beaten to the port by a terminal daemon shows.
+ */
+export type ServiceReport = {
+  platform: ServicePlatform | null;
+  installed: boolean;
+  file: string | null;
+  loaded: boolean;
+  runsThisDaemon: boolean;
+  /** Why the manager could not be asked, when it could not; the unit file is there either way. */
+  reason?: string;
+};
+
 // An absent or empty body is legal: `agn doctor` with no flag changes nothing and re-detects.
 export const DoctorRequestSchema = z.strictObject({ plans: PlansSchema.optional() });
 export type DoctorRequest = z.infer<typeof DoctorRequestSchema>;
@@ -113,4 +128,6 @@ export type DoctorResponse = {
   tmux: TmuxReport;
   /** The rows `GET /schedules` lists: when each fires next, or why it cannot. */
   schedules: ScheduleRow[];
+  /** Whether launchd or systemd starts agnd at login, from the daemon's own user. */
+  service: ServiceReport;
 };

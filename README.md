@@ -35,6 +35,7 @@ npm i -g agnostic-dev            # puts `agn` on your PATH
 agn doctor                       # which agents you have, and whether they are logged in
 agn add ~/code/my-repo           # register a repo
 agn ui                           # open the workspace
+agn daemon install               # optional: start the daemon at login (launchd or systemd)
 ```
 
 Requirements: macOS (Linux best effort), Node 22+, git, tmux 3.3+, and at least one coding agent installed and logged in. [docs/setup.md](docs/setup.md) covers each agent, and its "From a checkout" note covers running agn from a clone.
@@ -73,6 +74,7 @@ agn handoff <task> --to codex      # stop, write a note, continue with another a
 agn compare "fix the flaky test"   # one prompt on several agents, then pick one
 agn usage                          # today and this week, per plan
 agn mcp                            # agnostic's commands as MCP tools for an agent
+agn daemon install                 # start the daemon at login and after a crash
 ```
 
 The full list is in [docs/cli.md](docs/cli.md).

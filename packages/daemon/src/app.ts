@@ -1,5 +1,11 @@
 import type { CatalogSource } from "@agnostic/catalog";
-import type { AgnosticPaths, Editor, ExecutorProvider, TmuxReport } from "@agnostic/core";
+import type {
+  AgnosticPaths,
+  Editor,
+  ExecutorProvider,
+  ServiceReport,
+  TmuxReport,
+} from "@agnostic/core";
 import { errorMessage } from "@agnostic/core";
 import type { Ledger } from "@agnostic/ledger";
 import { Hono } from "hono";
@@ -70,6 +76,8 @@ export type DaemonDeps = {
   tmuxConfigStale: () => Promise<boolean>;
   /** What `tmux -V` answers on the daemon's PATH; read per doctor call, never cached. */
   tmuxVersion: () => Promise<TmuxReport>;
+  /** Whether a login service runs agnd; read per doctor call from the daemon's own user. */
+  service: () => Promise<ServiceReport>;
   /** The base environment every harness is launched with: the daemon's own, scrubbed. */
   env: Record<string, string>;
   /** The user's home, where the harnesses keep their auth files. */

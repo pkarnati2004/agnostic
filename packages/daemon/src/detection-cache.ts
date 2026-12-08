@@ -18,6 +18,7 @@ export type Detection = Omit<
   | "tmux"
   | "unattended"
   | "schedules"
+  | "service"
 > & {
   servers: LocalServer[];
 };

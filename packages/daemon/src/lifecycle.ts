@@ -8,24 +8,33 @@ import {
   type DaemonProbe,
   isProcessAlive,
   probeDaemon,
+  probeService,
+  type ServiceDeps,
+  serviceServesHome,
   spawn,
+  startService,
 } from "@agnostic/core";
 import { DaemonError } from "./error.js";
 
 const HEALTH_WAIT_MS = 5_000;
-const EXIT_WAIT_MS = 5_000;
+// launchd and systemd start the process on their own schedule, so the wait is longer than a spawn's.
+export const SERVICE_WAIT_MS = 15_000;
+export const EXIT_WAIT_MS = 5_000;
 const POLL_MS = 100;
 const LOG_TAIL_LINES = 20;
 
 /**
  * Starts `agnd run` as its own process group with both streams in the log, then waits for the
  * daemon to answer on `/health`. A stale `daemon.json` is deleted first so the wait cannot
- * mistake the previous daemon's file for the new one's (ADR 005).
+ * mistake the previous daemon's file for the new one's (ADR 005). With a login service installed
+ * for this home, the service manager starts it instead, so the next login finds no second daemon.
  */
 export async function startDaemon(opts: {
   home?: string;
   port?: number;
   entry: string[];
+  deps?: ServiceDeps;
+  waitMs?: number;
 }): Promise<DaemonInfo> {
   const paths = pathsFor(opts.home);
   const probe = await probeDaemon(paths);
@@ -35,30 +44,70 @@ export async function startDaemon(opts: {
       hint: "Run `agn daemon restart` to replace it.",
     });
   }
+  const managed = await managedBy(opts.deps, paths);
+  if (managed !== null) {
+    refusePort(opts.port);
+    // No rm of daemon.json here: the manager may have started agnd at login a moment ago.
+    await startService(managed);
+    return waitForDaemon(paths, { timeoutMs: opts.waitMs ?? SERVICE_WAIT_MS });
+  }
   await rm(paths.daemon, { force: true });
-
-  const logFile = join(paths.logs, "agnd.log");
   const [command = process.execPath, ...rest] = opts.entry;
   const args = [...rest, "run", ...(opts.port === undefined ? [] : ["--port", String(opts.port)])];
   const child = spawn(command, args, {
     detached: true,
-    logFile,
+    logFile: logFileOf(paths),
     env: { AGNOSTIC_HOME: paths.home },
   });
   child.unref();
+  // A binary that cannot start says so through the wait below, not an unhandled rejection.
+  child.catch(() => undefined);
+  return waitForDaemon(paths, { timeoutMs: opts.waitMs ?? HEALTH_WAIT_MS });
+}
 
-  const started = await waitFor(HEALTH_WAIT_MS, async () => {
+/** Polls `/health` until a daemon other than `notPid` answers for this home, or gives up. */
+export async function waitForDaemon(
+  paths: AgnosticPaths,
+  opts: { timeoutMs: number; notPid?: number; hint?: string },
+): Promise<DaemonInfo> {
+  const started = await waitFor(opts.timeoutMs, async () => {
     const attempt = await probeDaemon(paths);
-    return attempt.state === "running" ? attempt.info : null;
+    const fresh = attempt.state === "running" && attempt.info?.pid !== opts.notPid;
+    return fresh ? attempt.info : null;
   });
   if (started === null) {
-    const seconds = HEALTH_WAIT_MS / 1000;
+    const logFile = logFileOf(paths);
+    const seconds = opts.timeoutMs / 1000;
     throw new DaemonError(`agnd did not answer within ${seconds}s\n${await tail(logFile)}`, {
       code: "daemon-start-failed",
-      hint: `The whole log is at ${logFile}.`,
+      hint: [
+        `The whole log is at ${logFile}.`,
+        ...(opts.hint === undefined ? [] : [opts.hint]),
+      ].join(" "),
     });
   }
   return started;
+}
+
+/** The deps to start through when a login service is installed for this home; null otherwise. */
+async function managedBy(
+  deps: ServiceDeps | undefined,
+  paths: AgnosticPaths,
+): Promise<ServiceDeps | null> {
+  if (deps === undefined) {
+    return null;
+  }
+  return (await serviceServesHome(await probeService(deps), paths.home)) ? deps : null;
+}
+
+/** config.yaml is the one source of the port while a service runs the daemon (pick 6). */
+function refusePort(port: number | undefined): void {
+  if (port !== undefined) {
+    throw new DaemonError("the login service always starts agnd on the port in config.yaml", {
+      code: "service-port-fixed",
+      hint: `Run \`agn daemon install --port ${port}\` to change it.`,
+    });
+  }
 }
 
 export async function stopDaemon(opts: { home?: string }): Promise<void> {
@@ -74,14 +123,23 @@ export async function stopDaemon(opts: { home?: string }): Promise<void> {
   await rm(paths.daemon, { force: true });
 }
 
-/** `--force` is for the case `stop` cannot handle: a pid that is alive but no longer answering. */
+/**
+ * `--force` is for the case `stop` cannot handle: a pid that is alive but no longer answering.
+ * Under a login service, a plain restart is the manager's (`kickstart -k`, `systemctl restart`).
+ */
 export async function restartDaemon(opts: {
   home?: string;
   port?: number;
   force?: boolean;
   entry: string[];
+  deps?: ServiceDeps;
+  waitMs?: number;
 }): Promise<DaemonInfo> {
   const paths = pathsFor(opts.home);
+  const managed = await managedBy(opts.deps, paths);
+  if (managed !== null) {
+    refusePort(opts.port);
+  }
   if (opts.force === true) {
     const probe = await probeDaemon(paths);
     refuseForeign(probe, paths);
@@ -90,6 +148,19 @@ export async function restartDaemon(opts: {
       await waitFor(EXIT_WAIT_MS, () => Promise.resolve(isProcessAlive(pid) ? null : true));
     }
     await rm(paths.daemon, { force: true });
+    if (managed !== null) {
+      // The manager may already be restarting the killed pid; a start over it is harmless.
+      await startService(managed);
+      return waitForDaemon(paths, { timeoutMs: opts.waitMs ?? SERVICE_WAIT_MS });
+    }
+  } else if (managed !== null) {
+    const before = (await probeDaemon(paths)).info?.pid;
+    await startService(managed, { replace: true });
+    const wait = {
+      timeoutMs: opts.waitMs ?? SERVICE_WAIT_MS,
+      ...(before === undefined ? {} : { notPid: before }),
+    };
+    return waitForDaemon(paths, wait);
   } else {
     await stopDaemon(opts).catch(rethrowUnlessStopped);
   }
@@ -101,7 +172,7 @@ export async function restartDaemon(opts: {
  * user with a second `AGNOSTIC_HOME`. `--force` says "end the daemon that is in my way", not "end
  * whatever holds this port", so it stops here and names the other home.
  */
-function refuseForeign(probe: DaemonProbe, paths: AgnosticPaths): void {
+export function refuseForeign(probe: DaemonProbe, paths: AgnosticPaths): void {
   if (probe.state !== "foreign") {
     return;
   }
@@ -135,8 +206,12 @@ export function daemonStatus(opts: { home?: string }): Promise<DaemonProbe> {
   return probeDaemon(pathsFor(opts.home));
 }
 
-function pathsFor(home: string | undefined): AgnosticPaths {
+export function pathsFor(home: string | undefined): AgnosticPaths {
   return agnosticPaths(home === undefined ? agnosticHome() : resolve(home));
+}
+
+function logFileOf(paths: AgnosticPaths): string {
+  return join(paths.logs, "agnd.log");
 }
 
 async function end(pid: number): Promise<void> {
@@ -160,7 +235,10 @@ function kill(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
-async function waitFor<T>(timeoutMs: number, attempt: () => Promise<T | null>): Promise<T | null> {
+export async function waitFor<T>(
+  timeoutMs: number,
+  attempt: () => Promise<T | null>,
+): Promise<T | null> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const result = await attempt();
