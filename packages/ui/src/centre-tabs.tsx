@@ -1,0 +1,124 @@
+import type { CentreProps } from "./centre";
+import { CompareView } from "./compare/compare-view";
+import { Centred } from "./layout/centred";
+import { MemoryTab } from "./memory/memory-tab";
+import { SchedulesTab } from "./schedules/schedules-tab";
+import { activeRepos } from "./sidebar/group-tasks";
+import { BotTabs } from "./tabs/bot-tabs";
+import { compareNotice, siblingsOf, type TabItem } from "./tabs/tab-items";
+import { compareIdOf, MEMORY_TAB, NEW_TASK_TAB, SCHEDULES_TAB } from "./tabs/tabs-state";
+import { TaskTabs } from "./tabs/task-tabs";
+import { NewTaskTab } from "./task/new-task-tab";
+
+type CentreTabsProps = CentreProps & {
+  /** The open tabs as the strip draws them. */
+  items: TabItem[];
+};
+
+/** What sits under the header: the view in front, the composer, and every terminal and bot form. */
+export function CentreTabs(props: CentreTabsProps) {
+  const { tabs, tasks, client, items } = props;
+  const open = items.filter((item) => item.kind === "task").map((item) => item.task);
+  const compareId = compareIdOf(tabs.active);
+  return (
+    <>
+      <ViewInFront {...props} compareId={compareId} />
+      <Composer {...props} compareId={compareId} />
+      <TaskTabs
+        activeId={compareId === null ? tabs.active : null}
+        tasks={open}
+        token={props.token}
+        client={client}
+        resumed={props.resumed}
+        notices={props.notices}
+        onResume={(taskId) => props.onResume(taskId, "overlay")}
+        onHandoff={props.onHandoffFor}
+      />
+      <BotTabs
+        items={items}
+        activeId={tabs.active}
+        client={client}
+        bots={props.bots}
+        profiles={props.profiles}
+        repos={props.repos}
+        tasks={tasks}
+        now={props.now}
+        dispatchTabs={props.dispatchTabs}
+        onRan={props.onRan}
+        schedules={props.schedules.schedules ?? []}
+        onAddSchedule={props.onAddSchedule}
+        onSchedulesChanged={props.schedules.refresh}
+      />
+    </>
+  );
+}
+
+/** The views mounted only while their tab is in front: a compare, Schedules, Memory. */
+function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
+  const { tabs, dispatchTabs, tasks, client, compareId } = props;
+  return (
+    <>
+      {compareId !== null && (
+        <CompareView
+          compareId={compareId}
+          siblings={siblingsOf(tasks, compareId)}
+          client={client}
+          notice={compareNotice(props.notices, tasks, compareId)}
+          usageStamp={props.usageStamp}
+          onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
+          onPick={props.onPick}
+        />
+      )}
+      {tabs.active === SCHEDULES_TAB && (
+        <SchedulesTab
+          client={client}
+          schedules={props.schedules.schedules}
+          error={props.schedules.error}
+          tasks={tasks}
+          onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
+          onChanged={props.schedules.refresh}
+          onStarted={props.onRan}
+          onAddSchedule={() => props.onAddSchedule(null)}
+        />
+      )}
+      {tabs.active === MEMORY_TAB && (
+        <MemoryTab client={client} now={props.now} onSettings={props.onSettings} />
+      )}
+    </>
+  );
+}
+
+/** The New task tab, which is also the empty centre once the page has loaded; before that, a line. */
+function Composer(props: CentreTabsProps & { compareId: string | null }) {
+  const { tabs, loaded, items, compareId } = props;
+  const composing = tabs.active === NEW_TASK_TAB;
+  const composerOpen = tabs.open.includes(NEW_TASK_TAB);
+  // With no tab in front the centre is the composer too, under the design's first-run heading.
+  const starter = items.length === 0 && compareId === null && loaded;
+  return (
+    <>
+      {/* The draft outlives a tab switch, so the composer stays mounted and hidden like a terminal. */}
+      {(composerOpen || starter) && (
+        <NewTaskTab
+          mode={composerOpen ? "tab" : "empty"}
+          active={composing || starter}
+          repos={activeRepos(props.repos)}
+          defaultRepoId={props.defaultRepoId}
+          profiles={props.profiles}
+          budget={props.budget}
+          seed={props.seed}
+          client={props.client}
+          onStarted={props.onStarted}
+          onAddRepo={props.onAddRepo}
+          onReopenRepo={props.onReopenRepo}
+          specFirst={props.config?.specFirst ?? false}
+        />
+      )}
+      {items.length === 0 && compareId === null && !loaded && (
+        <Centred>
+          {props.error !== null ? "The workspace did not load." : "Loading the workspace…"}
+        </Centred>
+      )}
+    </>
+  );
+}

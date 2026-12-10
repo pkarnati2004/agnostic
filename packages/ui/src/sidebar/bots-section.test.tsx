@@ -31,7 +31,13 @@ function schedule(id: string, trigger: ScheduleRow["trigger"]): ScheduleRow {
 const ALL_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 
 function section(props: Partial<Parameters<typeof BotsSection>[0]> = {}) {
-  const on = { onSelect: vi.fn(), onNewBot: vi.fn(), onSchedules: vi.fn(), onSettings: vi.fn() };
+  const on = {
+    onSelect: vi.fn(),
+    onNewBot: vi.fn(),
+    onSchedules: vi.fn(),
+    onMemory: vi.fn(),
+    onSettings: vi.fn(),
+  };
   const rendered = render(
     <TooltipProvider>
       <BotsSection
@@ -124,6 +130,20 @@ describe("BotsSection", () => {
     click(find(container, '[aria-label="Schedules"]'));
     expect(onNewBot).toHaveBeenCalledTimes(1);
     expect(onSchedules).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("opens the Memory tab from the third heading icon, after Schedules", () => {
+    const { container, onMemory, onNewBot, onSchedules, unmount } = section({ bots: null });
+    const heading = find(container, "h2").parentElement as HTMLElement;
+    const labels = [...heading.querySelectorAll("[aria-label]")].map((one) =>
+      one.getAttribute("aria-label"),
+    );
+    expect(labels).toEqual(["New bot", "Schedules", "Memory"]);
+    click(find(container, '[aria-label="Memory"]'));
+    expect(onMemory).toHaveBeenCalledTimes(1);
+    expect(onNewBot).not.toHaveBeenCalled();
+    expect(onSchedules).not.toHaveBeenCalled();
     unmount();
   });
 });

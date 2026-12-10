@@ -24,7 +24,7 @@ than the page.
 - **Center:** the live terminal for the selected task. This is the agent's own session - approve tools, use plan mode, switch models exactly as in a terminal. Tabs keep scrollback. The line above the terminal says the task's status, its profile, the repo, the branch and how long it has run.
 - **New task:** the row in the sidebar, and the "+" at the end of the tab strip, open the New task tab: describe the work, see agn's pick, keep it or change it, start.
 - **Right:** what the selected task has changed, with the patch of the file you click. "Changes" in the task header opens and closes it. Drag the column's left edge to set its width, from 300 to 720 px; a double-click on the edge restores the default, and so does closing the column or reloading.
-- **Bots:** the sidebar section after the repos. A row per bot opens its tab; the heading's icons open New bot and Schedules. See [Bots](#bots).
+- **Bots:** the sidebar section after the repos. A row per bot opens its tab; the heading's icons open New bot, Schedules and Memory. See [Bots](#bots).
 - **Bot tabs:** a bot's tab edits its file and runs it, New bot writes a new one, Schedules lists every schedule, and Memory reads the memory folder. A bot run with no terminal opens on its result. See [Runs](#runs), [Schedules](#schedules) and [Memory](#memory).
 - **Compare:** `agn compare` runs one prompt on several agents at once. The siblings are one row in the sidebar, and the row opens a Compare view with a column per agent.
 - **Bottom:** the usage bar: one cell per plan with its rate-limit percent or its tokens, the budget, and what the task in front has spent. See [The usage bar](#the-usage-bar).
@@ -464,12 +464,12 @@ keeps one from there.
 ## Bots
 
 The "Bots" section of the sidebar sits after the repos and before "Closed". It lists the bots in the
-memory folder's `bots/` folder by name, with a count beside the heading. Its two icons open the New
-bot tab and the Schedules tab. Each row shows the bot's name and one more line: the problem when the
-bot file does not parse, `<n> running` while runs of it are open, else its enabled schedules (`daily
-08:30, every 1h`), else its profile. With no memory folder the section reads "Set up a memory folder
-to add bots", which opens Settings at Memory. With a folder and no bots it reads "No bots yet",
-which opens the New bot tab.
+memory folder's `bots/` folder by name, with a count beside the heading. Its three icons open the
+New bot tab, the Schedules tab and the Memory tab. Each row shows the bot's name and one more line:
+the problem when the bot file does not parse, `<n> running` while runs of it are open, else its
+enabled schedules (`daily 08:30, every 1h`), else its profile. With no memory folder the section
+reads "Set up a memory folder to add bots", which opens Settings at Memory. With a folder and no
+bots it reads "No bots yet", which opens the New bot tab.
 
 A row opens the bot's tab. The tab edits the bot file's settings as fields: Profile, Connections,
 Repos, Max running, Permission mode, and the switches Ignore the budget, Skip tests, Push and Open
@@ -546,11 +546,11 @@ Resume and Run now ask nothing.
 
 ## Memory
 
-The Memory tab opens from the palette. It lists the memory folder's Markdown files on the left,
-under Inbox, Projects, Bots, Skills and Root, with a count per group and how long ago each file
-changed. The first inbox file opens with the tab. The right side shows the file's text as it reads,
-under its path and a button that copies the full path. **Refresh** reads the list and the open file
-again.
+The Memory tab opens from the book icon in the Bots heading or from the palette. It lists the memory
+folder's Markdown files on the left, under Inbox, Projects, Bots, Skills and Root, with a count per
+group and how long ago each file changed. The first inbox file opens with the tab, or the first file
+when the inbox has none. The right side shows the file's text as it reads, under its path and a
+button that copies the full path. **Refresh** reads the list and the open file again.
 
 The tab is read-only. The files are yours: edit them in your editor or in Obsidian, then Refresh.
 With no memory folder the tab reads "No memory folder yet" and **Open Settings** opens Settings at

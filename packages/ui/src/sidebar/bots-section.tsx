@@ -1,6 +1,6 @@
 import type { BotRow, ScheduleRow } from "@agnostic/core";
 import type { DaemonApiError } from "@agnostic/core/browser";
-import { Bot, CalendarClock, Plus } from "lucide-react";
+import { BookOpen, Bot, CalendarClock, Plus } from "lucide-react";
 import { cn } from "../class-names";
 import { FailureNotice } from "../notice/failure-notice";
 import type { SettingsSectionId } from "../settings/settings-sections";
@@ -18,6 +18,7 @@ type BotsSectionProps = {
   onSelect: (name: string) => void;
   onNewBot: () => void;
   onSchedules: () => void;
+  onMemory: () => void;
   onSettings: (section: SettingsSectionId) => void;
   /** The schedules, for the triggers a bot row names. */
   schedules: ScheduleRow[];
@@ -52,6 +53,9 @@ export function BotsSection(props: BotsSectionProps) {
               className="size-6"
             >
               <CalendarClock />
+            </IconAction>
+            <IconAction label="Memory" tooltip="Memory" onClick={props.onMemory} className="size-6">
+              <BookOpen />
             </IconAction>
           </>
         }
