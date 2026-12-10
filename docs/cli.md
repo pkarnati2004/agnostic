@@ -29,6 +29,12 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn bot show <name>` | Print a bot's settings, whether each connection is set, its open runs and its instructions |
 | `agn bot run <name> ["<prompt>"]` | Start one run of a bot as a task. It runs unattended and saves the agent's final message as `result.md` in `~/.agnostic/runs/<task>/`. `--repo <r>` runs it in a worktree of that repo. `--attach` runs it interactively and attaches to it. `--permission <mode>` lowers its permission mode. `--ignore-budget` starts it when the budget is spent. `--skip-tests` does not run the repo's tests first. The bot's file must allow each of these two flags |
 | `agn bot remove <name>` | Delete the bot's file |
+| `agn schedule add <bot>` | Start the bot's runs on a trigger. Pass one of `--daily HH:MM` (the daemon's local time; `--weekdays mon,tue` limits the days, `--catch-up` runs once when agnd starts after a missed time), `--every <N>m` or `--every <N>h` (1m to 24h), or `--watch <folder>` (runs after the folder changes and then stays unchanged for `--quiet`, default `30s`; `--gap`, default `5m`, is the least time between two runs). `--repo <r>` runs it in a worktree of that repo. `--prompt "<text>"` is added to the bot's instructions |
+| `agn schedule list` | List the schedules with their trigger, next run, last run and state: `on`, `paused`, or the problem that stops the next run |
+| `agn schedule pause <id>` | Stop a schedule firing until it is resumed. `<id>` is the schedule's id or a prefix |
+| `agn schedule resume <id>` | Let a paused schedule fire again, and print its next run. `<id>` is the schedule's id or a prefix |
+| `agn schedule remove <id>` | Delete a schedule. `<id>` is the schedule's id or a prefix |
+| `agn schedule run-now <id>` | Start one run of the schedule's bot now, whether or not the schedule is paused. `<id>` is the schedule's id or a prefix |
 | `agn sync` | Regenerate `CLAUDE.md` and `AGENTS.md` from `.ag/instructions.md`, and the MCP servers of `.ag/mcp.yaml` into each agent's own config. `--dry-run`, `--force`, `--repo <r>` |
 | `agn recommend "<task>"` | Recommend a profile, with reasons and sources. `--repo <r>`, `--intent <class>`, `--subscriptions-only` |
 | `agn handoff [<task>] --to <id\|harness>` | Stop a task and hand its work to another agent with a structured note. `--note <text>` (`-` reads stdin), `--note-file <path>` |

@@ -7,24 +7,30 @@ export type Weekday = z.infer<typeof WeekdaySchema>;
 
 const HOUR_MS = 60 * 60_000;
 
+/** `HH:MM`, 00:00 to 23:59: the schema and `agn schedule add --daily` both test against it. */
+export const DAILY_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** The bounds of an `every` interval, shared by the schema and the CLI flag parser. */
+export const EVERY_MIN_MS = 60_000;
+export const EVERY_MAX_MS = 24 * HOUR_MS;
+
+/** All seven is every day; a repeated day would print twice and count twice. */
+export function hasRepeatedDay(days: readonly Weekday[]): boolean {
+  return new Set(days).size !== days.length;
+}
+
 export const TriggerSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("daily"),
-    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "expected HH:MM"),
-    // All seven is every day; a repeated day would print twice and count twice.
+    time: z.string().regex(DAILY_TIME_PATTERN, "expected HH:MM"),
     weekdays: z
       .array(WeekdaySchema)
       .min(1)
       .max(7)
-      .refine((days) => new Set(days).size === days.length, "a weekday is listed twice"),
+      .refine((days) => !hasRepeatedDay(days), "a weekday is listed twice"),
   }),
   z.strictObject({
     kind: z.literal("every"),
-    everyMs: z
-      .number()
-      .int()
-      .min(60_000)
-      .max(24 * HOUR_MS),
+    everyMs: z.number().int().min(EVERY_MIN_MS).max(EVERY_MAX_MS),
   }),
   // gapMs >= quietMs is checked by the daemon, where the error names the flag.
   z.strictObject({
