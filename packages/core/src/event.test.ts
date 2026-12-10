@@ -197,3 +197,81 @@ describe("plan.changed", () => {
     ).toBe(false);
   });
 });
+
+describe("schedule events", () => {
+  const schedule = {
+    id: "s4c8h2wxyz",
+    bot: "daily",
+    trigger: { kind: "every" as const, everyMs: 3_600_000 },
+    enabled: true,
+    catchUp: false,
+    repoId: null,
+    prompt: null,
+    lastRunAt: null,
+    lastTaskId: null,
+    nextRunAt: "2026-12-10T13:00:00.000Z",
+    createdAt: "2026-12-10T12:00:00.000Z",
+    updatedAt: "2026-12-10T12:00:00.000Z",
+  };
+  const ts = "2026-12-10T13:00:00.000Z";
+  const scheduleId = schedule.id;
+  const events: Event[] = [
+    { id: 1, ts, kind: "schedule.created", payload: { schedule } },
+    { id: 2, ts, kind: "schedule.paused", payload: { schedule } },
+    { id: 3, ts, kind: "schedule.resumed", payload: { schedule } },
+    { id: 4, ts, kind: "schedule.removed", payload: { schedule } },
+    {
+      id: 5,
+      ts,
+      taskId: "t3n9v2wxyz",
+      kind: "schedule.fired",
+      payload: { scheduleId, bot: "daily", via: "timer" },
+    },
+    {
+      id: 6,
+      ts,
+      kind: "schedule.skipped",
+      payload: {
+        scheduleId,
+        bot: "daily",
+        reason: "run-open",
+        code: null,
+        message: "a run is open",
+        taskId: "t3n9v2wxyz",
+      },
+    },
+    {
+      id: 7,
+      ts,
+      kind: "schedule.missed",
+      payload: { scheduleId, bot: "daily", dueAt: "2026-12-10T08:30:00.000Z", caughtUp: true },
+    },
+  ];
+
+  it("parses each of the seven kinds as a ledger row", () => {
+    for (const event of events) {
+      expect(EventSchema.parse(event)).toEqual(event);
+    }
+  });
+
+  it("refuses a fire by a route it does not know and a skip with no reason it names", () => {
+    const [, , , , fired, skipped] = events;
+    expect(
+      EventSchema.safeParse({ ...fired, payload: { scheduleId, bot: "daily", via: "cron" } })
+        .success,
+    ).toBe(false);
+    expect(
+      EventSchema.safeParse({
+        ...skipped,
+        payload: {
+          scheduleId,
+          bot: "daily",
+          reason: "busy",
+          code: null,
+          message: "",
+          taskId: null,
+        },
+      }).success,
+    ).toBe(false);
+  });
+});

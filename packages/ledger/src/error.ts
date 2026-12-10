@@ -38,8 +38,9 @@ export function writeFailure(
   });
 }
 
-export function rowInvalid(table: string, cause: unknown): LedgerError {
-  return new LedgerError(`a row in ${table} does not match its type`, {
+export function rowInvalid(table: string, cause: unknown, column?: string): LedgerError {
+  const what = column === undefined ? "does not match its type" : `has ${column} that is not JSON`;
+  return new LedgerError(`a row in ${table} ${what}`, {
     code: "ledger-row-invalid",
     hint: "The database was written by a different version of agn. Upgrade agn, or move ~/.agnostic/agnostic.db aside to start clean.",
     cause,

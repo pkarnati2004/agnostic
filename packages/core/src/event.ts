@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { BotNameSchema } from "./bot-file.js";
 import { IdSchema } from "./id.js";
 import { OutcomeSchema } from "./outcome.js";
 import { PlanSchema } from "./plans.js";
 import { HarnessIdSchema, ProfileSchema } from "./profile.js";
 import { RecommendationSchema } from "./recommendation.js";
 import { RepoSchema } from "./repo.js";
+import { FireViaSchema, ScheduleSchema, SkipReasonSchema } from "./schedule.js";
 import { TaskSchema, TaskSessionSchema, TaskStatusSchema } from "./task.js";
 
 export const EventKindSchema = z.enum([
@@ -22,6 +24,13 @@ export const EventKindSchema = z.enum([
   "profile.detected",
   "recommendation.made",
   "plan.changed",
+  "schedule.created",
+  "schedule.paused",
+  "schedule.resumed",
+  "schedule.removed",
+  "schedule.fired",
+  "schedule.skipped",
+  "schedule.missed",
 ]);
 export type EventKind = z.infer<typeof EventKindSchema>;
 
@@ -61,6 +70,27 @@ const payloadSchemas = {
     from: PlanSchema.nullable(),
     to: PlanSchema.nullable(),
     source: z.enum(["detected", "config"]),
+  }),
+  // The four row changes carry the whole row, so a consumer can upsert without a second read.
+  "schedule.created": z.object({ schedule: ScheduleSchema }),
+  "schedule.paused": z.object({ schedule: ScheduleSchema }),
+  "schedule.resumed": z.object({ schedule: ScheduleSchema }),
+  "schedule.removed": z.object({ schedule: ScheduleSchema }),
+  // The event's taskId is the run the fire started, so deleting that task deletes this event too.
+  "schedule.fired": z.object({ scheduleId: IdSchema, bot: BotNameSchema, via: FireViaSchema }),
+  "schedule.skipped": z.object({
+    scheduleId: IdSchema,
+    bot: BotNameSchema,
+    reason: SkipReasonSchema,
+    code: z.string().nullable(),
+    message: z.string(),
+    taskId: IdSchema.nullable(),
+  }),
+  "schedule.missed": z.object({
+    scheduleId: IdSchema,
+    bot: BotNameSchema,
+    dueAt: z.iso.datetime(),
+    caughtUp: z.boolean(),
   }),
 } as const;
 
@@ -107,6 +137,13 @@ function members<S extends z.core.$ZodLooseShape>(shape: S) {
     member(shape, "profile.detected"),
     member(shape, "recommendation.made"),
     member(shape, "plan.changed"),
+    member(shape, "schedule.created"),
+    member(shape, "schedule.paused"),
+    member(shape, "schedule.resumed"),
+    member(shape, "schedule.removed"),
+    member(shape, "schedule.fired"),
+    member(shape, "schedule.skipped"),
+    member(shape, "schedule.missed"),
   ] as const;
 }
 
