@@ -4,6 +4,18 @@ Run `agn memory init` once to set up a memory folder. Run `agn bot add <name>` t
 
 `agn bot add` opens the file in `$VISUAL` or `$EDITOR` when the terminal is interactive. Otherwise it prints the file's path. `agn bot add <name> --from <file>` copies a bot file you already wrote. `agn bot add` is refused when no memory folder is set.
 
+## Starter bots
+
+`agn bot add <name> --template <template>` writes a starter bot instead of the blank file. There are three:
+
+- `coding-lead` makes a change in a repo. Run it with `--repo <repo>` and a request. It reports the branch, the test result and a pull request title and body. It opens no pull request.
+- `daily-brief` lists what is new in the memory inbox and the open tasks of the repo it runs in. Run it with `--repo <repo>` to list that repo's tasks.
+- `inbox-sorter` writes one line per inbox file and where it belongs. It moves nothing.
+
+Each starts at the restrictive settings: `permissionMode: default`, one run at a time, no push and no pull request. The brief and the sorter change nothing, so they run to `done` as written. The coding lead changes files: in `default` mode its first change is refused and the run ends `waiting`; `agn resume <task>` opens it so you can approve, or set `permissionMode: edits` in its file.
+
+Edit the file: it is yours once written. `agn bot add --template` with a name that is not one of the three lists them.
+
 ## The bot file
 
 A bot file is front matter between two `---` lines, then the instructions. The file must start with `---`. Every key is optional:

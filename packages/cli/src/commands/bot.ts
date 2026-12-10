@@ -1,5 +1,8 @@
 import { resolve } from "node:path";
 import {
+  BOT_TEMPLATE_NAMES,
+  BOT_TEMPLATES,
+  type BotTemplateName,
   DaemonApiError,
   PermissionModeSchema,
   type RunBotRequest,
@@ -19,6 +22,8 @@ import { worktreeLines } from "./run.js";
 /** Injected so a test can watch `agn bot add` open the file without starting an editor. */
 export type BotDeps = { openEditor(file: string): Promise<string | null> };
 
+type AddFlags = { from?: string; template?: BotTemplateName };
+
 type RunFlags = {
   repo?: string;
   attach?: boolean;
@@ -35,8 +40,13 @@ export function botCommand(ctx: CliContext, deps?: BotDeps): Command {
     .command("add")
     .argument("<name>", "the bot's name; its file is <memory>/bots/<name>.md")
     .option("--from <file>", "a bot file to copy in, instead of the template")
+    .addOption(
+      new Option("--template <name>", "start from a starter bot")
+        .choices(BOT_TEMPLATE_NAMES)
+        .conflicts("from"),
+    )
     .description("write a bot file and open it in your editor")
-    .action((name: string, flags: { from?: string }) => add(ctx, editor, name, flags.from));
+    .action((name: string, flags: AddFlags) => add(ctx, editor, name, flags));
   bot
     .command("list")
     .description("list the bots in the memory folder")
@@ -77,13 +87,13 @@ export function botCommand(ctx: CliContext, deps?: BotDeps): Command {
   return bot;
 }
 
-async function add(
-  ctx: CliContext,
-  deps: BotDeps,
-  name: string,
-  from: string | undefined,
-): Promise<void> {
-  const text = from === undefined ? undefined : await readFrom(ctx, from);
+async function add(ctx: CliContext, deps: BotDeps, name: string, flags: AddFlags): Promise<void> {
+  const text =
+    flags.from !== undefined
+      ? await readFrom(ctx, flags.from)
+      : flags.template !== undefined
+        ? BOT_TEMPLATES[flags.template]
+        : undefined;
   const response = await (await ctx.client()).addBot({
     name,
     ...(text === undefined ? {} : { text }),

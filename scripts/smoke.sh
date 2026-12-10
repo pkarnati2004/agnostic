@@ -522,6 +522,27 @@ if agx bot run daily --json --repo nope > "$WORK/bot-nope.txt" 2>&1; then echo "
 grep -q '"code":"repo-not-resolved"' "$WORK/bot-nope.txt"
 agx bot remove daily | grep -q '^removed '
 test ! -e "$WORK/memory/bots/daily.md"
+
+echo "smoke: agn bot add --template writes a starter bot that runs as written"
+agx bot add brief --template daily-brief | grep -q '^created '
+agx bot show brief | grep -q '^maxRunning: *1'
+agx bot show brief | grep -qF "Write the user's daily brief."
+# The user then edits the file: the smoke home has no subscription-billed agent for recommended.
+"$NODE" -e "
+const fs = require('node:fs');
+const file = process.argv[1];
+fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^profile: recommended /m, 'profile: claude-code '));
+" "$WORK/memory/bots/brief.md"
+grep -q '^profile: claude-code ' "$WORK/memory/bots/brief.md"
+BRIEF="$(agx bot run brief --json | task_id)"
+wait_status "$BRIEF" done
+grep -qF "Write the user's daily brief." "$WORK/bot-prompt.txt"
+if agx bot add nope --template nope > "$WORK/bot-template.txt" 2>&1; then echo "smoke: an unknown template was accepted" >&2; exit 1; fi
+grep -q 'coding-lead, daily-brief, inbox-sorter' "$WORK/bot-template.txt"
+test ! -e "$WORK/memory/bots/nope.md"
+if agx bot add nope --template daily-brief --from "$WORK/daily.md" > /dev/null 2>&1; then echo "smoke: --template and --from were accepted together" >&2; exit 1; fi
+agx task delete "$BRIEF" | grep -q "^deleted $BRIEF"
+agx bot remove brief | grep -q '^removed '
 # Every memory step named a folder under $WORK; none made the default one in the home.
 test ! -d "$USAGE_HOME/agnostic-memory"
 

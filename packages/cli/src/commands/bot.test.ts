@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LimitsSchema } from "@agnostic/core";
+import { BOT_TEMPLATES, LimitsSchema } from "@agnostic/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runMain } from "../program.js";
 import { cli, FOLDER, refusal, row } from "./bot-fixture.js";
@@ -66,6 +66,55 @@ describe("agn bot add", () => {
     expect(code).toBe(1);
     expect(test.err).toEqual([`agn: ${dir}/plain.md: no opening ---`, `  hint: ${hint}`]);
     expect(test.out).toEqual([]);
+  });
+});
+
+describe("agn bot add --template", () => {
+  it("sends the starter bot's text and prints the two lines as without it", async () => {
+    const test = cli();
+    await test.parse(["add", "brief", "--template", "daily-brief"]);
+    expect(test.seen.added).toEqual([{ name: "brief", text: BOT_TEMPLATES["daily-brief"] }]);
+    expect(test.out).toEqual([
+      `created ${FOLDER}/brief.md`,
+      `edit ${FOLDER}/brief.md, then run agn bot run brief`,
+    ]);
+  });
+
+  it("refuses a name that is not a template, lists the three and sends nothing", async () => {
+    const test = cli();
+    const code = await runMain(["node", "agn", "bot", "add", "x", "--template", "nope"], test.ctx);
+    expect(code).toBe(2);
+    expect(test.err.join("\n")).toContain(
+      "Allowed choices are coding-lead, daily-brief, inbox-sorter.",
+    );
+    expect(test.seen.added).toEqual([]);
+  });
+
+  it("refuses --template with --from and sends nothing", async () => {
+    const test = cli();
+    const argv = ["node", "agn", "bot", "add", "x", "--template", "daily-brief"];
+    const code = await runMain([...argv, "--from", "daily.md"], test.ctx);
+    expect(code).toBe(2);
+    expect(test.err.join("\n")).toContain(
+      "option '--template <name>' cannot be used with option '--from <file>'",
+    );
+    expect(test.seen.added).toEqual([]);
+  });
+
+  it("prints the response with --json and opens no editor", async () => {
+    const test = cli({}, { editor: "vim" });
+    test.ctx.json = true;
+    await test.parse(["add", "x", "--template", "inbox-sorter"]);
+    expect(test.seen.added).toEqual([{ name: "x", text: BOT_TEMPLATES["inbox-sorter"] }]);
+    expect(JSON.parse(test.out.join("\n"))).toEqual({ bot: row("x") });
+    expect(test.seen.opened).toEqual([]);
+  });
+
+  it("lists the three templates in agn bot add --help", async () => {
+    const test = cli();
+    expect(await runMain(["node", "agn", "bot", "add", "--help"], test.ctx)).toBe(0);
+    const help = test.out.join("\n").replace(/\s+/g, " ");
+    expect(help).toContain('(choices: "coding-lead", "daily-brief", "inbox-sorter")');
   });
 });
 

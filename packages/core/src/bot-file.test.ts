@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BOT_TEMPLATE,
   type BotDefinition,
   BotNameSchema,
   botFilePath,
@@ -8,6 +7,7 @@ import {
   parseBotFile,
   unknownConnections,
 } from "./bot-file.js";
+import { BOT_TEMPLATE } from "./bot-templates.js";
 import type { Connection } from "./connection.js";
 
 const FILE = "/memory/bots/daily.md";
