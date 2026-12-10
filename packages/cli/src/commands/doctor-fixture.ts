@@ -48,6 +48,7 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
     keys: [],
     tmux: { version: "3.4", ok: true },
     unattended: ["claude-code", "codex"],
+    schedules: [],
     planOptions: [
       { vendor: "claude", id: "pro", displayName: "Pro" },
       { vendor: "claude", id: "max20", displayName: "Max 20x" },

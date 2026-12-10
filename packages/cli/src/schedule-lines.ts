@@ -26,6 +26,21 @@ export function nextLine(row: ScheduleRow): string {
     : `next:     ${localTimeOrDash(row.nextRunAt)}`;
 }
 
+/** `agn doctor`: one line per schedule, its problem over its state. */
+export function doctorScheduleLine(row: ScheduleRow): string {
+  return `schedule: ${row.id} ${row.bot} ${formatTrigger(row.trigger)} ${doctorState(row)}`;
+}
+
+function doctorState(row: ScheduleRow): string {
+  if (row.problem !== null) {
+    return `problem: ${row.problem}`;
+  }
+  if (!row.enabled) {
+    return "paused";
+  }
+  return row.trigger.kind === "watch" ? "on change" : `next ${localTimeOrDash(row.nextRunAt)}`;
+}
+
 function state(row: ScheduleRow): string {
   if (row.problem !== null) {
     return `problem: ${row.problem}`;

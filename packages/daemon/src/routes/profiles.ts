@@ -13,6 +13,7 @@ import { readDaemonConfig } from "../daemon-config.js";
 import { writeDaemonConfig } from "../daemon-config-write.js";
 import { requestInvalid } from "../error.js";
 import { planOptions } from "../real-detect.js";
+import { scheduleRows } from "../schedules.js";
 
 /**
  * `GET /profiles` is cheap and answers from the last detection; `POST /doctor` is the one call
@@ -53,6 +54,7 @@ export function profileRoutes(ctx: DaemonContext): Hono {
         tmuxConfigStale: await ctx.tmuxConfigStale(),
         keys: keyReports(ctx.env),
         tmux: await ctx.tmuxVersion(),
+        schedules: await scheduleRows(ctx),
       };
       return c.json(body);
     });

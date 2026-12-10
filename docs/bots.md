@@ -51,7 +51,7 @@ A Claude Code run also gets `.claude/settings.json` in the folder it works in (t
 
 ## Unattended and attached runs
 
-`agn bot run` starts the agent with nobody attached, through the agent's own one-shot mode (`claude -p`, `codex exec`). There is no tmux session. The run ends `done`, `failed`, `waiting` or `stopped`. An unattended run that is still working after 30 minutes is stopped and ends `failed`.
+`agn bot run` starts the agent with nobody attached, through the agent's own one-shot mode (`claude -p`, `codex exec`). There is no tmux session. The run ends `done`, `failed`, `waiting` or `stopped`. An unattended run that is still working after 30 minutes is stopped and ends `failed`. To start unattended runs at a time or when a folder changes, see [schedules.md](schedules.md).
 
 `agn bot run <name> --attach` starts the agent interactively in tmux and attaches to it, as `agn run` does. An attached run writes no `result.md` or `run.json`. `--permission` is refused with `--attach`.
 

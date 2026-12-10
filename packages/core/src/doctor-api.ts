@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type Plan, type Plans, PlansSchema, type PlanVendor } from "./plans.js";
 import type { Billing, Profile } from "./profile.js";
 import type { HarnessId } from "./profile-id.js";
+import type { ScheduleRow } from "./schedule-api.js";
 import type { LimitSource } from "./usage.js";
 
 export type ModelSource = "probe" | "seed" | "none";
@@ -110,4 +111,6 @@ export type DoctorResponse = {
   keys: ApiKeyReport[];
   /** What `tmux -V` on the daemon's PATH answered, for the row that says reattach needs 3.3. */
   tmux: TmuxReport;
+  /** The rows `GET /schedules` lists: when each fires next, or why it cannot. */
+  schedules: ScheduleRow[];
 };

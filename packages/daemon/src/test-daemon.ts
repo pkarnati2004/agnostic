@@ -115,11 +115,13 @@ type TestDaemonOptions = {
   clock?: Clock;
   /** Stands in for `fs.watch` under every watch schedule. */
   watch?: WatchFn;
+  /** An existing state directory to open, for a restart test; the test removes it, not close(). */
+  stateDir?: string;
 };
 
 /** Everything a test daemon owns on disk and in memory, before any route exists. */
 async function createParts(opts: TestDaemonOptions) {
-  const home = await mkdtemp(join(tmpdir(), "agn-daemon-"));
+  const home = opts.stateDir ?? (await mkdtemp(join(tmpdir(), "agn-daemon-")));
   const userHome = opts.userHome ?? home;
   const paths = agnosticPaths(home);
   const logFile = join(paths.logs, "agnd.log");
@@ -269,7 +271,9 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
       await launch?.cleanup();
       ledger.close();
       log.close();
-      await rm(home, { recursive: true, force: true });
+      if (opts.stateDir === undefined) {
+        await rm(home, { recursive: true, force: true });
+      }
       for (const dir of repoDirs) {
         await rm(dir, { recursive: true, force: true });
       }
