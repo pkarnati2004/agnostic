@@ -56,7 +56,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     group: "Work",
     label: "Tasks and worktrees",
     icon: FolderGit2,
-    terms: ["worktree", "branch", "spec", "editor", "open in editor"],
+    terms: ["worktree", "branch", "spec", "editor", "open in editor", "notifications", "notify"],
   },
   {
     id: "daemon",

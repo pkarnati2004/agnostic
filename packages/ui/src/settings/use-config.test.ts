@@ -22,6 +22,7 @@ const CONFIG: MachineConfig = {
   catalogStaleDays: 7,
   specFirst: false,
   memory: { path: null },
+  notifications: { queue: false },
 };
 
 const ANSWER: ConfigResponse = { config: CONFIG, file: "/tmp/config.yaml" };

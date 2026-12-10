@@ -129,6 +129,8 @@ function Section({ id, props, config, doctor }: SectionProps) {
           onEditor={(editor) => void patch({ editor })}
           specFirst={config.config?.specFirst ?? null}
           onSpecFirst={(specFirst) => void patch({ specFirst })}
+          notifyQueue={config.config?.notifications.queue ?? null}
+          onNotifyQueue={(queue) => void patch({ notifications: { queue } })}
         />
       );
     case "daemon":

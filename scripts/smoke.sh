@@ -496,10 +496,14 @@ agx status "$BOT" > "$WORK/bot-status.txt"
 grep -q '^bot: *daily' "$WORK/bot-status.txt"
 grep -q '^origin: *bot' "$WORK/bot-status.txt"
 grep -q '^result: ' "$WORK/bot-status.txt"
+agx queue | grep -q "^$BOT .*result ready"
+test "$(agx result "$BOT")" = "smoke bot result"
+if agx queue | grep -q "^$BOT "; then echo "smoke: a read result is still queued" >&2; exit 1; fi
 
 echo "smoke: a bot run refused a tool ends waiting, and agn resume opens its session"
 BLOCKED="$(agx bot run daily "need permission" --json | task_id)"
 wait_status "$BLOCKED" waiting
+agx queue | grep -q "^$BLOCKED .*needs Bash"
 "$NODE" -e "
 const record = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
 if (JSON.stringify(record.needed) !== '[\"Bash\"]') { throw new Error('needed is ' + JSON.stringify(record.needed)); }
@@ -513,10 +517,13 @@ printf '{"type":"assistant","sessionId":"fake-bot-1","timestamp":"%s","cwd":"%s"
   "$("$NODE" -e "process.stdout.write(new Date().toISOString())")" "$AGNOSTIC_HOME/runs/$BLOCKED" > "$BOT_TRANSCRIPTS/fake-bot-1.jsonl"
 agx resume "$BLOCKED" --json | grep -q '"via": *"native"'
 agx stop "$BLOCKED" | grep -q "^stopped $BLOCKED"
+if agx queue | grep -q "^$BLOCKED "; then echo "smoke: a stopped run is still queued" >&2; exit 1; fi
 
 echo "smoke: agn bot run --repo runs in a worktree, and a repo agn does not know is refused"
 REPO_BOT="$(agx bot run daily --repo runrepo "smoke repo run" --json | task_id)"
 wait_status "$REPO_BOT" done
+agx queue done "$REPO_BOT" | grep -q "^done $REPO_BOT"
+agx queue | grep -q '^nothing needs you'
 agx status "$REPO_BOT" | awk '$1 == "worktree:" { print $2 }' | grep -q "^$AGNOSTIC_HOME/worktrees/"
 if agx bot run daily --json --repo nope > "$WORK/bot-nope.txt" 2>&1; then echo "smoke: bot run accepted a repo agn does not know" >&2; exit 1; fi
 grep -q '"code":"repo-not-resolved"' "$WORK/bot-nope.txt"

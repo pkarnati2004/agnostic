@@ -63,6 +63,13 @@ describe("ConfigPatchRequestSchema", () => {
     expect(parse({ memory: {} }).success).toBe(true);
   });
 
+  it("takes the queue notification switch and refuses any other notification key", () => {
+    expect(parse({ notifications: { queue: true } }).success).toBe(true);
+    expect(parse({ notifications: { queue: false } }).success).toBe(true);
+    expect(parse({ notifications: { queue: "yes" } }).success).toBe(false);
+    expect(parse({ notifications: { done: true } }).success).toBe(false);
+  });
+
   it("refuses a relative or empty memory path", () => {
     expect(parse({ memory: { path: "notes" } }).success).toBe(false);
     expect(parse({ memory: { path: "~/notes" } }).success).toBe(false);

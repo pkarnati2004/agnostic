@@ -15,16 +15,15 @@ export type SidebarRow =
   | { kind: "compare"; group: CompareGroup };
 
 export type RepoGroup = { repo: RepoListRow; rows: SidebarRow[]; history: SidebarRow[] };
-export type SidebarGroups = { needsYou: TaskListRow[]; repos: RepoGroup[] };
+export type SidebarGroups = { repos: RepoGroup[] };
 
 const OPEN: TaskStatus[] = ["queued", "running", "waiting"];
 
 /**
- * The sidebar in one pass: the tasks asking for an answer first, oldest question at the top, then
- * every repo with its own tasks. A waiting task is in both, so the repo list stays complete. A task
- * is shown only if the page was given its repo and that repo is active: a closed or removed repo is
- * in neither group and neither are its tasks, and a task whose repo is missing from the list has no
- * section it could sit under, so it appears nowhere.
+ * Every repo with its own tasks, in one pass; "Needs you" reads `GET /queue` instead. A task is
+ * shown only if the page was given its repo and that repo is active: a closed or removed repo has
+ * no group and neither do its tasks, and a task whose repo is missing from the list has no section
+ * it could sit under, so it appears nowhere.
  */
 export function groupTasks(repos: RepoListRow[], tasks: TaskListRow[]): SidebarGroups {
   const open = new Set(activeRepos(repos).map((repo) => repo.id));
@@ -33,9 +32,6 @@ export function groupTasks(repos: RepoListRow[], tasks: TaskListRow[]): SidebarG
   for (const task of shown) {
     byRepo.set(task.repoId, [...(byRepo.get(task.repoId) ?? []), task]);
   }
-  const needsYou = shown
-    .filter((task) => task.status === "waiting")
-    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const groups = inSidebarOrder(repos).map((repo) => {
     const rows = sidebarRows(byRepo.get(repo.id) ?? []);
     return {
@@ -44,7 +40,7 @@ export function groupTasks(repos: RepoListRow[], tasks: TaskListRow[]): SidebarG
       history: newestFirst(rows.filter(rowInHistory)),
     };
   });
-  return { needsYou, repos: groups };
+  return { repos: groups };
 }
 
 /**
