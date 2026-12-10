@@ -3,27 +3,22 @@ import type {
   ConnectionRow,
   Profile,
   RepoListRow,
+  ScheduleRow,
   Task,
   TaskListRow,
 } from "@agnostic/core";
 import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
-import { MoreHorizontal, Play } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { asDaemonApiError } from "../api/error";
 import { cn } from "../class-names";
 import { Button } from "../components/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../components/dropdown-menu";
-import { FIELD } from "../components/field-class";
 import { FailureNotice } from "../notice/failure-notice";
-import { NoticeLine } from "../notice/notice-line";
+import { ScheduleRows } from "../schedules/schedule-rows";
 import { CopyButton } from "../settings/copy-button";
 import { BotFormFields } from "./bot-form";
 import { editRequest, formFromBot, isDirty } from "./bot-form-state";
+import { BotHeader } from "./bot-header";
 import { BotRuns } from "./bot-runs";
 import { RemoveBotDialog } from "./remove-bot-dialog";
 
@@ -42,6 +37,12 @@ type BotTabProps = {
   onStarted: (task: Task) => void;
   onSaved: () => void;
   onRemoved: () => void;
+  /** Every schedule; this bot's are picked out by `row.bot`. */
+  schedules: ScheduleRow[];
+  /** Opens the page's Add schedule dialog with this bot picked. */
+  onAddSchedule: (bot: string) => void;
+  /** After a pause, resume or remove in the Schedules block. */
+  onSchedulesChanged: () => void;
 };
 
 /** One bot: run it, edit its file through the form, see its latest runs, remove it. */
@@ -55,12 +56,20 @@ export function BotTab(props: BotTabProps) {
       className={cn("min-h-0 flex-1 flex-col overflow-y-auto", props.active ? "flex" : "hidden")}
     >
       <div className="flex w-full max-w-[1080px] flex-col gap-6 p-6">
-        <BotHeader {...props} onRemove={() => setRemoving(true)} />
+        <BotHeader
+          bot={bot}
+          client={props.client}
+          onStarted={props.onStarted}
+          onRemove={() => setRemoving(true)}
+        />
         {bot.problem !== null ? (
           <BrokenBot bot={bot} onRemove={() => setRemoving(true)} />
         ) : (
           <BotEditor {...props} />
         )}
+        <Block title="Schedules">
+          <BotSchedules {...props} />
+        </Block>
         <Block title="Recent runs">
           <BotRuns
             runs={props.tasks.filter((task) => task.bot === bot.name)}
@@ -75,66 +84,6 @@ export function BotTab(props: BotTabProps) {
         onOpenChange={setRemoving}
         onRemoved={props.onRemoved}
       />
-    </div>
-  );
-}
-
-/** The name, Run now with its one-line prompt, and the menu that removes the bot. */
-function BotHeader(props: BotTabProps & { onRemove: () => void }) {
-  const { bot, client, onStarted } = props;
-  const [prompt, setPrompt] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<DaemonApiError | null>(null);
-  const run = () => {
-    setBusy(true);
-    setFailure(null);
-    const text = prompt.trim();
-    client.runBot(bot.name, text === "" ? {} : { prompt: text }).then(
-      (response) => {
-        setBusy(false);
-        setPrompt("");
-        onStarted(response.task);
-      },
-      (cause: unknown) => {
-        setBusy(false);
-        setFailure(asDaemonApiError(cause));
-      },
-    );
-  };
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <h2 className="min-w-0 flex-1 truncate font-semibold text-[17px]">{bot.name}</h2>
-        {bot.problem === null && (
-          <>
-            <input
-              aria-label="Prompt for this run"
-              value={prompt}
-              placeholder="Prompt (optional)"
-              onChange={(change) => setPrompt(change.target.value)}
-              className={cn(FIELD, "w-72 min-w-0")}
-            />
-            <Button onClick={run} disabled={busy}>
-              <Play />
-              Run now
-            </Button>
-          </>
-        )}
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`More for ${bot.name}`}>
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem tone="destructive" onSelect={props.onRemove}>
-              Remove bot…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {bot.problem !== null && <NoticeLine tone="error">{bot.problem}</NoticeLine>}
-      {failure !== null && <FailureNotice error={failure} className="border-b-0 px-0" />}
     </div>
   );
 }
@@ -179,6 +128,11 @@ function BotEditor(props: BotTabProps) {
           Revert
         </Button>
       </div>
+      {edit.dirty && (
+        <p className="text-muted-foreground type-meta">
+          Run now uses the saved file. Save first to run with these changes.
+        </p>
+      )}
       {edit.dirty && edit.problem !== null && (
         <p role="alert" className="text-destructive text-sm">
           {edit.problem}
@@ -190,21 +144,32 @@ function BotEditor(props: BotTabProps) {
 }
 
 function useBotEdit({ bot, client, onSaved }: BotTabProps) {
-  // The row the form was read from: a re-read of `/bots` refreshes a form with no edits in it.
+  // The row the form was read from, the newest row known (a save's answer or a re-read), and the
+  // last `bot` prop. Until the re-read after a save lands, the prop is older than the answer.
   const [base, setBase] = useState(bot);
+  const [latest, setLatest] = useState(bot);
+  const [seen, setSeen] = useState(bot);
   const [form, setForm] = useState(() => formFromBot(bot));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<DaemonApiError | null>(null);
   const dirty = isDirty(form, base);
-  if (bot !== base && !dirty) {
-    setBase(bot);
-    setForm(formFromBot(bot));
-  }
-  const request = editRequest(form);
   const adopt = (row: BotRow) => {
     setBase(row);
+    setLatest(row);
     setForm(formFromBot(row));
   };
+  // A re-read of `/bots` refreshes a form with no edits in it; with edits, Revert reads it, and so
+  // does a form whose edits were typed back to the older row.
+  if (bot !== seen) {
+    setSeen(bot);
+    setLatest(bot);
+    if (!dirty) {
+      adopt(bot);
+    }
+  } else if (!dirty && base !== latest) {
+    adopt(latest);
+  }
+  const request = editRequest(form);
   const save = () => {
     if ("problem" in request) {
       return;
@@ -224,7 +189,45 @@ function useBotEdit({ bot, client, onSaved }: BotTabProps) {
     );
   };
   const problem = "problem" in request ? request.problem : null;
-  return { base, form, setForm, dirty, problem, busy, failure, save, revert: () => adopt(bot) };
+  return { base, form, setForm, dirty, problem, busy, failure, save, revert: () => adopt(latest) };
+}
+
+/**
+ * This bot's schedules, removable here even when its file does not parse. A new one needs a bot
+ * that can run, so Add schedule waits for the file to parse.
+ */
+function BotSchedules(props: BotTabProps) {
+  const { bot } = props;
+  const rows = props.schedules.filter((row) => row.bot === bot.name);
+  const tasks = Object.fromEntries(props.tasks.map((task) => [task.id, task]));
+  return (
+    <div className="flex flex-col gap-2">
+      {rows.length === 0 ? (
+        <p className="text-muted-foreground type-meta">No schedules yet.</p>
+      ) : (
+        <ScheduleRows
+          rows={rows}
+          client={props.client}
+          tasks={tasks}
+          showBot={false}
+          onOpenTask={props.onOpenTask}
+          onChanged={props.onSchedulesChanged}
+          onStarted={props.onStarted}
+        />
+      )}
+      <span>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={bot.problem !== null}
+          onClick={() => props.onAddSchedule(bot.name)}
+        >
+          <Plus />
+          Add schedule
+        </Button>
+      </span>
+    </div>
+  );
 }
 
 function Block({ title, children }: { title: string; children: ReactNode }) {

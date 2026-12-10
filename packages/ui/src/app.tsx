@@ -13,6 +13,7 @@ import { usePaletteHandlers } from "./palette/use-palette-handlers";
 import { WorkspacePalette } from "./palette/workspace-palette";
 import { useQueue, useReadOnOpen } from "./queue/use-queue";
 import { useRepoActions } from "./repo/use-repo-actions";
+import { useSchedules } from "./schedules/use-schedules";
 import { useMachineConfig } from "./settings/use-machine-config";
 import { useWorkspaceShortcuts } from "./shortcuts/workspace-shortcuts";
 import { defaultRepoId, groupTasks } from "./sidebar/group-tasks";
@@ -31,7 +32,7 @@ import { Toast } from "./toast/toast";
 import { lastResponse } from "./usage/usage-state";
 import { useTaskUsage } from "./usage/use-task-usage";
 import { useUsage } from "./usage/use-usage";
-import { type SettingsAt, WorkspaceDialogs } from "./workspace-dialogs";
+import { type ScheduleAt, type SettingsAt, WorkspaceDialogs } from "./workspace-dialogs";
 
 const TOOLTIP_DELAY_MS = 400;
 
@@ -61,6 +62,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   const [seed, setSeed] = useState<{ prompt: string; at: number } | null>(null);
   const [addRepo, setAddRepo] = useState(false);
   const [settings, setSettings] = useState<SettingsAt>(null);
+  const [scheduling, setScheduling] = useState<ScheduleAt>(null);
   // The task whose handoff dialog the palette has opened.
   const [handoffFor, setHandoffFor] = useState<string | null>(null);
   // Counts the times the palette's Cost row was run; the usage bar reads it and shows itself.
@@ -92,6 +94,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   const bots = useBots(client, state.botsStamp);
   const botNames = useMemo(() => bots.bots?.map((bot) => bot.name) ?? null, [bots.bots]);
   useTabsStorage(tabs, state, botNames, dispatchTabs);
+  const schedules = useSchedules(client, state.scheduleStamp);
   const queue = useQueue(client, state.queueStamp);
   useReadOnOpen(client, queue.rows, activeId);
   const { config, setConfig } = useMachineConfig(client, root);
@@ -182,7 +185,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onSettings={setSettings}
           bots={bots.bots}
           botsError={bots.error}
-          schedules={[]}
+          schedules={schedules.schedules ?? []}
         />
         <WorkspaceDialogs
           client={client}
@@ -200,6 +203,9 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           settings={settings}
           onSettingsChange={setSettings}
           bots={bots}
+          scheduling={scheduling}
+          onSchedulingChange={setScheduling}
+          schedules={schedules}
         />
         <Centre
           tabs={tabs}
@@ -240,6 +246,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onReopenRepo={repoActions.reopen}
           bots={bots}
           onRan={ran}
+          schedules={schedules}
+          onAddSchedule={(preset) => setScheduling({ preset })}
         />
         {showChanges && activeTask !== null && (
           <ChangesPanel

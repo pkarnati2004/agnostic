@@ -25,6 +25,8 @@ export type WorkspaceState = {
   queueStamp: number;
   /** Moves whenever a bot's open runs may have changed; `useBots` reads `GET /bots` again. */
   botsStamp: number;
+  /** Moves whenever a schedule may have changed; `useSchedules` reads `GET /schedules` again. */
+  scheduleStamp: number;
   connection: ConnectionState;
 };
 
@@ -42,6 +44,7 @@ export const EMPTY_WORKSPACE: WorkspaceState = {
   usageStamp: { plans: 0, byTask: {} },
   queueStamp: 0,
   botsStamp: 0,
+  scheduleStamp: 0,
   connection: "connecting",
 };
 
@@ -64,6 +67,17 @@ const QUEUE_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
   "repo.updated",
 ]);
 
+/** Every schedule kind: each one changes a row's state, its last run or its next one. */
+const SCHEDULE_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
+  "schedule.created",
+  "schedule.paused",
+  "schedule.resumed",
+  "schedule.removed",
+  "schedule.fired",
+  "schedule.skipped",
+  "schedule.missed",
+]);
+
 /** Kinds that start or end a run, which is what a bot row's `openRuns` counts. */
 const BOTS_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
   "task.created",
@@ -83,6 +97,7 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         // A new snapshot may follow a gap in the feed, so the queue is read again with it.
         queueStamp: state.queueStamp + 1,
         botsStamp: state.botsStamp + 1,
+        scheduleStamp: state.scheduleStamp + 1,
         connection: state.connection,
       };
     case "task":
@@ -97,6 +112,7 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         ...next,
         queueStamp: next.queueStamp + (fresh && QUEUE_KINDS.has(event.kind) ? 1 : 0),
         botsStamp: next.botsStamp + (fresh && BOTS_KINDS.has(event.kind) ? 1 : 0),
+        scheduleStamp: next.scheduleStamp + (fresh && SCHEDULE_KINDS.has(event.kind) ? 1 : 0),
         cursor: event.id,
       };
     }

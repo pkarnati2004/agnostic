@@ -100,6 +100,8 @@ function centre(tabs: TabsState, extra: Extra = {}) {
           onPick={() => Promise.resolve(null)}
           bots={{ bots: null, folder: null, error: null, refresh: vi.fn(), adopt: vi.fn() }}
           onRan={vi.fn()}
+          schedules={{ schedules: null, error: null, refresh: vi.fn() }}
+          onAddSchedule={vi.fn()}
         />
       </WithRowActions>
     </TooltipProvider>

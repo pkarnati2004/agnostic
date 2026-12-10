@@ -1,4 +1,4 @@
-import type { Profile, RepoListRow, Task, TaskListRow } from "@agnostic/core";
+import type { Profile, RepoListRow, ScheduleRow, Task, TaskListRow } from "@agnostic/core";
 import type { DaemonClient } from "@agnostic/core/browser";
 import { useEffect } from "react";
 import { BotTab } from "../bots/bot-tab";
@@ -21,6 +21,9 @@ type BotTabsProps = {
   dispatchTabs: (action: TabsAction) => void;
   /** A run the bot tab started: the page puts the row in and opens its tab. */
   onRan: (task: Task) => void;
+  schedules: ScheduleRow[];
+  onAddSchedule: (bot: string) => void;
+  onSchedulesChanged: () => void;
 };
 
 /**
@@ -60,6 +63,9 @@ export function BotTabs(props: BotTabsProps) {
             onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
             onStarted={props.onRan}
             onSaved={refresh}
+            schedules={props.schedules}
+            onAddSchedule={props.onAddSchedule}
+            onSchedulesChanged={props.onSchedulesChanged}
             onRemoved={() => {
               dispatchTabs({ type: "close", taskId: botTabId(name) });
               refresh();

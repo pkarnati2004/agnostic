@@ -22,6 +22,9 @@ function draw(row: BotRow, client = stubClient()) {
       repos={[REPO]}
       connections={[LINEAR, FILES]}
       tasks={[]}
+      schedules={[]}
+      onAddSchedule={vi.fn()}
+      onSchedulesChanged={vi.fn()}
       now={Date.parse("2026-12-10T09:00:00.000Z")}
       {...on}
     />,

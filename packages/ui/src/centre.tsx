@@ -18,6 +18,8 @@ import { CENTRE_MIN_PX } from "./layout/pane-width";
 import { Notice } from "./notice";
 import { CatalogNotice } from "./notice/catalog-notice";
 import { DaemonBanner } from "./notice/daemon-banner";
+import { SchedulesTab } from "./schedules/schedules-tab";
+import type { SchedulesState } from "./schedules/use-schedules";
 import { activeRepos } from "./sidebar/group-tasks";
 import type { NoticeHost, TaskNotices } from "./store/task-notices";
 import type { ConnectionState, UsageStamp } from "./store/workspace-state";
@@ -25,7 +27,13 @@ import { BotTabs } from "./tabs/bot-tabs";
 import type { ResumeNotice } from "./tabs/resume-notice";
 import { compareNotice, siblingsOf, tabItems } from "./tabs/tab-items";
 import { TabStrip } from "./tabs/tab-strip";
-import { compareIdOf, NEW_TASK_TAB, type TabsAction, type TabsState } from "./tabs/tabs-state";
+import {
+  compareIdOf,
+  NEW_TASK_TAB,
+  SCHEDULES_TAB,
+  type TabsAction,
+  type TabsState,
+} from "./tabs/tabs-state";
 import { TaskTabs } from "./tabs/task-tabs";
 import { NewTaskTab } from "./task/new-task-tab";
 import { TaskHeader } from "./task/task-header";
@@ -94,6 +102,10 @@ type CentreProps = {
   bots: BotsState;
   /** A run a bot tab started: unlike `onStarted`, the composer's tab stays where it is. */
   onRan: (task: Task) => void;
+  /** The page's `GET /schedules` read, which the Schedules tab and the bot tabs draw. */
+  schedules: SchedulesState;
+  /** Opens the page's Add schedule dialog, with a bot picked or none. */
+  onAddSchedule: (bot: string | null) => void;
 };
 
 /** The tab strip, the header for the tab in front, and every open terminal under them. */
@@ -169,6 +181,18 @@ export function Centre(props: CentreProps) {
           onPick={props.onPick}
         />
       )}
+      {tabs.active === SCHEDULES_TAB && (
+        <SchedulesTab
+          client={client}
+          schedules={props.schedules.schedules}
+          error={props.schedules.error}
+          tasks={tasks}
+          onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
+          onChanged={props.schedules.refresh}
+          onStarted={props.onRan}
+          onAddSchedule={() => props.onAddSchedule(null)}
+        />
+      )}
       {/* The draft outlives a tab switch, so the composer stays mounted and hidden like a terminal. */}
       {(composerOpen || starter) && (
         <NewTaskTab
@@ -212,6 +236,9 @@ export function Centre(props: CentreProps) {
         now={props.now}
         dispatchTabs={dispatchTabs}
         onRan={props.onRan}
+        schedules={props.schedules.schedules ?? []}
+        onAddSchedule={props.onAddSchedule}
+        onSchedulesChanged={props.schedules.refresh}
       />
       <UsageBar
         state={props.usage}

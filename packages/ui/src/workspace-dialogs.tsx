@@ -5,6 +5,8 @@ import type { BotsState } from "./bots/use-bots";
 import { AddRepoDialog } from "./repo/add-repo-dialog";
 import { RemoveRepoDialog } from "./repo/remove-repo-dialog";
 import type { RepoActions } from "./repo/use-repo-actions";
+import { AddScheduleDialog } from "./schedules/add-schedule-dialog";
+import type { SchedulesState } from "./schedules/use-schedules";
 import { SettingsDialog } from "./settings/settings-dialog";
 import type { SettingsSectionId } from "./settings/settings-sections";
 import type { WorkspaceState } from "./store/workspace-state";
@@ -33,10 +35,17 @@ type WorkspaceDialogsProps = {
   onSettingsChange: (settings: SettingsAt) => void;
   /** The page's `GET /bots` read: Connections names the bots that use each connection. */
   bots: BotsState;
+  scheduling: ScheduleAt;
+  onSchedulingChange: (at: ScheduleAt) => void;
+  /** Read again once the Add schedule dialog writes a row. */
+  schedules: SchedulesState;
 };
 
 /** The section the Settings dialog is open at, or null while it is closed. */
 export type SettingsAt = SettingsSectionId | null;
+
+/** The bot the Add schedule dialog was opened for (null: any), or null while it is closed. */
+export type ScheduleAt = { preset: string | null } | null;
 
 /** Every dialog the page owns, in one place, so `app.tsx` holds the state and not the markup. */
 export function WorkspaceDialogs(props: WorkspaceDialogsProps) {
@@ -86,6 +95,15 @@ export function WorkspaceDialogs(props: WorkspaceDialogsProps) {
         bots={props.bots.bots}
         botsError={props.bots.error}
         onBotsChanged={props.bots.refresh}
+      />
+      <AddScheduleDialog
+        open={props.scheduling !== null}
+        onOpenChange={(open) => !open && props.onSchedulingChange(null)}
+        client={props.client}
+        bots={props.bots.bots}
+        repos={state.repos}
+        preset={props.scheduling?.preset ?? null}
+        onAdded={props.schedules.refresh}
       />
     </>
   );

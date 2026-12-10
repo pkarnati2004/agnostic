@@ -51,6 +51,9 @@ function Harness(props: {
         now={0}
         dispatchTabs={dispatchTabs}
         onRan={props.onRan}
+        schedules={[]}
+        onAddSchedule={() => undefined}
+        onSchedulesChanged={() => undefined}
       />
     </>
   );
