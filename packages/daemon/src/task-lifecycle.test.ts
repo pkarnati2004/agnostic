@@ -122,6 +122,7 @@ describe("close work that fails", () => {
       origin: "agn",
       baseCommit: null,
       compareId: null,
+      bot: null,
       createdAt: now,
       updatedAt: now,
       session: {

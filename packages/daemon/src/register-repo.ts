@@ -27,6 +27,7 @@ export async function registerRepo(
 ): Promise<RegisterOutcome> {
   const path = await realDirectory(req.path);
   await rejectWorktree(paths, path);
+  await rejectRuns(paths, path);
   let kind = await detectRepoKind(path);
   if (req.gitInit === true && kind === "folder") {
     await run("git", ["init"], { cwd: path });
@@ -104,16 +105,30 @@ async function realDirectory(input: string): Promise<string> {
 
 /** agn's own worktrees are task scratch space; registering one would make a repo of a task. */
 async function rejectWorktree(paths: AgnosticPaths, path: string): Promise<void> {
-  // The given path is already real; the worktrees root has to be too, or /var and /private/var
-  // read as different trees on macOS.
-  const worktrees = await realpath(paths.worktrees).catch(() => paths.worktrees);
-  const inside = relative(worktrees, path);
-  if (!inside.startsWith("..") && !isAbsolute(inside)) {
+  if (await isInside(paths.worktrees, path)) {
     throw new DaemonError(`${path} is inside agn's own worktrees`, {
       code: "path-inside-worktrees",
       hint: "Register the repo this worktree came from instead.",
     });
   }
+}
+
+/** agn's runs directory is the home repo's path, and each run directory under it is a run's. */
+async function rejectRuns(paths: AgnosticPaths, path: string): Promise<void> {
+  if (!(await isInside(paths.runs, path))) {
+    return;
+  }
+  throw new DaemonError(`${path} is in agn's own runs directory, where bot runs work`, {
+    code: "path-is-home",
+    hint: "Register a repo of your own; bot runs with no repo already belong to the home repo.",
+  });
+}
+
+/** The root has to be real too, or /var and /private/var read as different trees on macOS. */
+async function isInside(root: string, path: string): Promise<boolean> {
+  const real = await realpath(root).catch(() => root);
+  const inside = relative(real, path);
+  return !inside.startsWith("..") && !isAbsolute(inside);
 }
 
 async function exists(path: string): Promise<boolean> {

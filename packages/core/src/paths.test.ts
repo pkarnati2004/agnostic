@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agnosticHome, agnosticPaths, taskLogPath, worktreePath } from "./paths.js";
+import { agnosticHome, agnosticPaths, runDir, taskLogPath, worktreePath } from "./paths.js";
 
 describe("agnosticHome", () => {
   it("honours AGNOSTIC_HOME", () => {
@@ -25,6 +25,7 @@ describe("agnosticPaths", () => {
       config: "/tmp/agnostic-test/config.yaml",
       mcp: "/tmp/agnostic-test/mcp.yaml",
       worktrees: "/tmp/agnostic-test/worktrees",
+      runs: "/tmp/agnostic-test/runs",
       logs: "/tmp/agnostic-test/logs",
       sessions: "/tmp/agnostic-test/sessions",
       hooks: "/tmp/agnostic-test/hooks",
@@ -42,6 +43,13 @@ describe("worktreePath", () => {
     expect(worktreePath(paths, "r7k2m4pqrs", "t3n9v2wxyz")).toBe(
       "/tmp/agnostic-test/worktrees/r7k2m4pqrs/t3n9v2wxyz",
     );
+  });
+});
+
+describe("runDir", () => {
+  it("keeps one directory per run under the runs directory", () => {
+    const paths = agnosticPaths("/tmp/agnostic-test");
+    expect(runDir(paths, "t3n9v2wxyz")).toBe("/tmp/agnostic-test/runs/t3n9v2wxyz");
   });
 });
 

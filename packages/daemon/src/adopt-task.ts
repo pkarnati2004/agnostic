@@ -15,6 +15,7 @@ import {
 import { harnesses, isHeadlessInvocation } from "@agnostic/registry";
 import type { DaemonContext } from "./app.js";
 import { DaemonError } from "./error.js";
+import { assertNotHome } from "./home-repo.js";
 import { ensureHooks } from "./hooks-install.js";
 import { initialTaskNote } from "./initial-task-note.js";
 import { assertRepoUsable } from "./repo-guard.js";
@@ -59,6 +60,7 @@ export async function listSessions(
  * explains it are written together (ADR 007).
  */
 export async function adoptTask(ctx: DaemonContext, repo: Repo, req: AdoptRequest): Promise<Task> {
+  assertNotHome(repo, "adopt a session");
   await assertRepoUsable(repo);
   const sessions = await listSessions(ctx, repo, req.path);
   const session = sessions.find((candidate) => candidate.pid === req.pid);
@@ -86,6 +88,7 @@ export async function adoptTask(ctx: DaemonContext, repo: Repo, req: AdoptReques
       origin: "adopted",
       baseCommit: null,
       compareId: null,
+      bot: null,
       createdAt: now,
       updatedAt: now,
     });

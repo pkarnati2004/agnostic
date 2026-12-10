@@ -8,6 +8,7 @@ export type AgnosticPaths = {
   config: string;
   mcp: string;
   worktrees: string;
+  runs: string;
   logs: string;
   sessions: string;
   daemon: string;
@@ -31,6 +32,8 @@ export function agnosticPaths(home: string = agnosticHome()): AgnosticPaths {
     // The MCP servers the user added for the machine; the daemon is the only writer.
     mcp: join(home, "mcp.yaml"),
     worktrees: join(home, "worktrees"),
+    // One directory per bot run: its result, its run record, and the cwd of a run with no repo.
+    runs: join(home, "runs"),
     logs: join(home, "logs"),
     // One file per tmux session, written by its pane-died hook and read back as the exit status.
     sessions: join(home, "sessions"),
@@ -54,4 +57,8 @@ export function taskLogPath(paths: AgnosticPaths, taskId: string): string {
 
 export function worktreePath(paths: AgnosticPaths, repoId: string, taskId: string): string {
   return join(paths.worktrees, repoId, taskId);
+}
+
+export function runDir(paths: AgnosticPaths, taskId: string): string {
+  return join(paths.runs, taskId);
 }

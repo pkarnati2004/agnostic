@@ -77,6 +77,7 @@ describe("pickedTaskId", () => {
       origin: "agn",
       baseCommit: null,
       compareId: "cmp2nnnnnn",
+      bot: null,
       createdAt: now,
       updatedAt: now,
     });

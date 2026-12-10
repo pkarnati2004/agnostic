@@ -54,6 +54,32 @@ describe("rowSecondLine", () => {
   });
 });
 
+describe("rowSecondLine for a bot run", () => {
+  it("names the bot after the branch, and after the status once it ends", () => {
+    const run = { origin: "bot" as const, bot: "daily", branch: null };
+    expect(rowSecondLine(task({ ...run, status: "running" }), UNTESTED).text).toBe(
+      "no branch · bot daily",
+    );
+    expect(rowSecondLine(task({ ...run, status: "done" }), UNTESTED).text).toBe(
+      "no branch · done · bot daily",
+    );
+  });
+});
+
+describe("rowSecondLine for a task no bot started", () => {
+  it("shows no bot, and a bot run on a branch shows the branch first", () => {
+    expect(rowSecondLine(task({ status: "running", branch: "agn/x" }), UNTESTED).text).toBe(
+      "agn/x",
+    );
+    expect(
+      rowSecondLine(
+        task({ status: "running", origin: "bot", bot: "daily", branch: "agn/x" }),
+        UNTESTED,
+      ).text,
+    ).toBe("agn/x · bot daily");
+  });
+});
+
 describe("childLine", () => {
   it("names the harness the task was handed off from", () => {
     expect(childLine("claude-code:fable:native")).toEqual({

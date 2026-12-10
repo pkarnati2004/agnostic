@@ -127,7 +127,7 @@ describe("ChangesPanel", () => {
   });
 
   it("says how to make a folder repo a git one", async () => {
-    const refused = new DaemonApiError("petal is a folder repo, so it has no changes to read", {
+    const refused = new DaemonApiError("petal is a folder repo, so it has no git to read", {
       code: "repo-not-git",
       hint: "Run `git init` in /repos/petal, or `agn add /repos/petal --git-init`.",
       status: 409,

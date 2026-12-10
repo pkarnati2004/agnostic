@@ -19,6 +19,7 @@ function task(id: string, over: Partial<Task> = {}): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...over,

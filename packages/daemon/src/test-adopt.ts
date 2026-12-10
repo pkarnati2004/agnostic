@@ -111,6 +111,7 @@ export function seedAdopted(daemon: TestDaemon, repo: Repo, pid: number, cwd: st
     origin: "adopted",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: now,
     updatedAt: now,
   });

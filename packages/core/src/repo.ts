@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { IdSchema } from "./id.js";
 
-export const RepoKindSchema = z.enum(["git", "folder"]);
+// "home" is the one row per machine that bot runs with no repo belong to; its path is `paths.runs`.
+export const RepoKindSchema = z.enum(["git", "folder", "home"]);
 export type RepoKind = z.infer<typeof RepoKindSchema>;
 
 /**

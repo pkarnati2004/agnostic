@@ -36,6 +36,7 @@ function task(over: Partial<Task> = {}): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: NOTE.createdAt,
     updatedAt: NOTE.createdAt,
     ...over,

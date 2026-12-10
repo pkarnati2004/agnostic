@@ -2,6 +2,7 @@ import { isDirectory, type Repo, type Task } from "@agnostic/core";
 import type { DaemonContext } from "./app.js";
 import { DaemonError } from "./error.js";
 import { gitLines, gitStdout } from "./git-read.js";
+import { assertNotHome } from "./home-repo.js";
 import { resolveRepoId } from "./resolve-id.js";
 
 /** `where: "checkout"` means the worktree is gone, so only committed changes can be read. */
@@ -12,8 +13,9 @@ export type TaskDir = { dir: string; where: "worktree" | "checkout" };
  * on disk, then the directory an adopted session runs in, then the repo itself.
  */
 export async function taskDir(ctx: DaemonContext, repo: Repo, task: Task): Promise<TaskDir> {
-  if (repo.kind === "folder") {
-    throw new DaemonError(`${repo.name} is a folder repo, so it has no changes to read`, {
+  assertNotHome(repo, "show changes");
+  if (repo.kind !== "git") {
+    throw new DaemonError(`${repo.name} is a folder repo, so it has no git to read`, {
       code: "repo-not-git",
       hint: `Run \`git init\` in ${repo.path}, or \`agn add ${repo.path} --git-init\`.`,
     });

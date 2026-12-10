@@ -56,6 +56,7 @@ function seedGrokTask(): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: now,
     updatedAt: now,
   });

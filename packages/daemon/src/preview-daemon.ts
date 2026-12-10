@@ -139,6 +139,7 @@ function seedCompare(ledger: Ledger, repoId: string, path: string): void {
       origin: "agn",
       baseCommit: null,
       compareId,
+      bot: null,
       createdAt: at,
       updatedAt: at,
     });
@@ -167,6 +168,7 @@ function seedRepo(ledger: Ledger, name: string, path: string, index: number): st
       origin: "agn",
       baseCommit: null,
       compareId: null,
+      bot: null,
       createdAt: at,
       updatedAt: at,
     });

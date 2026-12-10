@@ -28,6 +28,7 @@ function task(over: Partial<Task> = {}): Task {
     origin: "agn",
     baseCommit: "c0ffee1",
     compareId: "cmp1",
+    bot: null,
     createdAt: "2026-09-22T11:56:00.000Z",
     updatedAt: "2026-09-22T11:56:00.000Z",
     ...over,
@@ -136,6 +137,7 @@ export function cli(
       getCompare: () =>
         Promise.resolve({
           compareId: "cmp1",
+          bot: null,
           repoId: "r1",
           prompt: "add the retry budget",
           title: "Add the retry budget",
@@ -147,6 +149,7 @@ export function cli(
         calls.picked.push({ id, body });
         return Promise.resolve({
           compareId: "cmp1",
+          bot: null,
           kept: task(),
           cleaned: [task({ id: "t2", profileId: "codex:gpt-5-codex:native", status: "stopped" })],
         });

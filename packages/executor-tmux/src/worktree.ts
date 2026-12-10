@@ -1,4 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
+import { mkdir, realpath, stat } from "node:fs/promises";
+import { join } from "node:path";
 import {
   type AgnosticPaths,
   type CleanInput,
@@ -38,9 +39,23 @@ export async function prepareWorktree(
   input: PrepareInput,
 ): Promise<Prepared> {
   const { repo, task } = input;
-  if (repo.kind === "folder") {
-    return { cwd: repo.path, branch: null, baseCommit: null };
+  switch (repo.kind) {
+    case "folder":
+      return { cwd: repo.path, branch: null, baseCommit: null };
+    case "home": {
+      // A run with no repo works in its own run directory, which is where its result stays. The
+      // home row's path is `paths.runs`, so this is core's `runDir(paths, task.id)`.
+      const cwd = join(repo.path, task.id);
+      await mkdir(cwd, { recursive: true });
+      return { cwd, branch: null, baseCommit: null };
+    }
+    case "git":
+      return await prepareGitWorktree(paths, input);
   }
+}
+
+async function prepareGitWorktree(paths: AgnosticPaths, input: PrepareInput): Promise<Prepared> {
+  const { repo, task } = input;
   const path = worktreePath(paths, repo.id, task.id);
   // A resume names the branch the row already ran on; deriving it again would follow a
   // `branch_prefix` that changed since, and branch a second time from HEAD without a word.
@@ -69,7 +84,9 @@ export async function prepareWorktree(
 /** Removes the worktree and keeps the branch unless asked; the agent's commits outlive the run. */
 export async function cleanWorktree(paths: AgnosticPaths, input: CleanInput): Promise<void> {
   const { repo, task } = input;
-  if (repo.kind === "folder") {
+  // A folder task ran in the user's checkout and a home run leaves its result behind: neither
+  // has anything for clean to remove.
+  if (repo.kind !== "git") {
     return;
   }
   const path = task.worktreePath ?? worktreePath(paths, repo.id, task.id);

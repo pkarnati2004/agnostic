@@ -19,6 +19,7 @@ import { branchExists } from "./branch-verdict.js";
 import { assertWithinBudget } from "./budget-guard.js";
 import { DaemonError } from "./error.js";
 import { assertFolderFree } from "./folder-guard.js";
+import { assertNotHome } from "./home-repo.js";
 import { initialTaskNote } from "./initial-task-note.js";
 import { assertRepoUsable } from "./repo-guard.js";
 import { resolveRepoId } from "./resolve-id.js";
@@ -41,6 +42,7 @@ export async function handoffTask(
   // writes its outcome row; the changes this hands to the child are read after it (ADR 021).
   await ctx.lifecycle.settled(parent.id);
   const repo = resolveRepoId(ctx.ledger, parent.repoId);
+  assertNotHome(repo, "hand a task off");
   await assertRepoUsable(repo);
   const profile = await resolveProfile(ctx, repo, { profile: req.profile });
   await assertWithinBudget(ctx, profile, req.ignoreBudget === true);
@@ -151,6 +153,7 @@ function insertChild(ctx: DaemonContext, repo: Repo, input: ChildInput): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     parentTaskId: input.from.id,
     // The prompt composer finds the section by this timestamp, so the row and the note share it.
     createdAt: input.at,

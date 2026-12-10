@@ -47,6 +47,7 @@ function task(id: string, status: TaskStatus, over: Partial<Task> = {}): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: "2026-09-11T10:00:00.000Z",
     updatedAt: "2026-09-11T10:00:00.000Z",
     ...over,
@@ -79,7 +80,7 @@ describe("agn status", () => {
     const test = cli([task("t3n9v2wxyz", "running"), task("q4m8n2vwxy", "done")]);
     await parse(test.ctx, []);
     expect(test.out[0]).toBe(
-      "id          repo  status   title                 branch               profile",
+      "id          repo  status   title                 branch               profile                     from",
     );
     expect(test.out[1]).toContain("t3n9v2wxyz  api   running");
   });
@@ -129,6 +130,50 @@ describe("agn status", () => {
     const alone = cli([task("t3n9v2wxyz", "running")]);
     await parse(alone.ctx, ["t3n9v2wxyz"]);
     expect(alone.out.join("\n")).toContain("compare:  -");
+  });
+
+  it("says who started each task in the from column", async () => {
+    const test = cli([
+      task("t3n9v2wxyz", "running"),
+      task("q4m8n2vwxy", "done", { origin: "adopted" }),
+      task("w2n7k4vxyz", "done", { origin: "bot", bot: "daily" }),
+    ]);
+    await parse(test.ctx, []);
+    expect(test.out[1]).toMatch(/ -$/);
+    expect(test.out[2]).toMatch(/ adopted$/);
+    expect(test.out[3]).toMatch(/ bot daily$/);
+  });
+
+  it("names the bot of a bot run under origin, and carries it in --json", async () => {
+    const run = task("w2n7k4vxyz", "done", { origin: "bot", bot: "daily" });
+    const test = cli([run]);
+    await parse(test.ctx, ["w2n7k4vxyz"]);
+    const printed = test.out.join("\n");
+    expect(printed).toContain("origin:   bot\nbot:      daily");
+    const json = cli([run]);
+    json.ctx.json = true;
+    await parse(json.ctx, ["w2n7k4vxyz"]);
+    expect(JSON.parse(json.out.join("\n"))).toMatchObject({
+      task: { origin: "bot", bot: "daily" },
+    });
+  });
+
+  it("shows a dash for the bot of a task no bot started, and null in --json", async () => {
+    const test = cli([task("t3n9v2wxyz", "running")]);
+    await parse(test.ctx, ["t3n9v2wxyz"]);
+    expect(test.out.join("\n")).toContain("origin:   agn\nbot:      -");
+    const json = cli([task("t3n9v2wxyz", "running")]);
+    json.ctx.json = true;
+    await parse(json.ctx, ["t3n9v2wxyz"]);
+    expect(JSON.parse(json.out.join("\n"))).toMatchObject({ task: { origin: "agn", bot: null } });
+  });
+
+  it("shows a bot run in its repo with the bot in the from column", async () => {
+    const test = cli([
+      task("w2n7k4vxyz", "waiting", { origin: "bot", bot: "weekly", branch: "agn/x" }),
+    ]);
+    await parse(test.ctx, ["--all"]);
+    expect(test.out[1]).toMatch(/agn\/x .* bot weekly$/);
   });
 
   it("shows a named task with its session", async () => {

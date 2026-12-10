@@ -27,6 +27,7 @@ const task: Task = {
   origin: "agn",
   baseCommit: null,
   compareId: null,
+  bot: null,
   createdAt: "2026-09-10T12:00:00.000Z",
   updatedAt: "2026-09-10T12:00:00.000Z",
 };
@@ -68,6 +69,7 @@ describe("openLedger", () => {
       { version: 4, name: "repo-status-removed" },
       { version: 5, name: "harness-ids" },
       { version: 6, name: "task-compare-id" },
+      { version: 7, name: "home-repo-and-task-bot" },
     ]);
     db.close();
   });

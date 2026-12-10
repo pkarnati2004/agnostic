@@ -74,6 +74,8 @@ const statusByCode: Record<string, number> = {
   "budget-exceeded": 409,
   // A folder repo has no git to read a diff from; `git init` is what changes that (ADR 001).
   "repo-not-git": 409,
+  // The home repo holds bot runs only; `agn bot run` is what starts one there.
+  "repo-home": 409,
   // The repo has no origin, or one agn cannot open a pull request against: the repo's state.
   "remote-missing": 409,
   "remote-not-github": 409,
@@ -105,6 +107,8 @@ const statusByCode: Record<string, number> = {
   // The memory folder, or one of the subfolders init makes, is a file: the user names another.
   "memory-path-not-directory": 400,
   "path-inside-worktrees": 400,
+  // agn's own runs directory is the home repo already; registering it would make a second row.
+  "path-is-home": 400,
   "ag-file-malformed": 400,
   "ag-file-invalid": 400,
   // Nothing to generate from, or nothing to seed from: `agn init` is the next step either way.

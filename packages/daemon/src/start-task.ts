@@ -118,8 +118,14 @@ async function recommendFor(
   }
 }
 
-/** `git init` in a folder repo takes effect on the next run, so the kind is read again here. */
+/**
+ * `git init` in a folder repo takes effect on the next run, so the kind is read again here. The
+ * home repo's kind is agn's own and never read from disk.
+ */
 export async function withCurrentKind(ctx: DaemonContext, repo: Repo): Promise<Repo> {
+  if (repo.kind === "home") {
+    return repo;
+  }
   const kind = await detectRepoKind(repo.path);
   return kind === repo.kind ? repo : ctx.ledger.repos.update(repo.id, { kind });
 }
@@ -146,6 +152,7 @@ function insertQueued(ctx: DaemonContext, repo: Repo, req: RunTaskRequest, of: Q
       origin: "agn",
       baseCommit: null,
       compareId: of.compareId,
+      bot: null,
       createdAt: now,
       updatedAt: now,
       ...(recommendation === null ? {} : { recommendation }),

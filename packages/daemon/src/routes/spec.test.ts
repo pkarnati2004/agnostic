@@ -76,6 +76,7 @@ function seedDone(repoId: string, title: string): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: now,
     updatedAt: now,
   });

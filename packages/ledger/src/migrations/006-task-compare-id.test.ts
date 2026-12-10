@@ -65,6 +65,7 @@ function insertTask(ledger: Ledger, id: string, compareId: string | null, at = n
     origin: "agn",
     baseCommit: null,
     compareId,
+    bot: null,
     createdAt: at,
     updatedAt: at,
   });

@@ -13,6 +13,7 @@ const task: Task = {
   origin: "agn",
   baseCommit: null,
   compareId: null,
+  bot: null,
   createdAt: "2026-09-10T12:00:00.000Z",
   updatedAt: "2026-09-10T12:31:00.000Z",
 };
@@ -63,6 +64,14 @@ describe("TaskSchema", () => {
     const { compareId, ...withoutCompareId } = task;
     expect(compareId).toBeNull();
     expect(TaskSchema.parse(withoutCompareId).compareId).toBeNull();
+  });
+
+  it("defaults bot to null and accepts a bot run's origin and name", () => {
+    const { bot, ...withoutBot } = task;
+    expect(bot).toBeNull();
+    expect(TaskSchema.parse(withoutBot).bot).toBeNull();
+    const run = TaskSchema.parse({ ...task, origin: "bot", bot: "daily" });
+    expect(run).toMatchObject({ origin: "bot", bot: "daily" });
   });
 
   it("accepts an adopted task with a captured session", () => {
@@ -153,6 +162,7 @@ describe("TaskSchema", () => {
       session: { harness: "claude-code" },
       parentTaskId: "nope",
       compareId: "nope",
+      bot: "",
     };
     for (const [field, value] of Object.entries(wrong)) {
       expect(TaskSchema.safeParse({ ...task, [field]: value }).success).toBe(false);

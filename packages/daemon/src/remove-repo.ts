@@ -2,6 +2,7 @@ import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { RemoveRepoResponse, Repo } from "@agnostic/core";
 import type { DaemonContext } from "./app.js";
+import { assertNotHome } from "./home-repo.js";
 import { refuseWhileBusy } from "./repo-busy.js";
 
 /**
@@ -11,6 +12,8 @@ import { refuseWhileBusy } from "./repo-busy.js";
  * Never git: the repo may be gone, and `git worktree prune` runs before the next prepare anyway.
  */
 export async function removeRepo(ctx: DaemonContext, repo: Repo): Promise<RemoveRepoResponse> {
+  // Bot runs find the home row by kind; a closed or removed one would refuse every run after it.
+  assertNotHome(repo, "be removed");
   // A session that died without a hook must not hold a repo open, so reconcile before looking.
   await ctx.lifecycle.reconcileAll();
   const removed = ctx.ledger.transaction(() => {

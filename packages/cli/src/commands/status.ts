@@ -61,7 +61,20 @@ function columns(repos: Repo[]): Column<Task>[] {
     { header: "title", value: (task) => task.title },
     { header: "branch", value: (task) => task.branch ?? "in place" },
     { header: "profile", value: (task) => task.profileId },
+    { header: "from", value: from },
   ];
+}
+
+/** Who started the task, when it was not the user through agn. */
+function from(task: Task): string {
+  switch (task.origin) {
+    case "agn":
+      return "-";
+    case "adopted":
+      return "adopted";
+    case "bot":
+      return `bot ${task.bot ?? "-"}`;
+  }
 }
 
 function fields(task: Task): [string, string][] {
@@ -78,6 +91,7 @@ function fields(task: Task): [string, string][] {
     ["parent", task.parentTaskId ?? "-"],
     ["compare", task.compareId ?? "-"],
     ["origin", task.origin],
+    ["bot", task.bot ?? "-"],
     ["created", task.createdAt],
     ["updated", task.updatedAt],
   ];

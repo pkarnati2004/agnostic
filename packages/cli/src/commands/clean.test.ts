@@ -17,6 +17,7 @@ function task(id: string, status: TaskStatus, worktreePath: string | null): Task
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: "2026-09-11T10:00:00.000Z",
     updatedAt: "2026-09-11T10:00:00.000Z",
   };
