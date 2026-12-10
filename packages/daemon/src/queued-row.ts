@@ -20,6 +20,8 @@ export type QueuedRow = {
   /** `bot` for a bot run, whose limits the insert checks; `task.created` carries its name. */
   origin: TaskOrigin;
   bot: BotDefinition | null;
+  /** A schedule fire's: any open run of the bot refuses the insert, whatever its maxRunning. */
+  exclusive: boolean;
 };
 
 /**
@@ -39,7 +41,7 @@ export function insertQueued(
   return ctx.ledger.transaction(() => {
     assertFolderFree(ctx.ledger, repo);
     if (of.bot !== null) {
-      assertBotSlotFree(ctx.ledger, of.bot);
+      assertBotSlotFree(ctx.ledger, of.bot, { exclusive: of.exclusive });
     }
     const task = ctx.ledger.tasks.insert({
       id,

@@ -4,6 +4,7 @@ import { type ConnectionCalls, connectionCalls } from "./daemon-client-connectio
 import { type MachineCalls, machineCalls } from "./daemon-client-machine.js";
 import { type MemoryCalls, memoryCalls } from "./daemon-client-memory.js";
 import { type RepoCalls, repoCalls } from "./daemon-client-repos.js";
+import { type ScheduleCalls, scheduleCalls } from "./daemon-client-schedules.js";
 import { type TaskCalls, taskCalls } from "./daemon-client-tasks.js";
 import { createTransport } from "./daemon-transport.js";
 import type { Event } from "./event.js";
@@ -16,7 +17,8 @@ export type DaemonClient = RepoCalls &
   MachineCalls &
   ConnectionCalls &
   MemoryCalls &
-  BotCalls & {
+  BotCalls &
+  ScheduleCalls & {
     /**
      * Resumes with `Last-Event-ID` after a drop; ends when `signal` aborts. `onState` hears each
      * connection and each drop.
@@ -43,6 +45,7 @@ export function createDaemonClient(opts: {
     ...connectionCalls(json),
     ...memoryCalls(json),
     ...botCalls(json),
+    ...scheduleCalls(json),
     events: (after, signal, onState) =>
       streamEvents({
         fetch: doFetch,

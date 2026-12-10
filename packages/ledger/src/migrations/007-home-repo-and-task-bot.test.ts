@@ -60,7 +60,7 @@ describe("migration 007", () => {
     const { path } = migrated();
     const db = new Database(path);
     const versions = db.prepare("SELECT version FROM schema_version ORDER BY version").all();
-    expect(versions.at(-1)).toEqual({ version: 7 });
+    expect(versions).toContainEqual({ version: 7 });
     expect(migrate(db)).toEqual([]);
     db.close();
     const again = readAll(path);

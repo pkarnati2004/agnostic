@@ -70,6 +70,7 @@ describe("openLedger", () => {
       { version: 5, name: "harness-ids" },
       { version: 6, name: "task-compare-id" },
       { version: 7, name: "home-repo-and-task-bot" },
+      { version: 8, name: "schedules" },
     ]);
     db.close();
   });

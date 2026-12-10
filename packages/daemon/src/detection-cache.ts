@@ -10,7 +10,14 @@ import type { LocalServer } from "@agnostic/registry";
  */
 export type Detection = Omit<
   DoctorResponse,
-  "plans" | "planOptions" | "tmuxConfigStale" | "named" | "keys" | "tmux" | "unattended"
+  | "plans"
+  | "planOptions"
+  | "tmuxConfigStale"
+  | "named"
+  | "keys"
+  | "tmux"
+  | "unattended"
+  | "schedules"
 > & {
   servers: LocalServer[];
 };

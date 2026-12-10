@@ -70,6 +70,7 @@ export async function startTask(
     compareId: opts.compareId ?? null,
     origin: "agn",
     bot: null,
+    exclusive: false,
   });
   return await launchQueued(ctx, repo, task, {
     profile,

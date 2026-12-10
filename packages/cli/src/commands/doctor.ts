@@ -1,6 +1,7 @@
 import type { DoctorResponse, HarnessReport, LimitCapture, ToolReport } from "@agnostic/core";
 import { Command } from "commander";
 import { type CliContext, writeJson } from "../context.js";
+import { doctorScheduleLine } from "../schedule-lines.js";
 import { type Column, renderTable } from "../table.js";
 import { askForPlans, parsePlanFlags, planCell, planHint, unknownPlans } from "./doctor-plan.js";
 
@@ -61,6 +62,9 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
   const unattended = unattendedLine(response);
   if (unattended !== null) {
     ctx.io.out(unattended);
+  }
+  for (const schedule of response.schedules) {
+    ctx.io.out(doctorScheduleLine(schedule));
   }
   for (const tool of response.tools) {
     ctx.io.out(toolLine(tool));

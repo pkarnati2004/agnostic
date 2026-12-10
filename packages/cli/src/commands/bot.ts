@@ -13,6 +13,7 @@ import { botDetail, botTable } from "../bot-lines.js";
 import { type CliContext, writeJson } from "../context.js";
 import { CliError } from "../error.js";
 import { openInEditor } from "../open-editor.js";
+import { printLines } from "../print-lines.js";
 import { repoByRef } from "../resolve-repo.js";
 import { worktreeLines } from "./run.js";
 
@@ -47,7 +48,7 @@ export function botCommand(ctx: CliContext, deps?: BotDeps): Command {
     .description("show a bot's settings and instructions")
     .action(async (name: string) => {
       const response = await (await ctx.client()).getBot(name);
-      print(ctx, response, () => botDetail(response.bot));
+      printLines(ctx, response, () => botDetail(response.bot));
     });
   bot
     .command("run")
@@ -72,7 +73,7 @@ export function botCommand(ctx: CliContext, deps?: BotDeps): Command {
     .description("delete a bot's file")
     .action(async (name: string) => {
       const response = await (await ctx.client()).removeBot(name);
-      print(ctx, response, () => [`removed ${response.bot.file}`]);
+      printLines(ctx, response, () => [`removed ${response.bot.file}`]);
     });
   return bot;
 }
@@ -125,7 +126,7 @@ async function list(ctx: CliContext): Promise<void> {
     ctx.io.out("no memory folder set; run agn memory init");
     return;
   }
-  print(ctx, response, () =>
+  printLines(ctx, response, () =>
     response.bots.length === 0
       ? [`no bots in ${response.folder}; run agn bot add <name>`]
       : botTable(response.bots),
@@ -151,13 +152,14 @@ async function run(
     ...(flags.ignoreBudget === true ? { ignoreBudget: true } : {}),
     ...(flags.skipTests === true ? { skipTests: true } : {}),
   });
-  print(ctx, response, () => runLines(ctx, response));
+  printLines(ctx, response, () => runLines(ctx, response));
   if (!ctx.json && response.attach !== null) {
     ctx.exitCode = await handOverTerminal(ctx, response.attach.argv);
   }
 }
 
-function runLines(ctx: CliContext, { task, attach }: RunBotResponse): string[] {
+/** The lines `agn bot run` and `agn schedule run-now` print for a run that started. */
+export function runLines(ctx: CliContext, { task, attach }: RunBotResponse): string[] {
   return [
     `started ${task.id} ${task.title}`,
     `run:      ${runDir(ctx.paths, task.id)}`,
@@ -166,14 +168,4 @@ function runLines(ctx: CliContext, { task, attach }: RunBotResponse): string[] {
       ? `result:   agn status ${task.id}; result.md in the run directory`
       : `attach:   agn attach ${task.id}`,
   ];
-}
-
-function print(ctx: CliContext, response: unknown, lines: () => string[]): void {
-  if (ctx.json) {
-    writeJson(ctx.io, response);
-    return;
-  }
-  for (const line of lines()) {
-    ctx.io.out(line);
-  }
 }

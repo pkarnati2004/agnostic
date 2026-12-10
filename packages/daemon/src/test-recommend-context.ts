@@ -13,6 +13,7 @@ import {
 } from "@agnostic/core";
 import { type Ledger, openLedger } from "@agnostic/ledger";
 import type { DaemonContext } from "./app.js";
+import { realClock } from "./clock.js";
 import type { Detection } from "./detection-cache.js";
 import type { EventFeed } from "./event-feed.js";
 import type { Logger } from "./log.js";
@@ -84,6 +85,12 @@ export async function recommendContext(
       update: () => Promise.reject(new Error("no catalog check in this test")),
       lastCheck: () => null,
       close: () => {},
+    },
+    clock: realClock,
+    scheduler: {
+      start: () => Promise.resolve(),
+      changed: () => Promise.resolve(),
+      close: () => Promise.resolve(),
     },
   };
   return {

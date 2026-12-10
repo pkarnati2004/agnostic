@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DoctorResponse, Profile } from "@agnostic/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { realDetect } from "./app.js";
+import { realDetect } from "./real-detect.js";
 import { createTestDaemon, type TestDaemon } from "./test-daemon.js";
 import { fixtureCatalog, fixtureCatalogStore } from "./test-detection.js";
 

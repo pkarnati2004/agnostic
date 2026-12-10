@@ -5,7 +5,8 @@
 # what it was asked under its task id; BOT_SLEEP, BOT_EXIT, BOT_RESULT, BOT_SESSION and BOT_RAW shape the run.
 # BOT_CHILD starts a tool process of its own that outlives the script unless its group is ended,
 # with its pid in child.txt; BOT_IS_ERROR prints a result marked as an error. BOT_IGNORE_TERM
-# sleeps that many seconds ignoring SIGTERM, so only a SIGKILL ends it.
+# sleeps that many seconds ignoring SIGTERM, so only a SIGKILL ends it. BOT_WRITE names a file the
+# run writes before any sleep, the way a bot writes into a folder a schedule watches.
 set -u
 prompt=$(cat)
 if [ -n "${BOT_LOG:-}" ]; then
@@ -21,6 +22,9 @@ fi
 if [ -n "${BOT_CHILD:-}" ]; then
   sleep "$BOT_CHILD" > /dev/null 2>&1 &
   printf '%s\n' "$!" > "$BOT_LOG/${AGN_TASK_ID:-none}/child.txt"
+fi
+if [ -n "${BOT_WRITE:-}" ]; then
+  printf 'written by the bot\n' > "$BOT_WRITE"
 fi
 if [ -n "${BOT_IGNORE_TERM:-}" ]; then
   # Ignored before the sleep starts, so the sleep inherits it and the group outlasts its SIGTERM.

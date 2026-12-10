@@ -7,6 +7,7 @@ import { createEventQueries, type EventQueries } from "./event-queries.js";
 import { migrate } from "./migrate.js";
 import { createOutcomeQueries, type OutcomeQueries } from "./outcome-queries.js";
 import { createRepoQueries, type RepoQueries } from "./repo-queries.js";
+import { createScheduleQueries, type ScheduleQueries } from "./schedule-queries.js";
 import { createTaskQueries, type TaskQueries } from "./task-queries.js";
 import { createUsageQueries, type UsageQueries } from "./usage-queries.js";
 
@@ -19,6 +20,7 @@ export type Ledger = {
   events: EventQueries;
   usage: UsageQueries;
   outcomes: OutcomeQueries;
+  schedules: ScheduleQueries;
   /** Nested calls become savepoints, so a query keeps its own atomicity inside a wider one. */
   transaction<T>(fn: () => T): T;
   close(): void;
@@ -35,6 +37,7 @@ export function openLedger(path: string = agnosticPaths().db): Ledger {
     events,
     usage: createUsageQueries(db, events),
     outcomes: createOutcomeQueries(db, events),
+    schedules: createScheduleQueries(db, events),
     transaction<T>(fn: () => T): T {
       return db.transaction(fn)();
     },

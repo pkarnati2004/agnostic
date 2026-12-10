@@ -13,14 +13,14 @@ import {
 import { createTmuxExecutor, readTmuxVersion, tmuxConfigStale } from "@agnostic/executor-tmux";
 import { type Ledger, openLedger } from "@agnostic/ledger";
 import type { LocalServer } from "@agnostic/registry";
-import { type ServerType, serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { createApp } from "./app.js";
 import { createCatalogStore } from "./catalog-store.js";
+import type { Clock } from "./clock.js";
 import type { Detection } from "./detection-cache.js";
 import { createEventFeed } from "./event-feed.js";
 import { createLogger } from "./log.js";
-import type { UpgradeHandler } from "./terminal-socket.js";
+import type { WatchFn } from "./schedule-watch.js";
 import {
   fixtureCatalog,
   fixtureCatalogPath,
@@ -30,6 +30,7 @@ import {
 } from "./test-detection.js";
 import { idleExecutor } from "./test-idle-executor.js";
 import { createLaunchEnv, type LaunchEnv } from "./test-launch-env.js";
+import { listener } from "./test-listener.js";
 import { createWorkspace, type TestRepoOptions } from "./test-workspace.js";
 import { createVerdictSweep, type VerdictSweep } from "./verdict-sweep.js";
 
@@ -73,30 +74,6 @@ export async function waitFor(
   throw new Error(`${what} was still not true after ${timeoutMs}ms`);
 }
 
-/** A real loopback listener, for the tests that need frames on the wire and not just a Response. */
-function listener(app: Hono, upgrade: UpgradeHandler, onPort: (port: number) => void) {
-  let server: ServerType | null = null;
-  return {
-    start: (): Promise<string> =>
-      new Promise((ready) => {
-        server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 }, (address) => {
-          onPort(address.port);
-          ready(`http://127.0.0.1:${address.port}`);
-        });
-        server.on("upgrade", upgrade);
-      }),
-    stop: async (): Promise<void> => {
-      if (server === null) {
-        return;
-      }
-      if ("closeAllConnections" in server) {
-        server.closeAllConnections();
-      }
-      await new Promise<void>((done) => server?.close(() => done()));
-    },
-  };
-}
-
 /** A test's shim ahead of the real tool on the PATH every command the daemon runs is found on. */
 function shimmed(env: Record<string, string>, prefix?: string): Record<string, string> {
   return prefix === undefined ? env : { ...env, PATH: `${prefix}:${env.PATH ?? ""}` };
@@ -110,8 +87,8 @@ type TestDaemonOptions = {
   tmux?: boolean;
   /** Put first on the PATH the daemon runs commands with, for a test that shims a real tool. */
   pathPrefix?: string;
-  /** Rows that must already be there when the app starts, for the reconcile it runs at start. */
-  seed?: (ledger: Ledger) => void;
+  /** Rows and files that must already be there when the app starts, for what it runs at start. */
+  seed?: (ledger: Ledger, paths: AgnosticPaths) => void;
   /** Local model servers the stub detection reports, for a launch on the `local` route. */
   servers?: LocalServer[];
   /** The catalog the app is built with; the complete fixture unless a test needs another. */
@@ -134,17 +111,23 @@ type TestDaemonOptions = {
   /** Short enough that a test can watch a hanging harness be given up on. */
   specTimeoutMs?: number;
   botRunTimeoutMs?: number;
+  /** The scheduler's clock; `fakeClock` in test-clock.ts moves time without waiting for it. */
+  clock?: Clock;
+  /** Stands in for `fs.watch` under every watch schedule. */
+  watch?: WatchFn;
+  /** An existing state directory to open, for a restart test; the test removes it, not close(). */
+  stateDir?: string;
 };
 
 /** Everything a test daemon owns on disk and in memory, before any route exists. */
 async function createParts(opts: TestDaemonOptions) {
-  const home = await mkdtemp(join(tmpdir(), "agn-daemon-"));
+  const home = opts.stateDir ?? (await mkdtemp(join(tmpdir(), "agn-daemon-")));
   const userHome = opts.userHome ?? home;
   const paths = agnosticPaths(home);
   const logFile = join(paths.logs, "agnd.log");
   const ledger = openLedger(paths.db);
   const launch = opts.tmux === true ? await createLaunchEnv(home) : null;
-  opts.seed?.(ledger);
+  opts.seed?.(ledger, paths);
   const log = createLogger(logFile);
   const executor =
     launch === null
@@ -233,6 +216,8 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
     ...(opts.specTimeoutMs === undefined ? {} : { specTimeoutMs: opts.specTimeoutMs }),
     ...(opts.botRunTimeoutMs === undefined ? {} : { botRunTimeoutMs: opts.botRunTimeoutMs }),
+    ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+    ...(opts.watch === undefined ? {} : { watch: opts.watch }),
   });
   const server = listener(app, upgrade, (bound) => {
     port = bound;
@@ -286,7 +271,9 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
       await launch?.cleanup();
       ledger.close();
       log.close();
-      await rm(home, { recursive: true, force: true });
+      if (opts.stateDir === undefined) {
+        await rm(home, { recursive: true, force: true });
+      }
       for (const dir of repoDirs) {
         await rm(dir, { recursive: true, force: true });
       }

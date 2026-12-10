@@ -34,6 +34,15 @@ function checksRecorded(state: string): () => Promise<number> {
   };
 }
 
+/**
+ * Waits for the check the timer started to settle, not only to write the state file: a tick that
+ * fires while `writeFile` is still closing the file joins that check instead of starting another.
+ * The update route shares the check in flight; its failure (nothing serves the catalog) is ignored.
+ */
+async function settled(test: TestDaemon): Promise<void> {
+  await test.request("/catalog/update", { method: "POST" });
+}
+
 /** A read that caught a half-written file counts for nothing, not for one more check. */
 function stampIn(text: string): string | null {
   try {
@@ -69,8 +78,9 @@ describe("createContext", () => {
     const recorded = checksRecorded(daemon.paths.catalogCheck);
 
     await vi.advanceTimersByTimeAsync(5_000);
-    await until("the first check", async () => (await recorded()) === 1);
+    await settled(daemon);
 
+    expect(await recorded()).toBe(1);
     expect(daemon.detectCalls()).toBe(1);
   });
 
@@ -79,7 +89,8 @@ describe("createContext", () => {
     daemon = await createTestDaemon({ catalogCheck: true });
     const recorded = checksRecorded(daemon.paths.catalogCheck);
     await vi.advanceTimersByTimeAsync(5_000);
-    await until("the first check", async () => (await recorded()) === 1);
+    await settled(daemon);
+    expect(await recorded()).toBe(1);
 
     await vi.advanceTimersByTimeAsync(24 * HOUR_MS);
     await until("the daily check", async () => (await recorded()) === 2);

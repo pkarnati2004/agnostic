@@ -26,6 +26,7 @@ import { repoCommand } from "./commands/repo.js";
 import { reposCommand } from "./commands/repos.js";
 import { resumeCommand } from "./commands/resume.js";
 import { runCommand } from "./commands/run.js";
+import { scheduleCommand } from "./commands/schedule.js";
 import { statusCommand } from "./commands/status.js";
 import { stopCommand } from "./commands/stop.js";
 import { syncCommand } from "./commands/sync.js";
@@ -76,6 +77,7 @@ export function createProgram(ctx: CliContext, version: string): Command {
     initCommand(ctx),
     memoryCommand(ctx),
     botCommand(ctx),
+    scheduleCommand(ctx),
     syncCommand(ctx),
     usageCommand(ctx),
     outcomesCommand(ctx),

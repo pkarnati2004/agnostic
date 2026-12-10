@@ -46,7 +46,7 @@ export function botRoutes(ctx: DaemonContext): Hono {
       if (!parsed.success) {
         throw requestInvalid(parsed.error);
       }
-      return c.json(await startBotRun(ctx, name, parsed.data), 201);
+      return c.json(await startBotRun(ctx, name, parsed.data, { exclusive: false }), 201);
     });
 }
 

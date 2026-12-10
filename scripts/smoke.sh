@@ -475,6 +475,7 @@ test -f "$WORK/memory/bots/daily.md"
 agx bot list | grep -q '^daily '
 agx bot show daily | grep -q '^profile: *claude-code'
 task_id() { "$NODE" -e "process.stdout.write(JSON.parse(require('node:fs').readFileSync(0, 'utf8')).task.id)"; }
+schedule_id() { "$NODE" -e "process.stdout.write(JSON.parse(require('node:fs').readFileSync(0, 'utf8')).schedule.id)"; }
 # Waits up to ten seconds for a task to reach a status.
 wait_status() {
   for _ in $(seq 1 40); do
@@ -520,8 +521,27 @@ wait_status "$REPO_BOT" done
 agx status "$REPO_BOT" | awk '$1 == "worktree:" { print $2 }' | grep -q "^$AGNOSTIC_HOME/worktrees/"
 if agx bot run daily --json --repo nope > "$WORK/bot-nope.txt" 2>&1; then echo "smoke: bot run accepted a repo agn does not know" >&2; exit 1; fi
 grep -q '"code":"repo-not-resolved"' "$WORK/bot-nope.txt"
+
+# The timer is not smoked: every is 1m at the least. run-now starts the run through the same path.
+echo "smoke: agn schedule add, list, run-now, pause and resume, and the doctor line"
+SCHED="$(agx schedule add daily --every 1h --json | schedule_id)"
+agx schedule list | grep -q "^$SCHED "
+agx schedule list | grep -q 'every 1h'
+SRUN="$(agx schedule run-now "$SCHED" --json | task_id)"
+wait_status "$SRUN" done
+test "$(cat "$AGNOSTIC_HOME/runs/$SRUN/result.md")" = "smoke bot result"
+agx doctor | grep -q "^schedule: $SCHED daily every 1h next "
+agx schedule pause "$SCHED" | grep -q '^paused '
+agx schedule list | grep -q ' paused$'
+agx schedule resume "$SCHED" | grep -q '^resumed '
+
 agx bot remove daily | grep -q '^removed '
 test ! -e "$WORK/memory/bots/daily.md"
+echo "smoke: a schedule whose bot is removed stays and says so, until agn schedule remove"
+agx schedule list | grep -q 'problem: '
+agx doctor | grep -q "^schedule: $SCHED .*problem: "
+agx schedule remove "$SCHED" | grep -q '^removed '
+agx schedule list | grep -q '^no schedules'
 # Every memory step named a folder under $WORK; none made the default one in the home.
 test ! -d "$USAGE_HOME/agnostic-memory"
 

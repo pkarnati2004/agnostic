@@ -36,17 +36,19 @@ const NO_PROMPT = "Run as instructed.";
 /**
  * One run of a bot, as an ordinary task row (pick 1). Every refusal comes before the row exists,
  * cheapest first: the file, its connections, the repo, the bot's own limits, then the profile and
- * the budget, which may read detection and the transcripts.
+ * the budget, which may read detection and the transcripts. `exclusive` is a schedule fire's rule:
+ * the insert refuses while the bot has any run open.
  */
 export async function startBotRun(
   ctx: DaemonContext,
   name: string,
   req: RunBotRequest,
+  opts: { exclusive: boolean },
 ): Promise<RunBotResponse> {
   assertModeUnattended(req);
   const bot = await readBot(ctx, name);
   await assertConnectionsKnown(ctx, bot);
-  const chosen = req.repo === undefined ? null : repoWithin(ctx, bot, req.repo);
+  const chosen = req.repo === undefined ? null : assertBotMayRun(ctx, bot, req.repo);
   // Early for its hint; the insert checks again, since a second run can pass during the awaits.
   await assertBotBelowMax(ctx, bot);
   const mode = permissionFor(bot, req);
@@ -65,7 +67,14 @@ export async function startBotRun(
       prompt,
       title: req.prompt === undefined ? bot.name : `${bot.name}: ${titleFromPrompt(prompt)}`,
     },
-    { profileId: profile.id, recommendation, compareId: null, origin: "bot", bot },
+    {
+      profileId: profile.id,
+      recommendation,
+      compareId: null,
+      origin: "bot",
+      bot,
+      exclusive: opts.exclusive,
+    },
   );
   const launch = {
     profile,
@@ -108,7 +117,8 @@ async function assertConnectionsKnown(ctx: DaemonContext, bot: BotDefinition): P
   );
 }
 
-function repoWithin(ctx: DaemonContext, bot: BotDefinition, ref: string): Repo {
+/** The repo `ref` names, when the bot may run there: not the home row, and within its `repos`. */
+export function assertBotMayRun(ctx: DaemonContext, bot: BotDefinition, ref: string): Repo {
   const repo = resolveRepoId(ctx.ledger, ref);
   assertNotHome(repo, "be named with --repo", "Leave out --repo to run in the home repo.");
   const { repos } = bot.limits;
