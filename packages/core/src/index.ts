@@ -1,6 +1,8 @@
 export * from "./ag-layout.js";
 export * from "./ag-text.js";
 export * from "./appearance.js";
+export * from "./bot-api.js";
+export * from "./bot-file.js";
 export * from "./branch-api.js";
 export * from "./catalog-api.js";
 export * from "./changes-api.js";
@@ -27,6 +29,7 @@ export { isDirectory } from "./is-directory.js";
 export { isKind } from "./is-kind.js";
 export * from "./launch-detached.js";
 export * from "./launch-prompt.js";
+export * from "./limits.js";
 export * from "./marked-block.js";
 export * from "./mcp-config.js";
 export * from "./memory-api.js";

@@ -1,10 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { parse, stringify, YAMLParseError } from "yaml";
+import { stringify } from "yaml";
 import { z } from "zod";
 import { taskNotePath } from "./ag-layout.js";
 import { describeIssues } from "./describe-issues.js";
 import { ConfigError } from "./error.js";
+import { type FrontMatterSource, parseFrontMatter } from "./front-matter.js";
 import { IdSchema } from "./id.js";
 import { ProfileIdSchema } from "./profile.js";
 import { readTextFile } from "./read-text-file.js";
@@ -59,16 +60,8 @@ export function demoteSectionHeadings(body: string): string {
 }
 
 export function parseTaskNote(text: string, file: string = INLINE): TaskNote {
-  const lines = text.split("\n");
-  if (lines[0] !== FENCE) {
-    throw invalid(file, `the note must open with a ${FENCE} front-matter fence`);
-  }
-  const close = lines.indexOf(FENCE, 1);
-  if (close === -1) {
-    throw invalid(file, `the front matter has no closing ${FENCE}`);
-  }
-  const front = parseFrontMatter(lines.slice(1, close).join("\n"), file);
-  return buildNote(front, splitSections(lines.slice(close + 1), file), file);
+  const { front, body } = parseFrontMatter(text, TaskNoteFrontMatterSchema, noteSource(file));
+  return buildNote(front, splitSections(body, file), file);
 }
 
 export function formatTaskNote(note: TaskNote): string {
@@ -110,27 +103,6 @@ export async function writeTaskNote(repoPath: string, note: TaskNote): Promise<v
 
 function formatSection(heading: string, body: string): string {
   return `## ${heading}\n\n${body}\n`;
-}
-
-function parseFrontMatter(text: string, file: string): TaskNoteFrontMatter {
-  let value: unknown;
-  try {
-    value = parse(text);
-  } catch (cause) {
-    if (!(cause instanceof YAMLParseError)) {
-      throw cause;
-    }
-    throw invalid(file, `the front matter is not valid yaml: ${cause.message}`, cause);
-  }
-  const parsed = TaskNoteFrontMatterSchema.safeParse(value);
-  if (!parsed.success) {
-    throw invalid(
-      file,
-      `the front matter is not valid: ${describeIssues(parsed.error)}`,
-      parsed.error,
-    );
-  }
-  return parsed.data;
 }
 
 function splitSections(lines: string[], file: string): Section[] {
@@ -205,6 +177,10 @@ function parseHandoff(section: Section, file: string): TaskNoteHandoff {
     );
   }
   return { toProfileId: parsed.data.to, at: parsed.data.at, body: section.body };
+}
+
+function noteSource(file: string): FrontMatterSource {
+  return { file, code: "task-note-invalid", subject: "the note", hint: () => `Fix ${file}.` };
 }
 
 function invalid(file: string, message: string, cause?: unknown): ConfigError {
