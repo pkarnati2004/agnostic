@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { ApiErrorBody, Task } from "@agnostic/core";
 import { headlessRunTargets } from "@agnostic/registry";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -66,6 +67,18 @@ describe("profile: recommended on a home run", () => {
     expect(error.code).toBe("headless-run-unsupported");
     expect(error.hint).toContain("Set profile");
     expect(fx.daemon.ledger.tasks.list({ bot: "daily" })).toEqual([]);
+  });
+
+  it("names the available per-token profiles that can run unattended in the hint", async () => {
+    const credits = fixtureProfile("fable", { billing: "credits" });
+    const response = await homeRun({ profiles: [PI_HAIKU, credits] });
+    expect(response.status).toBe(409);
+    const { error } = (await response.json()) as ApiErrorBody;
+    expect(error.code).toBe("headless-run-unsupported");
+    const file = join(fx.memory, "bots", "daily.md");
+    expect(error.hint).toBe(
+      `Set profile in ${file} to one of ${credits.id}; each can run unattended but bills per token.`,
+    );
   });
 });
 

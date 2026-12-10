@@ -40,21 +40,6 @@ export type BotDefinition = {
   instructions: string;
 };
 
-export const BOT_TEMPLATE = `${FENCE}
-profile: recommended           # a profile id, a harness id, or recommended
-connections: []                # names from agn connect list
-repos: all                     # or a list of repo ids from agn repos
-maxRunning: 2
-permissionMode: default        # default | edits | full; the most agn will launch with
-allowIgnoreBudget: false
-allowSkipTests: false
-allowPush: false
-allowPr: false
-${FENCE}
-Write what this bot does, as you would tell an agent.
-agn sends this text with every run of the bot.
-`;
-
 export function botFilePath(memoryRoot: string, name: string): string {
   return join(memoryPaths(memoryRoot).bots, `${name}.md`);
 }
