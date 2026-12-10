@@ -11,6 +11,7 @@ import { GitBranch } from "lucide-react";
 import { useState } from "react";
 import { NoticeLine } from "../notice/notice-line";
 import { ProfileChip } from "../profile/profile-chip";
+import { isUnattendedRun } from "../run/unattended-run";
 import { startedBy } from "../sidebar/row-lines";
 import { useTaskRowActions } from "../sidebar/task-row-actions";
 import { StatusPill } from "../status/status-pill";
@@ -75,11 +76,7 @@ export function TaskHeader(props: TaskHeaderProps) {
         </div>
         <Facts {...props} now={now} />
       </header>
-      {task.status === "waiting" && (
-        <NoticeLine tone="question">
-          The agent asked a question. Answer in the terminal below.
-        </NoticeLine>
-      )}
+      {task.status === "waiting" && <NoticeLine tone="question">{waitingLine(task)}</NoticeLine>}
       {/* The archive the daemon held back: an answer to the click, not a failure, so it is drawn
           here rather than as one of the page's notices. */}
       {warning !== null && (
@@ -123,6 +120,13 @@ function Facts({ task, repo, profiles, now }: TaskHeaderProps & { now: number })
       )}
     </div>
   );
+}
+
+/** A bot run stopped on a refused tool has no terminal to answer in until it is opened as one. */
+function waitingLine(task: TaskListRow): string {
+  return isUnattendedRun(task)
+    ? "The run stopped on a refused tool. Open it as a session to answer."
+    : "The agent asked a question. Answer in the terminal below.";
 }
 
 function Divider() {

@@ -43,14 +43,21 @@ export function busyLabel(
 
 const TOKENS = "The tokens this task used stay in the usage totals.";
 
-/** A worktree that is already gone is not something the delete takes away. */
+/** A worktree that is already gone is not something the delete takes away; a bot run's folder is. */
 function removes(task: TaskListRow): string {
   const records = "the task, its events and its outcome.";
-  if (worktreeGone(task) || task.worktreePath === null) {
-    return `This removes every agn record for the task: ${records}`;
+  const worktree = !worktreeGone(task) && task.worktreePath !== null;
+  if (task.origin === "bot") {
+    return worktree
+      ? `This removes the task's worktree, the run's folder (${RUN_FILES}) and every agn record for it: ${records}`
+      : `This removes the run's folder (${RUN_FILES}) and every agn record for the task: ${records}`;
   }
-  return `This removes the task's worktree and every agn record for it: ${records}`;
+  return worktree
+    ? `This removes the task's worktree and every agn record for it: ${records}`
+    : `This removes every agn record for the task: ${records}`;
 }
+
+const RUN_FILES = "result.md and run.json";
 
 function branchSentence(branch: string | null, repoName: string | null): string | null {
   if (branch === null) {

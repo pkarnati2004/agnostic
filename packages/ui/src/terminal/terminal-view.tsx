@@ -90,6 +90,7 @@ export function TerminalView(props: TerminalViewProps) {
   return (
     <div
       ref={paneRef}
+      data-view="terminal"
       hidden={!active}
       className="relative min-h-0 flex-1 overflow-hidden p-2 pb-4"
     >
