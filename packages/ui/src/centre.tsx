@@ -15,11 +15,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { BotsState } from "./bots/use-bots";
 import { CompareView } from "./compare/compare-view";
 import { CENTRE_MIN_PX } from "./layout/pane-width";
+import { MemoryTab } from "./memory/memory-tab";
 import { Notice } from "./notice";
 import { CatalogNotice } from "./notice/catalog-notice";
 import { DaemonBanner } from "./notice/daemon-banner";
 import { SchedulesTab } from "./schedules/schedules-tab";
 import type { SchedulesState } from "./schedules/use-schedules";
+import type { SettingsSectionId } from "./settings/settings-sections";
 import { activeRepos } from "./sidebar/group-tasks";
 import type { NoticeHost, TaskNotices } from "./store/task-notices";
 import type { ConnectionState, UsageStamp } from "./store/workspace-state";
@@ -29,6 +31,7 @@ import { compareNotice, siblingsOf, tabItems } from "./tabs/tab-items";
 import { TabStrip } from "./tabs/tab-strip";
 import {
   compareIdOf,
+  MEMORY_TAB,
   NEW_TASK_TAB,
   SCHEDULES_TAB,
   type TabsAction,
@@ -106,6 +109,8 @@ type CentreProps = {
   schedules: SchedulesState;
   /** Opens the page's Add schedule dialog, with a bot picked or none. */
   onAddSchedule: (bot: string | null) => void;
+  /** Opens Settings at a section: the Memory tab's empty state opens it at Memory. */
+  onSettings: (section: SettingsSectionId) => void;
 };
 
 /** The tab strip, the header for the tab in front, and every open terminal under them. */
@@ -192,6 +197,9 @@ export function Centre(props: CentreProps) {
           onStarted={props.onRan}
           onAddSchedule={() => props.onAddSchedule(null)}
         />
+      )}
+      {tabs.active === MEMORY_TAB && (
+        <MemoryTab client={client} now={props.now} onSettings={props.onSettings} />
       )}
       {/* The draft outlives a tab switch, so the composer stays mounted and hidden like a terminal. */}
       {(composerOpen || starter) && (

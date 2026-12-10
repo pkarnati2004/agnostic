@@ -203,7 +203,7 @@ function BotSchedules(props: BotTabProps) {
   return (
     <div className="flex flex-col gap-2">
       {rows.length === 0 ? (
-        <p className="text-muted-foreground type-meta">No schedules yet.</p>
+        <p className="text-muted-foreground type-meta">No schedules yet</p>
       ) : (
         <ScheduleRows
           rows={rows}

@@ -24,6 +24,8 @@ than the page.
 - **Center:** the live terminal for the selected task. This is the agent's own session - approve tools, use plan mode, switch models exactly as in a terminal. Tabs keep scrollback. The line above the terminal says the task's status, its profile, the repo, the branch and how long it has run.
 - **New task:** the row in the sidebar, and the "+" at the end of the tab strip, open the New task tab: describe the work, see agn's pick, keep it or change it, start.
 - **Right:** what the selected task has changed, with the patch of the file you click. "Changes" in the task header opens and closes it. Drag the column's left edge to set its width, from 300 to 720 px; a double-click on the edge restores the default, and so does closing the column or reloading.
+- **Bots:** the sidebar section after the repos. A row per bot opens its tab; the heading's icons open New bot and Schedules. See [Bots](#bots).
+- **Bot tabs:** a bot's tab edits its file and runs it, New bot writes a new one, Schedules lists every schedule, and Memory reads the memory folder. A bot run with no terminal opens on its result. See [Runs](#runs), [Schedules](#schedules) and [Memory](#memory).
 - **Compare:** `agn compare` runs one prompt on several agents at once. The siblings are one row in the sidebar, and the row opens a Compare view with a column per agent.
 - **Bottom:** the usage bar: one cell per plan with its rate-limit percent or its tokens, the budget, and what the task in front has spent. See [The usage bar](#the-usage-bar).
 
@@ -148,10 +150,13 @@ The rows are grouped, with a heading over each group: "Run" for "New task" and t
 prompt adds, then "Current task" for the tab in front, then "Commands". Each row carries the icon of
 the button it stands for.
 
-Five rows are always there: "New task"; "Cost", which brings the usage bar into view and highlights
-it; "Settings", which opens the Settings dialog; "Add repo"; and "Sync `<repo>`" for the repo you
-are working in. Sync writes that repo's generated files, the same ones `agn sync` writes, and says
-nothing when they are already current. A failure appears under the repo in the sidebar.
+These rows are always there: "New task"; "Cost", which brings the usage bar into view and highlights
+it; "Settings", which opens the Settings dialog; "New bot", "Schedules" and "Memory", which open
+those tabs; "Connections", which opens Settings at Connections; "Add repo"; and "Sync `<repo>`" for
+the repo you are working in. After "Connections" comes one "Bot `<name>`" row per bot whose file
+parses, which opens the bot's tab. Sync writes that repo's generated files, the same ones `agn sync`
+writes, and says nothing when they are already current. A failure appears under the repo in the
+sidebar.
 
 Typing a prompt adds two more rows:
 
@@ -177,12 +182,13 @@ is in front.
 Open Settings from the gear at the right end of the sidebar footer, from the gear in the collapsed
 rail, or from the "Settings" row in the command palette. Escape and the X close it.
 
-The left pane lists seven sections under four headings: "Agents" holds "Agents and profiles",
-"Plans and keys" and "Recommendations"; "Work" holds "Tasks and worktrees"; "This computer" holds
-"Daemon and terminal"; and "App" holds "Appearance" and "Shortcuts". The search box above filters
-the list by the section's name and by the words it covers, so typing `theme` leaves Appearance. The
-section you had open stays open while it still matches; otherwise the first match opens. The foot of
-the pane shows the path of `~/.agnostic/config.yaml` with a button that copies it.
+The left pane lists nine sections under five headings: "Agents" holds "Agents and profiles", "Plans
+and keys" and "Recommendations"; "Work" holds "Tasks and worktrees"; "Bots" holds "Connections" and
+"Memory"; "This computer" holds "Daemon and terminal"; and "App" holds "Appearance" and "Shortcuts".
+The search box above filters the list by the section's name and by the words it covers, so typing
+`theme` leaves Appearance. The section you had open stays open while it still matches; otherwise the
+first match opens. The foot of the pane shows the path of `~/.agnostic/config.yaml` with a button
+that copies it.
 
 Three settings are not in this dialog because they belong to a repo rather than to the machine. Each
 section says where its own one lives: the default profile and the base branch and branch prefix are
@@ -233,6 +239,33 @@ follows the change until you touch its toggle, which then stays where you put it
 
 "Open in editor" is the editor "Open in editor" uses, in Changes and in the task row menu. Left at
 "First detected", agn uses whichever editor it finds first.
+
+### Connections
+
+"Connections" lists the MCP servers in `~/.agnostic/mcp.yaml`, the same list as `agn connect list`.
+Each row shows the name and the transport, `remote · <url>` or `stdio · <command> <args>`. A URL
+shows without its userinfo and its query, and an argument that looks like a secret shows as `…`.
+Then come the repos it reaches (`all repos`, `<n> repos` with the names in the tooltip, or `no
+repos`), its secrets, the bots that name it, and the agents it is delivered to (`none yet`, or
+`none available` when no agent can take it).
+
+A secret shows as `$NAME set` or `$NAME not set`. The section shows the name of a secret and whether
+it has a value, never the value. **Remove…** asks first and takes the connection out of `mcp.yaml`.
+A bot that names it is refused at its next run until you edit the bot or add the connection again.
+No secret is deleted.
+
+**Add connection** opens a dialog: Name, then Remote with a URL and headers, or Command with its
+args, one per line, and env variables. A header or env value may be a literal or `$NAME`; a literal
+that looks like a secret is refused, and the refusal names the key. Repos is as in a bot's tab.
+
+### Memory
+
+"Memory folder" shows the folder bots and the Memory tab read, with a button that copies it, or
+"Not set". With no folder, **Create at ~/agnostic-memory** creates the folder there, which is `agn
+memory init`. **Use this folder** sets up the folder whose path you type, which is `agn memory init
+<path>`; a path that does not start with `/` reads "must be an absolute path". Either button adds the
+subfolders and the README the folder is missing, and lists each one as a `Created <path>` line for a
+few seconds. The path is saved as `memory.path` in `config.yaml`.
 
 ### Daemon and terminal
 
@@ -427,6 +460,102 @@ finished with no tests recorded reads "did not run".
 
 `agn compare show <id>` prints the same table in a terminal, and `agn compare pick <id> <task>`
 keeps one from there.
+
+## Bots
+
+The "Bots" section of the sidebar sits after the repos and before "Closed". It lists the bots in the
+memory folder's `bots/` folder by name, with a count beside the heading. Its two icons open the New
+bot tab and the Schedules tab. Each row shows the bot's name and one more line: the problem when the
+bot file does not parse, `<n> running` while runs of it are open, else its enabled schedules (`daily
+08:30, every 1h`), else its profile. With no memory folder the section reads "Set up a memory folder
+to add bots", which opens Settings at Memory. With a folder and no bots it reads "No bots yet",
+which opens the New bot tab.
+
+A row opens the bot's tab. The tab edits the bot file's settings as fields: Profile, Connections,
+Repos, Max running, Permission mode, and the switches Ignore the budget, Skip tests, Push and Open
+a PR. Instructions is the text under the front matter. Profile lists "Recommended" first; a value
+in the file that is not a profile, such as a harness id, shows as `as written: <value>` and a save
+keeps it. A connection the file names that `~/.agnostic/mcp.yaml` does not have stays checked, with
+"(no such connection)" beside it. Repos is "All repos" or "Only these" with a box per repo.
+
+**Save** rewrites the bot file from the fields, with every key written. Comments in the front matter
+are not kept. **Revert** puts the fields back to the file as it was read. A refusal shows under the
+buttons with what to do next, and the fields keep your edits.
+
+**Run now** starts a run of the bot with the prompt typed beside it, or with no prompt when the
+field is empty, and opens the run's tab. It runs the saved file: while the fields have unsaved edits
+the tab says "Run now uses the saved file. Save first to run with these changes." The `…` menu holds
+**Remove bot…**, which asks first. It deletes the bot file. The bot's runs and their results stay
+in the task list, and a schedule for it reads `problem: bot missing` until you remove the schedule.
+
+Under the fields, "Schedules" lists this bot's schedules with **Add schedule**, and "Recent runs"
+lists its ten newest runs; a run opens its tab. A bot file that does not parse shows the problem,
+the file's path with a copy button, and Remove, and no fields.
+
+The New bot tab is the same form with a Name field: letters, digits, `-` and `_`. **Create** writes
+the file and opens the new bot's tab. It waits for a name and instructions.
+
+## Runs
+
+A bot run that started unattended has no terminal. Its tab shows the run instead, as `agn result`
+does. The line at the top says where the run stands: "Running unattended since `<time>`", "Stopped
+on a refused tool: `<tools>`", "Finished `<time>`", "Failed: `<failure>` at `<time>`" or "Stopped
+at `<time>`". **Refresh** reads the run again; the tab also reads it again each time the run's
+status changes.
+
+Under "Result" is the run's `result.md`, as the file reads; Markdown is not rendered. A run with no
+`result.md` says why: "No result.md: the run ended `<status>` (`<failure>`)". Under "Run record" are
+the fields of `run.json`: `status`, `needed`, `failure`, `exitCode`, `sessionId`, `startedAt` and
+`endedAt`, with `-` for an empty one. A run that has not written `run.json` yet reads "Starting…";
+one that ended before it wrote one reads "No run.json: the run ended before it wrote one".
+
+A run stopped on a refused tool has **Open as a session** beside its line, and the task header
+reads "The run stopped on a refused tool. Open it as a session to answer." Open as a session is
+`agn resume`: it opens the run in tmux with its history, and the tab becomes a terminal.
+
+Opening a finished run's tab marks its result read, so it leaves "Needs you". Deleting a bot run
+says "This removes the run's folder (result.md and run.json) and every agn record for the task: …"
+in place of the worktree sentence.
+
+## Schedules
+
+The Schedules tab opens from the calendar icon in the Bots heading or from the palette. Its table is
+`agn schedule list`: the columns `bot`, `trigger`, `next`, `last` and `state`, then **Pause** or
+**Resume**, **Run now** and **Remove…** on each row. `next` and `last` print in the browser's time
+zone, which is the machine's; `-` stands for no time, and a paused schedule or a folder trigger has
+no `next`. `last` opens the run's tab while the page has the task. `state` is `problem: <text>`,
+`paused` or `on`. With no schedules the tab reads "No schedules yet". It reads "Loading…" until
+agnd answers.
+
+**Add schedule**, in the heading and on a bot's tab, opens a dialog. Bot lists the bots whose file
+parses; from a bot's tab it is that bot and cannot change. With no such bot the dialog says "No bot
+can be scheduled. Add a bot first." Trigger is one of three:
+
+- **Daily**: Time as `HH:MM` (placeholder `08:30`), a box per weekday from Mon to Sun, all checked,
+  and "Catch up a missed run when agnd starts".
+- **Every**: a count and `minutes` or `hours`.
+- **Watch a folder**: Folder as a full path, and Quiet and Gap, which default to `30s` and `5m`.
+
+Repo is `None` or a repo the bot may run in, and Prompt (optional) is sent with each run. An empty
+Time or count says "Time is required" or "Count is required". Any other trigger the grammar refuses
+reads as `agn schedule add` would print it, such as `--daily 8:30 is not a time`, and nothing is
+sent.
+
+**Remove…** asks "Remove this schedule?" with `<bot> · <trigger>. Runs it started stay.` Pause,
+Resume and Run now ask nothing.
+
+## Memory
+
+The Memory tab opens from the palette. It lists the memory folder's Markdown files on the left,
+under Inbox, Projects, Bots, Skills and Root, with a count per group and how long ago each file
+changed. The first inbox file opens with the tab. The right side shows the file's text as it reads,
+under its path and a button that copies the full path. **Refresh** reads the list and the open file
+again.
+
+The tab is read-only. The files are yours: edit them in your editor or in Obsidian, then Refresh.
+With no memory folder the tab reads "No memory folder yet" and **Open Settings** opens Settings at
+Memory. A folder with no Markdown files reads "No Markdown files yet. Agents write to inbox/." See
+[memory.md](memory.md#finding-the-folder) for the files the list leaves out.
 
 ## History
 

@@ -32,7 +32,7 @@ Read the open issues labelled triage and write a summary of each.
 
 The body is the instructions. agn sends it with every run, in a `## Instructions` section of the prompt. The body must not be empty. An unknown key or a wrong value makes the file invalid, and the error names the key.
 
-The bot's name is the file name without `.md`. A name is letters, digits, `-` and `_`, up to 64 characters, and starts with a letter or digit. agn reads the file at each run, so an edit counts from the next run. `agn bot list` lists a file that does not parse with the reason. `agn bot remove <name>` deletes the file.
+The bot's name is the file name without `.md`. A name is letters, digits, `-` and `_`, up to 64 characters, and starts with a letter or digit. agn reads the file at each run, so an edit counts from the next run. `agn bot list` lists a file that does not parse with the reason. `agn bot remove <name>` deletes the file. Save on a bot's tab in the workspace rewrites the file from its fields and does not keep comments in the front matter; see [Bots](workspace.md#bots).
 
 `profile: recommended` in a repo picks what `agn run` picks with no `--profile`. With no repo, it picks the cheapest subscription-billed profile that can run unattended.
 
@@ -82,6 +82,8 @@ When the agent is refused a tool because of its permission mode, the run ends `w
 A question leaves the list when you answer it. A blocked run leaves when you resume or stop it. A result stays in the list until you open the run in the workspace, print it with `agn result`, or mark it done. A run you stopped is not listed, and neither is a task in a closed repo.
 
 `agn result <id>` prints the run's `result.md` and marks the run read. A run with no `result.md` is refused with `result-missing` and stays in the list. `agn queue done <id>` marks a finished run read without printing it.
+
+In the workspace, an unattended run's tab shows its state, `result.md` and `run.json` in place of a terminal; see [Runs](workspace.md#runs).
 
 A run you resumed leaves the list like any task in a session: it is a question while it waits, and nothing is listed when it ends; `agn result` still prints the last unattended ending.
 

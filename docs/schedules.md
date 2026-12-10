@@ -4,6 +4,8 @@ Write the bot once with `agn bot add <bot>`. Then run `agn schedule add <bot> --
 
 Schedules fire only while agnd is running on a machine that is awake. `agn daemon status` says whether it is running.
 
+The workspace's Schedules tab lists, adds, pauses, resumes, runs and removes schedules too; see [Schedules](workspace.md#schedules).
+
 ## Triggers
 
 A schedule has exactly one trigger:

@@ -40,9 +40,12 @@ function draw(row: BotRow, schedules: ScheduleRow[] = [], client = stubClient())
 const textarea = (container: HTMLElement) => find<HTMLTextAreaElement>(container, "textarea");
 
 describe("BotTab's Schedules block, edges", () => {
-  it("says No schedules yet. with no table when the bot has none", () => {
+  it("says No schedules yet with no table when the bot has none", () => {
     const { container, unmount } = draw(DAILY, [scheduleRow({ bot: "triage" })]);
-    expect(container.textContent).toContain("No schedules yet.");
+    const empty = [...container.querySelectorAll("p")].find((p) =>
+      p.textContent?.startsWith("No schedules yet"),
+    );
+    expect(empty?.textContent).toBe("No schedules yet");
     expect(container.querySelector("table")).toBeNull();
     unmount();
   });

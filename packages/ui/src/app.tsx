@@ -156,7 +156,10 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
     addRepo: () => setAddRepo(true),
     settings: setSettings,
     sync: repoActions.sync,
+    open,
   });
+  // A bot whose file does not parse has no form to open, so the palette leaves it out.
+  const runnable = bots.bots?.filter((bot) => bot.problem === null).map((bot) => bot.name) ?? [];
 
   return (
     <div className="grid h-full" style={{ gridTemplateColumns: columns.template }}>
@@ -248,6 +251,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onRan={ran}
           schedules={schedules}
           onAddSchedule={(preset) => setScheduling({ preset })}
+          onSettings={setSettings}
         />
         {showChanges && activeTask !== null && (
           <ChangesPanel
@@ -275,7 +279,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           client={client}
           open={paletteOpen}
           onOpenChange={setPaletteOpen}
-          context={{ activeTask, repo, uncommitted: ownRead?.uncommitted ?? null }}
+          context={{ activeTask, repo, uncommitted: ownRead?.uncommitted ?? null, bots: runnable }}
           onStarted={started}
           handlers={handlers}
         />

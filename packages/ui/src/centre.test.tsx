@@ -102,6 +102,7 @@ function centre(tabs: TabsState, extra: Extra = {}) {
           onRan={vi.fn()}
           schedules={{ schedules: null, error: null, refresh: vi.fn() }}
           onAddSchedule={vi.fn()}
+          onSettings={vi.fn()}
         />
       </WithRowActions>
     </TooltipProvider>
@@ -269,5 +270,18 @@ describe("Centre and a daemon that stopped answering", () => {
     expect(container.textContent).toContain("the token in this page's address is not the daemon's");
     expect(container.textContent).not.toContain("agnd is not running");
     unmount();
+  });
+});
+
+describe("Centre's Memory tab", () => {
+  it("mounts the Memory tab only while it is in front", () => {
+    const heading = (container: HTMLElement) =>
+      [...container.querySelectorAll("h2")].some((h2) => h2.textContent === "Memory");
+    const front = render(centre({ open: ["memory", "task1"], active: "memory" }));
+    expect(heading(front.container)).toBe(true);
+    front.unmount();
+    const behind = render(centre({ open: ["memory", "task1"], active: "task1" }));
+    expect(heading(behind.container)).toBe(false);
+    behind.unmount();
   });
 });
