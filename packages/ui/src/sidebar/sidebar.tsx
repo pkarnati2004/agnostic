@@ -1,9 +1,13 @@
-import type { QueueRow, RepoListRow } from "@agnostic/core";
+import type { BotRow, QueueRow, RepoListRow, ScheduleRow } from "@agnostic/core";
+import type { DaemonApiError } from "@agnostic/core/browser";
 import { FolderPlus, Plus } from "lucide-react";
 import { useState } from "react";
 import { PaneHandle } from "../layout/pane-handle";
 import type { PaneColumn } from "../layout/workspace-columns";
 import type { RepoNotices } from "../repo/repo-notices";
+import type { SettingsSectionId } from "../settings/settings-sections";
+import { botNameOf, botTabId, NEW_BOT_TAB, SCHEDULES_TAB } from "../tabs/tabs-state";
+import { BotsSection } from "./bots-section";
 import { ClosedSection } from "./closed-section";
 import { DaemonFooter, type DaemonState } from "./daemon-footer";
 import { closedRepos, type SidebarGroups } from "./group-tasks";
@@ -26,6 +30,7 @@ type SidebarProps = {
   daemon: DaemonState;
   /** The page's 30 s tick, which is what keeps the Needs you times honest. */
   now: number;
+  /** Opens a tab by id: a task's, a bot's, New bot, or Schedules. */
   onSelect: (id: string) => void;
   /** Opens the group's Compare view in the centre, which is a tab of its own (ADR 036 Q7). */
   onOpenCompare: (compareId: string) => void;
@@ -39,8 +44,12 @@ type SidebarProps = {
   /** Asks the page for the confirmation: the sidebar never removes a repo itself. */
   onRemoveRepo: (repoId: string) => void;
   repoNotices: RepoNotices;
-  /** Opens the Settings dialog: the gear in the footer, and the rail's when it is collapsed. */
-  onSettings: () => void;
+  /** Opens the Settings dialog at a section: the gear, the rail's gear, the Bots empty row. */
+  onSettings: (section: SettingsSectionId) => void;
+  /** `GET /bots` as the page read it, null until the first answer, and that read's failure. */
+  bots: BotRow[] | null;
+  botsError: DaemonApiError | null;
+  schedules: ScheduleRow[];
   /** The page's column for this pane; absent, no handle is drawn. */
   column?: PaneColumn;
   onToggle: () => void;
@@ -64,7 +73,7 @@ export function Sidebar(props: SidebarProps) {
         onNewTask={props.onNewTask}
         onSearch={props.onSearch}
         onSelect={onSelect}
-        onSettings={props.onSettings}
+        onSettings={() => props.onSettings("appearance")}
       />
     );
   }
@@ -133,6 +142,16 @@ export function Sidebar(props: SidebarProps) {
             onRemove={props.onRemoveRepo}
           />
         ))}
+        <BotsSection
+          bots={props.bots}
+          error={props.botsError}
+          selected={botNameOf(selectedId)}
+          onSelect={(name) => onSelect(botTabId(name))}
+          onNewBot={() => onSelect(NEW_BOT_TAB)}
+          onSchedules={() => onSelect(SCHEDULES_TAB)}
+          onSettings={props.onSettings}
+          schedules={props.schedules}
+        />
         <ClosedSection
           repos={closedRepos(props.repos)}
           expanded={openClosed}
@@ -142,7 +161,7 @@ export function Sidebar(props: SidebarProps) {
           notices={props.repoNotices}
         />
       </div>
-      <DaemonFooter {...props.daemon} onSettings={props.onSettings} />
+      <DaemonFooter {...props.daemon} onSettings={() => props.onSettings("appearance")} />
     </aside>
   );
 }

@@ -1,5 +1,5 @@
-import type { HealthResponse, MachineConfig, Profile, RepoListRow } from "@agnostic/core";
-import type { DaemonClient } from "@agnostic/core/browser";
+import type { BotRow, HealthResponse, MachineConfig, Profile, RepoListRow } from "@agnostic/core";
+import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { DEFAULT_APPEARANCE, DEFAULT_TERMINAL_SIZE } from "@agnostic/core/browser";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog";
@@ -38,6 +38,11 @@ type SettingsDialogProps = {
   repos: RepoListRow[];
   /** Every answer the dialog gets, so the page's own copy of config.yaml follows a change. */
   onConfig: (config: MachineConfig) => void;
+  /** The page's `GET /bots` read, which Connections names as "used by". */
+  bots: BotRow[] | null;
+  botsError: DaemonApiError | null;
+  /** Re-reads the page's bots after Connections adds or removes one a bot may name. */
+  onBotsChanged: () => void;
 };
 
 /** Every setting with a control behind it, over the workspace. Escape and the X close it. */
@@ -177,10 +182,14 @@ function BotsGroupSection({
       client={props.client}
       rows={connections.rows}
       file={connections.file}
-      bots={connections.bots}
+      bots={props.bots}
+      botsError={props.botsError}
       repos={props.repos}
       error={connections.error}
-      onChanged={connections.refresh}
+      onChanged={() => {
+        connections.refresh();
+        props.onBotsChanged();
+      }}
     />
   ) : config.config === null ? (
     // Until config.yaml answers, "Not set" could be wrong, and Create would run on a set folder.

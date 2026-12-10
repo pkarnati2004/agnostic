@@ -11,17 +11,20 @@ import type {
 } from "@agnostic/core";
 import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { DEFAULT_CATALOG_STALE_DAYS } from "@agnostic/core/browser";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { BotsState } from "./bots/use-bots";
 import { CompareView } from "./compare/compare-view";
 import { CENTRE_MIN_PX } from "./layout/pane-width";
 import { Notice } from "./notice";
 import { CatalogNotice } from "./notice/catalog-notice";
 import { DaemonBanner } from "./notice/daemon-banner";
 import { activeRepos } from "./sidebar/group-tasks";
-import type { NoticeHost, TaskNotice, TaskNotices } from "./store/task-notices";
+import type { NoticeHost, TaskNotices } from "./store/task-notices";
 import type { ConnectionState, UsageStamp } from "./store/workspace-state";
+import { BotTabs } from "./tabs/bot-tabs";
 import type { ResumeNotice } from "./tabs/resume-notice";
-import { type TabItem, TabStrip } from "./tabs/tab-strip";
+import { compareNotice, siblingsOf, tabItems } from "./tabs/tab-items";
+import { TabStrip } from "./tabs/tab-strip";
 import { compareIdOf, NEW_TASK_TAB, type TabsAction, type TabsState } from "./tabs/tabs-state";
 import { TaskTabs } from "./tabs/task-tabs";
 import { NewTaskTab } from "./task/new-task-tab";
@@ -87,12 +90,20 @@ type CentreProps = {
   onHandoffFor: (taskId: string | null) => void;
   /** The "+" at the end of the tab strip, which is the same New task the sidebar offers. */
   onNewTask: () => void;
+  /** The page's `GET /bots` read: which bot tabs draw, and the writes that re-read it. */
+  bots: BotsState;
+  /** A run a bot tab started: unlike `onStarted`, the composer's tab stays where it is. */
+  onRan: (task: Task) => void;
 };
 
 /** The tab strip, the header for the tab in front, and every open terminal under them. */
 export function Centre(props: CentreProps) {
   const { tabs, dispatchTabs, tasks, loaded, client, token } = props;
-  const items = tabItems(tabs.open, tasks);
+  const botNames = useMemo(
+    () => (props.bots.bots === null ? null : new Set(props.bots.bots.map((bot) => bot.name))),
+    [props.bots.bots],
+  );
+  const items = tabItems(tabs.open, tasks, botNames);
   const open = items.filter((item) => item.kind === "task").map((item) => item.task);
   const compareId = compareIdOf(tabs.active);
   const composing = tabs.active === NEW_TASK_TAB;
@@ -190,6 +201,18 @@ export function Centre(props: CentreProps) {
         onResume={(taskId) => props.onResume(taskId, "overlay")}
         onHandoff={props.onHandoffFor}
       />
+      <BotTabs
+        items={items}
+        activeId={tabs.active}
+        client={client}
+        bots={props.bots}
+        profiles={props.profiles}
+        repos={props.repos}
+        tasks={tasks}
+        now={props.now}
+        dispatchTabs={dispatchTabs}
+        onRan={props.onRan}
+      />
       <UsageBar
         state={props.usage}
         flash={props.flash}
@@ -200,56 +223,6 @@ export function Centre(props: CentreProps) {
       />
     </main>
   );
-}
-
-/** The open tabs in order, each one resolved to what it draws; an id with nothing behind it is
- * dropped until the next prune closes it. */
-function tabItems(open: string[], tasks: Record<string, TaskListRow>): TabItem[] {
-  const items: TabItem[] = [];
-  for (const id of open) {
-    if (id === NEW_TASK_TAB) {
-      items.push({ kind: "new", id: NEW_TASK_TAB });
-      continue;
-    }
-    const compareId = compareIdOf(id);
-    if (compareId === null) {
-      const task = tasks[id];
-      if (task !== undefined) {
-        items.push({ kind: "task", id, task });
-      }
-      continue;
-    }
-    const siblings = siblingsOf(tasks, compareId);
-    const first = siblings[0];
-    if (first !== undefined) {
-      items.push({ kind: "compare", id, title: first.title, agents: siblings.length });
-    }
-  }
-  return items;
-}
-
-/** The group's tasks, oldest first, which is the order the profiles were given in. */
-function siblingsOf(tasks: Record<string, TaskListRow>, compareId: string): TaskListRow[] {
-  return Object.values(tasks)
-    .filter((task) => task.compareId === compareId)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-
-/** A pick fails against one sibling, and the Compare view is where the click was. */
-function compareNotice(
-  notices: TaskNotices,
-  tasks: Record<string, TaskListRow>,
-  compareId: string,
-): TaskNotice | null {
-  const own: TaskNotice[] = [];
-  for (const task of siblingsOf(tasks, compareId)) {
-    const notice = notices[task.id];
-    if (notice !== undefined && notice.host === "compare") {
-      own.push(notice);
-    }
-  }
-  // The newest, because an older failure is no longer what the daemon said about this group.
-  return own.sort((a, b) => b.at - a.at)[0] ?? null;
 }
 
 // Long enough for `agn daemon restart` to come back inside the feed's own retry, so a restart the

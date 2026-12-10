@@ -79,6 +79,9 @@ function sidebar(onSelect: (id: string) => void = vi.fn()) {
           repoNotices={{}}
           onToggle={vi.fn()}
           onSettings={vi.fn()}
+          bots={[]}
+          botsError={null}
+          schedules={[]}
         />
       </WithRowActions>
     </TooltipProvider>,
@@ -178,6 +181,9 @@ describe("HistorySection", () => {
             onNewTask={vi.fn()}
             onToggle={vi.fn()}
             onSettings={vi.fn()}
+            bots={[]}
+            botsError={null}
+            schedules={[]}
           />
         </WithRowActions>
       </TooltipProvider>,
@@ -223,6 +229,9 @@ describe("HistorySection", () => {
             repoNotices={{}}
             onToggle={vi.fn()}
             onSettings={vi.fn()}
+            bots={[]}
+            botsError={null}
+            schedules={[]}
           />
         </WithRowActions>
       </TooltipProvider>,
@@ -259,6 +268,9 @@ describe("HistorySection", () => {
             onNewTask={vi.fn()}
             onToggle={vi.fn()}
             onSettings={vi.fn()}
+            bots={[]}
+            botsError={null}
+            schedules={[]}
           />
         </WithRowActions>
       </TooltipProvider>,

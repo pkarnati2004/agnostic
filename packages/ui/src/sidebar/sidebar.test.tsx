@@ -106,6 +106,9 @@ function sidebar(state: WorkspaceState, handlers: Handlers = {}) {
           repoNotices={handlers.repoNotices ?? {}}
           onToggle={vi.fn()}
           onSettings={vi.fn()}
+          bots={[]}
+          botsError={null}
+          schedules={[]}
         />
       </WithRowActions>
     </TooltipProvider>
@@ -133,14 +136,14 @@ function headings(container: HTMLElement): string[] {
 describe("the sidebar and a closed repo", () => {
   it("drops the repo and its task when the feed says it was closed", () => {
     const page = render(sidebar(loaded()));
-    expect(headings(page.container)).toEqual(["Repos", "katha", "petal"]);
+    expect(headings(page.container)).toEqual(["Repos", "katha", "petal", "Bots"]);
 
     const closed = workspaceReducer(loaded(), {
       type: "event",
       event: statusEvent(13, "archived"),
     });
     page.update(sidebar(closed));
-    expect(headings(page.container)).toEqual(["Repos", "katha"]);
+    expect(headings(page.container)).toEqual(["Repos", "katha", "Bots"]);
     expect(page.container.textContent).not.toContain("Fix the parser");
     page.unmount();
   });
@@ -152,7 +155,7 @@ describe("the sidebar and a closed repo", () => {
     });
     const opened = workspaceReducer(closed, { type: "event", event: statusEvent(14, "active") });
     const page = render(sidebar(opened));
-    expect(headings(page.container)).toEqual(["Repos", "katha", "petal"]);
+    expect(headings(page.container)).toEqual(["Repos", "katha", "petal", "Bots"]);
     expect(page.container.textContent).toContain("Fix the parser");
     page.unmount();
   });
@@ -208,7 +211,7 @@ describe("managing repos from the sidebar", () => {
     });
     const onReopenRepo = vi.fn(() => Promise.resolve());
     const page = render(sidebar(closed, { onReopenRepo }));
-    expect(headings(page.container)).toEqual(["Repos", "katha"]);
+    expect(headings(page.container)).toEqual(["Repos", "katha", "Bots"]);
     expect(buttonSaying(page.container, "Closed").textContent).toBe("Closed1");
     expect(page.container.textContent).not.toContain("Fix the parser");
 
@@ -265,7 +268,7 @@ describe("managing repos from the sidebar", () => {
     // moving it back to active must carry the same, still-unexpired notice with it.
     const opened = workspaceReducer(closed, { type: "event", event: statusEvent(14, "active") });
     page.update(sidebar(opened, { repoNotices }));
-    expect(headings(page.container)).toEqual(["Repos", "katha", "petal"]);
+    expect(headings(page.container)).toEqual(["Repos", "katha", "petal", "Bots"]);
     expect(page.container.textContent).toContain("Reopen failed for petal: no repo matches r1");
     page.unmount();
   });

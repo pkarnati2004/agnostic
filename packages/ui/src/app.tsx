@@ -2,12 +2,14 @@ import type { ChangesResponse, RepoListRow } from "@agnostic/core";
 import { createDaemonClient } from "@agnostic/core/browser";
 import { useMemo, useReducer, useState } from "react";
 import { browserTokenSources, readToken } from "./auth/token";
+import { useBots } from "./bots/use-bots";
 import { Centre, Centred } from "./centre";
 import { ChangesPanel, type ChangesRead } from "./changes/changes-panel";
-import { readPanelOpen, writePanelOpen } from "./changes/panel-open";
 import { useChangesActions } from "./changes/use-changes-actions";
+import { useChangesColumn } from "./changes/use-changes-column";
 import { TooltipProvider } from "./components/tooltip";
 import { useWorkspaceColumns } from "./layout/workspace-columns";
+import { usePaletteHandlers } from "./palette/use-palette-handlers";
 import { WorkspacePalette } from "./palette/workspace-palette";
 import { useQueue, useReadOnOpen } from "./queue/use-queue";
 import { useRepoActions } from "./repo/use-repo-actions";
@@ -16,12 +18,10 @@ import { useWorkspaceShortcuts } from "./shortcuts/workspace-shortcuts";
 import { defaultRepoId, groupTasks } from "./sidebar/group-tasks";
 import { Sidebar } from "./sidebar/sidebar";
 import { TaskRowActionsProvider } from "./sidebar/task-row-actions";
-import type { NoticeHost } from "./store/task-notices";
 import { useDaemonHealth } from "./store/use-daemon-health";
 import { useProfiles } from "./store/use-profiles";
 import { useWorkspace } from "./store/use-workspace";
 import type { AppearanceRoot } from "./styles/appearance-root";
-import { type ResumeNotice, resumeNotice } from "./tabs/resume-notice";
 import { compareTabId, NEW_TASK_TAB, readTabs, tabsReducer } from "./tabs/tabs-state";
 import { useTabsStorage } from "./tabs/use-tabs-storage";
 import { useRowActions } from "./task/use-row-actions";
@@ -61,17 +61,14 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   const [seed, setSeed] = useState<{ prompt: string; at: number } | null>(null);
   const [addRepo, setAddRepo] = useState(false);
   const [settings, setSettings] = useState<SettingsAt>(null);
-  // The task whose handoff dialog, and whose Create PR dialog, the palette has opened.
+  // The task whose handoff dialog the palette has opened.
   const [handoffFor, setHandoffFor] = useState<string | null>(null);
-  const [prFor, setPrFor] = useState<string | null>(null);
   // Counts the times the palette's Cost row was run; the usage bar reads it and shows itself.
   const [flash, setFlash] = useState(0);
   // The repo the Remove confirmation is about, or null while it is closed.
   const [removing, setRemoving] = useState<RepoListRow | null>(null);
   const repoActions = useRepoActions(client);
-  const [changesOpen, setChangesOpen] = useState(() =>
-    readPanelOpen(localStorage, window.innerWidth),
-  );
+  const changes = useChangesColumn();
   // The last Changes read, kept with the task it was about: the palette needs the count and only
   // the panel fetches it, so a task the panel has not read yet has none.
   const [read, setRead] = useState<ChangesRead | null>(null);
@@ -92,7 +89,9 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
     activeId,
     activeId === null ? 0 : (state.usageStamp.byTask[activeId] ?? 0),
   );
-  useTabsStorage(tabs, state, dispatchTabs);
+  const bots = useBots(client, state.botsStamp);
+  const botNames = useMemo(() => bots.bots?.map((bot) => bot.name) ?? null, [bots.bots]);
+  useTabsStorage(tabs, state, botNames, dispatchTabs);
   const queue = useQueue(client, state.queueStamp);
   useReadOnOpen(client, queue.rows, activeId);
   const { config, setConfig } = useMachineConfig(client, root);
@@ -102,7 +101,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   // The tab in front's repo, or the first in the sidebar: what a new task and the palette's Run,
   // Recommend and Sync rows act on.
   const repo = state.repos.find((row) => row.id === defaultRepoId(state, activeId)) ?? null;
-  const showChanges = changesOpen && activeTask !== null;
+  const showChanges = changes.open && activeTask !== null;
   const columns = useWorkspaceColumns({ collapsed, changesShown: showChanges });
   // The sidebar's New task and the tab strip's "+" are the same click with no prompt behind it, so
   // they leave whatever is typed in the tab alone; the palette's Run row replaces it.
@@ -112,12 +111,11 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
     }
     dispatchTabs({ type: "open", taskId: NEW_TASK_TAB });
   };
-  const toggleChanges = () => {
-    writePanelOpen(localStorage, !changesOpen);
-    setChangesOpen(!changesOpen);
-  };
-  const { openInEditor, createPr, update, askCommit } = useChangesActions(act);
-  const { handoff, started, pick, stop } = useTaskActions(act, put, dispatchTabs);
+  const edits = useChangesActions(act);
+  const { openInEditor, createPr, update, askCommit } = edits;
+  const taskActions = useTaskActions(act, put, dispatchTabs);
+  const { handoff, started, ran, pick, stop, resume, resumed } = taskActions;
+  const open = (taskId: string) => dispatchTabs({ type: "open", taskId });
   // The palette's own gates, on the keyboard: a handoff needs a worktree, Changes needs a task.
   useWorkspaceShortcuts({
     handoff: () => {
@@ -128,26 +126,11 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
     toggleSidebar: () => setCollapsed(!collapsed),
     toggleChanges: () => {
       if (activeTask !== null) {
-        toggleChanges();
+        changes.toggle();
       }
     },
     nextTab: () => dispatchTabs({ type: "next" }),
   });
-  const [resumed, setResumed] = useState<ResumeNotice | null>(null);
-  // What was said is the response's, not the row's, so the tab hears it from the call that resumed.
-  const resume = async (taskId: string, host: NoticeHost): Promise<void> => {
-    await act({ taskId, action: "resume", host }, async (api) => {
-      const response = await api.resumeTask(taskId);
-      setResumed({ taskId, notice: resumeNotice(response) });
-      return response.task;
-    });
-  };
-  // The pull request is opened in the Changes column, so asking for one opens the column first.
-  const askForPr = (taskId: string) => {
-    writePanelOpen(localStorage, true);
-    setChangesOpen(true);
-    setPrFor(taskId);
-  };
   const rows = useRowActions({
     client,
     tasks: state.tasks,
@@ -156,10 +139,20 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
     stop: (taskId) => void stop(taskId),
     openInEditor: (taskId) => void openInEditor(taskId, null),
     handoff: (taskId) => {
-      dispatchTabs({ type: "open", taskId });
+      open(taskId);
       setHandoffFor(taskId);
     },
-    createPr: askForPr,
+    createPr: changes.askForPr,
+  });
+  const handlers = usePaletteHandlers({
+    rows: rows.actions,
+    newTask: openNewTask,
+    handoff: setHandoffFor,
+    changes: edits,
+    showCost: () => setFlash((count) => count + 1),
+    addRepo: () => setAddRepo(true),
+    settings: setSettings,
+    sync: repoActions.sync,
   });
 
   return (
@@ -172,10 +165,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           repos={state.repos}
           selectedId={tabs.active}
           collapsed={collapsed}
-          onSelect={(taskId) => dispatchTabs({ type: "open", taskId })}
-          onOpenCompare={(compareId) =>
-            dispatchTabs({ type: "open", taskId: compareTabId(compareId) })
-          }
+          onSelect={open}
+          onOpenCompare={(compareId) => open(compareTabId(compareId))}
           onNewTask={() => openNewTask(null)}
           onSearch={() => setPaletteOpen(true)}
           onAddRepo={() => setAddRepo(true)}
@@ -188,7 +179,10 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           daemon={{ version: health?.version ?? null, connection: state.connection }}
           now={now}
           onToggle={() => setCollapsed(!collapsed)}
-          onSettings={() => setSettings("appearance")}
+          onSettings={setSettings}
+          bots={bots.bots}
+          botsError={bots.error}
+          schedules={[]}
         />
         <WorkspaceDialogs
           client={client}
@@ -205,6 +199,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onRemovingChange={(open) => setRemoving(open ? removing : null)}
           settings={settings}
           onSettingsChange={setSettings}
+          bots={bots}
         />
         <Centre
           tabs={tabs}
@@ -229,8 +224,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           resumed={resumed}
           onResume={resume}
           onStop={stop}
-          changesOpen={changesOpen}
-          onToggleChanges={toggleChanges}
+          changesOpen={changes.open}
+          onToggleChanges={changes.toggle}
           onHandoff={handoff}
           handoffFor={handoffFor}
           onHandoffFor={setHandoffFor}
@@ -243,6 +238,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onStarted={started}
           onAddRepo={() => setAddRepo(true)}
           onReopenRepo={repoActions.reopen}
+          bots={bots}
+          onRan={ran}
         />
         {showChanges && activeTask !== null && (
           <ChangesPanel
@@ -254,7 +251,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
             onCreatePr={(body) => createPr(activeTask.id, body)}
             onUpdate={() => update(activeTask.id)}
             onAskCommit={() => askCommit(activeTask.id)}
-            onClose={toggleChanges}
+            onClose={changes.toggle}
             onLoaded={(response: ChangesResponse) =>
               setRead({
                 taskId: response.task.id,
@@ -262,8 +259,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
                 files: response.files.length,
               })
             }
-            prOpen={prFor === activeTask.id}
-            onPrOpenChange={(open) => setPrFor(open ? activeTask.id : null)}
+            prOpen={changes.prFor === activeTask.id}
+            onPrOpenChange={(open) => changes.setPrFor(open ? activeTask.id : null)}
           />
         )}
         <WorkspacePalette
@@ -272,23 +269,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onOpenChange={setPaletteOpen}
           context={{ activeTask, repo, uncommitted: ownRead?.uncommitted ?? null }}
           onStarted={started}
-          handlers={{
-            newTask: (prefill) => openNewTask(prefill?.prompt ?? null),
-            stop: (taskId) => void stop(taskId),
-            resume: (taskId) => void resume(taskId, "header"),
-            handoff: setHandoffFor,
-            openInEditor: (taskId) => void openInEditor(taskId, null),
-            createPr: askForPr,
-            archive: (taskId) => void rows.actions.archive(taskId, "header"),
-            delete: rows.actions.requestDelete,
-            update: (taskId) => void update(taskId),
-            commit: (taskId) => void askCommit(taskId),
-            showCost: () => setFlash((count) => count + 1),
-            addRepo: () => setAddRepo(true),
-            settings: () => setSettings("appearance"),
-            // The sidebar draws the failure under the repo's heading; a rejection here has no reader.
-            sync: (repoId) => void repoActions.sync(repoId).catch(() => undefined),
-          }}
+          handlers={handlers}
         />
         <Toast toast={rows.toast} onDismiss={rows.dismissToast} />
       </TaskRowActionsProvider>

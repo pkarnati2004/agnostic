@@ -1,16 +1,9 @@
-import type { TaskListRow } from "@agnostic/core";
-import { Columns4, Plus, X } from "lucide-react";
+import { BookOpen, Bot, CalendarClock, Columns4, Plus, X } from "lucide-react";
 import { cn } from "../class-names";
 import { Badge } from "../components/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip";
 import { StatusGlyph } from "../status/status-glyph";
-import type { NEW_TASK_TAB } from "./tabs-state";
-
-/** What a tab stands for: a task's terminal, a compare's columns (ADR 036 Q7), or the composer. */
-export type TabItem =
-  | { kind: "task"; id: string; task: TaskListRow }
-  | { kind: "compare"; id: string; title: string; agents: number }
-  | { kind: "new"; id: typeof NEW_TASK_TAB };
+import type { TabItem } from "./tab-items";
 
 type TabStripProps = {
   tabs: TabItem[];
@@ -137,15 +130,22 @@ function edge(tab: TabItem, active: boolean): string | false {
   return active && EDGE.active;
 }
 
-/** The status dot for a terminal, the columns icon for a compare, the "+" for the composer. */
+/** The status dot for a terminal; every other tab carries the icon of what it opens. */
+const MARKS = {
+  compare: Columns4,
+  new: Plus,
+  bot: Bot,
+  "new-bot": Plus,
+  schedules: CalendarClock,
+  memory: BookOpen,
+};
+
 function Mark({ tab }: { tab: TabItem }) {
-  if (tab.kind === "compare") {
-    return <Columns4 className="size-3.5 shrink-0" />;
+  if (tab.kind === "task") {
+    return <StatusGlyph status={tab.task.status} size="tab" />;
   }
-  if (tab.kind === "new") {
-    return <Plus className="size-3.5 shrink-0" />;
-  }
-  return <StatusGlyph status={tab.task.status} size="tab" />;
+  const Icon = MARKS[tab.kind];
+  return <Icon className="size-3.5 shrink-0" />;
 }
 
 function title(tab: TabItem): string {
@@ -156,6 +156,14 @@ function title(tab: TabItem): string {
       return tab.title;
     case "new":
       return "New task";
+    case "bot":
+      return tab.name;
+    case "new-bot":
+      return "New bot";
+    case "schedules":
+      return "Schedules";
+    case "memory":
+      return "Memory";
   }
 }
 
@@ -163,9 +171,11 @@ function tooltip(tab: TabItem, repoNames: ReadonlyMap<string, string>): string {
   switch (tab.kind) {
     case "compare":
       return `${tab.title} · compare, ${tab.agents} agents`;
-    case "new":
-      return "New task";
     case "task":
       return `${tab.task.title} · ${repoNames.get(tab.task.repoId) ?? "unknown repo"}`;
+    case "bot":
+      return `${tab.name} · bot`;
+    default:
+      return title(tab);
   }
 }

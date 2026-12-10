@@ -98,6 +98,8 @@ function centre(tabs: TabsState, extra: Extra = {}) {
           onReopenRepo={vi.fn()}
           usageStamp={{ plans: 0, byTask: {} }}
           onPick={() => Promise.resolve(null)}
+          bots={{ bots: null, folder: null, error: null, refresh: vi.fn(), adopt: vi.fn() }}
+          onRan={vi.fn()}
         />
       </WithRowActions>
     </TooltipProvider>

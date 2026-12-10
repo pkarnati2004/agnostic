@@ -1,5 +1,7 @@
 import type { HealthResponse, MachineConfig, Profile, RepoListRow } from "@agnostic/core";
 import type { DaemonClient } from "@agnostic/core/browser";
+import { useRef } from "react";
+import type { BotsState } from "./bots/use-bots";
 import { AddRepoDialog } from "./repo/add-repo-dialog";
 import { RemoveRepoDialog } from "./repo/remove-repo-dialog";
 import type { RepoActions } from "./repo/use-repo-actions";
@@ -29,6 +31,8 @@ type WorkspaceDialogsProps = {
   onRemovingChange: (open: boolean) => void;
   settings: SettingsAt;
   onSettingsChange: (settings: SettingsAt) => void;
+  /** The page's `GET /bots` read: Connections names the bots that use each connection. */
+  bots: BotsState;
 };
 
 /** The section the Settings dialog is open at, or null while it is closed. */
@@ -37,6 +41,17 @@ export type SettingsAt = SettingsSectionId | null;
 /** Every dialog the page owns, in one place, so `app.tsx` holds the state and not the markup. */
 export function WorkspaceDialogs(props: WorkspaceDialogsProps) {
   const { rows, state } = props;
+  // The folder the bots were last read from; undefined until the dialog's first config answer.
+  const memoryPath = useRef<string | null | undefined>(undefined);
+  // A memory folder set here is where the bots are read from, so a new one reads the list again.
+  const onConfig = (config: MachineConfig) => {
+    props.onConfig(config);
+    const path = config.memory.path;
+    if (memoryPath.current !== undefined && memoryPath.current !== path) {
+      props.bots.refresh();
+    }
+    memoryPath.current = path;
+  };
   return (
     <>
       <AddRepoDialog
@@ -67,7 +82,10 @@ export function WorkspaceDialogs(props: WorkspaceDialogsProps) {
         connection={state.connection}
         profiles={props.profiles}
         repos={state.repos}
-        onConfig={props.onConfig}
+        onConfig={onConfig}
+        bots={props.bots.bots}
+        botsError={props.bots.error}
+        onBotsChanged={props.bots.refresh}
       />
     </>
   );

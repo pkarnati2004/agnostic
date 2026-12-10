@@ -1,4 +1,3 @@
-import type { RepoListRow } from "@agnostic/core";
 import { Plus, X } from "lucide-react";
 import { cn } from "../class-names";
 import { Button } from "../components/button";
@@ -60,60 +59,3 @@ export function KeyValueRows({ noun, rows, onChange }: KeyValueRowsProps) {
 }
 
 const BLANK_ROW: KeyValue = { key: "", value: "" };
-
-type ReposChoiceProps = {
-  /** The repos a connection can name: active ones, the home repo left out. */
-  repos: RepoListRow[];
-  value: "all" | string[];
-  onChange: (value: "all" | string[]) => void;
-};
-
-/** All repos, or the ones checked; none checked is no repo's tasks, only bots that name it. */
-export function ReposChoice({ repos, value, onChange }: ReposChoiceProps) {
-  const only = value === "all" ? null : value;
-  const toggle = (id: string, on: boolean) =>
-    onChange(on ? [...(only ?? []), id] : (only ?? []).filter((one) => one !== id));
-  return (
-    <fieldset className="flex flex-col gap-2 text-sm">
-      <legend className="mb-2">Repos</legend>
-      <label className="flex items-center gap-2">
-        <input
-          type="radio"
-          name="connection-repos"
-          checked={only === null}
-          onChange={() => onChange("all")}
-          className="size-4 accent-primary"
-        />
-        All repos
-      </label>
-      <label className="flex items-center gap-2">
-        <input
-          type="radio"
-          name="connection-repos"
-          checked={only !== null}
-          onChange={() => onChange([])}
-          className="size-4 accent-primary"
-        />
-        Only these
-      </label>
-      {only !== null && (
-        <div className="flex flex-col gap-1.5 pl-6">
-          {repos.map((repo) => (
-            <label key={repo.id} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={only.includes(repo.id)}
-                onChange={(change) => toggle(repo.id, change.target.checked)}
-                className="size-4 accent-primary"
-              />
-              {repo.name}
-            </label>
-          ))}
-          <span className="text-muted-foreground text-xs">
-            With none checked, only a bot that names the connection gets it.
-          </span>
-        </div>
-      )}
-    </fieldset>
-  );
-}

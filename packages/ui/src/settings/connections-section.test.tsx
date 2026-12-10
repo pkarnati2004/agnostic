@@ -16,6 +16,7 @@ function draw(overrides: Partial<Parameters<typeof ConnectionsSection>[0]> = {})
         rows={[LINEAR, FILES]}
         file="/Users/you/.agnostic/mcp.yaml"
         bots={[bot("daily", ["linear"])]}
+        botsError={null}
         repos={[REPO]}
         error={null}
         onChanged={vi.fn()}
@@ -91,4 +92,18 @@ it("opens the add dialog from the header and the remove dialog from a row", () =
   click(button("Remove…", find(container, '[data-connection="linear"]')) as HTMLButtonElement);
   expect(document.body.textContent).toContain("Remove linear?");
   unmount();
+});
+
+it("draws a /bots failure, except the one that means there are no bots", () => {
+  const down = new DaemonApiError("bots/ could not be read", {
+    code: "bots-unreadable",
+    status: 500,
+  });
+  const failed = draw({ bots: null, botsError: down });
+  expect(failed.container.textContent).toContain("bots/ could not be read");
+  failed.unmount();
+  const unset = new DaemonApiError("no memory folder", { code: "memory-not-set", status: 409 });
+  const none = draw({ bots: [], botsError: unset });
+  expect(none.container.textContent).not.toContain("no memory folder");
+  none.unmount();
 });

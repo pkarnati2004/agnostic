@@ -17,6 +17,8 @@ type ConnectionsSectionProps = {
   /** `~/.agnostic/mcp.yaml` as the daemon named it, for the Remove confirmation. */
   file: string | null;
   bots: BotRow[] | null;
+  /** The page's last `/bots` failure; `memory-not-set` means no bots, which "used by" shows as `-`. */
+  botsError: DaemonApiError | null;
   repos: RepoListRow[];
   error: DaemonApiError | null;
   /** Re-reads the list after an add or a remove. */
@@ -41,6 +43,9 @@ export function ConnectionsSection(props: ConnectionsSectionProps) {
         </Button>
       </div>
       {props.error !== null && <FailureNotice error={props.error} className="mt-3 px-0" />}
+      {props.botsError !== null && props.botsError.code !== "memory-not-set" && (
+        <FailureNotice error={props.botsError} className="mt-3 px-0" />
+      )}
       {props.rows !== null && props.rows.length === 0 && (
         <p className="mt-4 text-muted-foreground type-meta">No connections yet.</p>
       )}

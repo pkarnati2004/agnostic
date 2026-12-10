@@ -85,6 +85,9 @@ function sidebar(state: WorkspaceState) {
           repoNotices={{}}
           onToggle={vi.fn()}
           onSettings={vi.fn()}
+          bots={[]}
+          botsError={null}
+          schedules={[]}
         />
       </WithRowActions>
     </TooltipProvider>

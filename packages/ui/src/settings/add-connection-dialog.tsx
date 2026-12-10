@@ -15,8 +15,9 @@ import {
   DialogTitle,
 } from "../components/dialog";
 import { FIELD } from "../components/field-class";
+import { ReposChoice } from "../components/repos-choice";
 import { FailureNotice } from "../notice/failure-notice";
-import { KeyValueRows, ReposChoice } from "./connection-fields";
+import { KeyValueRows } from "./connection-fields";
 import { BLANK_CONNECTION, type ConnectionForm, connectionRequest } from "./connection-request";
 
 type AddConnectionDialogProps = {
@@ -58,9 +59,11 @@ export function AddConnectionDialog(props: AddConnectionDialogProps) {
             <CommandFields form={form} onChange={setForm} />
           )}
           <ReposChoice
+            name="connection-repos"
             repos={props.repos}
             value={form.repos}
             onChange={(repos) => setForm({ ...form, repos })}
+            noneHint="With none checked, only a bot that names the connection gets it."
           />
           {add.problem !== null && (
             <p role="alert" className="text-destructive text-sm">

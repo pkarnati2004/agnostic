@@ -58,6 +58,9 @@ function open(patchConfig = vi.fn(() => Promise.resolve(ANSWER))) {
         connection="live"
         profiles={[]}
         repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
         section={null}
         onConfig={(config) => void announced.push(config)}
       />
@@ -237,6 +240,9 @@ it("shows what the daemon said under each section that asked it for a detection"
         connection="live"
         profiles={[]}
         repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
         section={null}
         onConfig={vi.fn()}
       />
@@ -257,7 +263,6 @@ it("opens at the section it is given, and at each new one on the next open", asy
   const client = stubClient({
     config: () => Promise.resolve(ANSWER),
     listConnections,
-    listBots: () => Promise.resolve({ bots: [], folder: "/m/bots" }),
   });
   const root = createAppearanceRoot(document.documentElement, MEDIA, localStorage);
   const dialog = (section: "connections" | "memory" | null, isOpen: boolean) => (
@@ -272,6 +277,9 @@ it("opens at the section it is given, and at each new one on the next open", asy
         connection="live"
         profiles={[]}
         repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
         onConfig={vi.fn()}
       />
     </TooltipProvider>

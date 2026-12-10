@@ -23,6 +23,8 @@ export type WorkspaceState = {
   usageStamp: UsageStamp;
   /** Moves whenever the queue may have changed; `useQueue` reads `GET /queue` again when it does. */
   queueStamp: number;
+  /** Moves whenever a bot's open runs may have changed; `useBots` reads `GET /bots` again. */
+  botsStamp: number;
   connection: ConnectionState;
 };
 
@@ -39,6 +41,7 @@ export const EMPTY_WORKSPACE: WorkspaceState = {
   loaded: false,
   usageStamp: { plans: 0, byTask: {} },
   queueStamp: 0,
+  botsStamp: 0,
   connection: "connecting",
 };
 
@@ -61,6 +64,13 @@ const QUEUE_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
   "repo.updated",
 ]);
 
+/** Kinds that start or end a run, which is what a bot row's `openRuns` counts. */
+const BOTS_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
+  "task.created",
+  "task.status",
+  "task.deleted",
+]);
+
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.type) {
     case "loaded":
@@ -72,17 +82,23 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         usageStamp: { plans: 0, byTask: {} },
         // A new snapshot may follow a gap in the feed, so the queue is read again with it.
         queueStamp: state.queueStamp + 1,
+        botsStamp: state.botsStamp + 1,
         connection: state.connection,
       };
     case "task":
       return { ...state, tasks: { ...state.tasks, [action.task.id]: listed(state, action.task) } };
     case "event": {
       const { event } = action;
-      // An event at or behind the cursor was applied before, so the queue has already been read.
-      const moved = QUEUE_KINDS.has(event.kind) && event.id > state.cursor;
+      // An event at or behind the cursor was applied before, so its reads have already run.
+      const fresh = event.id > state.cursor;
       const next = applied(state, event);
       // Replay is idempotent, so the cursor advances whether or not the event changed anything.
-      return { ...next, queueStamp: next.queueStamp + (moved ? 1 : 0), cursor: event.id };
+      return {
+        ...next,
+        queueStamp: next.queueStamp + (fresh && QUEUE_KINDS.has(event.kind) ? 1 : 0),
+        botsStamp: next.botsStamp + (fresh && BOTS_KINDS.has(event.kind) ? 1 : 0),
+        cursor: event.id,
+      };
     }
     case "connection":
       return { ...state, connection: action.state };

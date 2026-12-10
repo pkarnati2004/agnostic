@@ -47,6 +47,7 @@ function draw(rows: ConnectionRow[]) {
         rows={rows}
         file="/Users/you/.agnostic/mcp.yaml"
         bots={[]}
+        botsError={null}
         repos={[]}
         error={null}
         onChanged={vi.fn()}

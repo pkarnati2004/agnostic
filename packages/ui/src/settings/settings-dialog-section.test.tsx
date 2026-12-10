@@ -37,7 +37,6 @@ it("opens at Connections with the search cleared, and draws the rows it read", a
     config: () => Promise.resolve({ config: CONFIG, file: "/c.yaml" }),
     listConnections: () =>
       Promise.resolve({ connections: [LINEAR], file: "/Users/you/.agnostic/mcp.yaml" }),
-    listBots: () => Promise.resolve({ bots: [], folder: "/m/bots" }),
   });
   const root = createAppearanceRoot(document.documentElement, MEDIA, localStorage);
   const dialog = (section: "connections" | null, isOpen: boolean) => (
@@ -52,6 +51,9 @@ it("opens at Connections with the search cleared, and draws the rows it read", a
         connection="live"
         profiles={[]}
         repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
         onConfig={vi.fn()}
       />
     </TooltipProvider>
@@ -98,6 +100,9 @@ function memoryDialog(config: () => Promise<ConfigResponse>, onConfig = vi.fn())
         connection="live"
         profiles={[]}
         repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
         onConfig={onConfig}
       />
     </TooltipProvider>,
