@@ -527,7 +527,10 @@ echo "smoke: agn bot add --template writes a starter bot that runs as written"
 agx bot add brief --template daily-brief | grep -q '^created '
 agx bot show brief | grep -q '^maxRunning: *1'
 agx bot show brief | grep -qF "Write the user's daily brief."
-# The user then edits the file: the smoke home has no subscription-billed agent for recommended.
+if agx bot run brief --json > "$WORK/bot-refused.txt" 2>&1; then echo "smoke: recommended ran with no subscription-billed agent" >&2; exit 1; fi
+grep -q 'headless-run-unsupported' "$WORK/bot-refused.txt"
+grep -qF 'claude-code' "$WORK/bot-refused.txt"
+# No subscription-billed agent in the smoke home: the refusal names the profile to set, and the user sets it.
 "$NODE" -e "
 const fs = require('node:fs');
 const file = process.argv[1];

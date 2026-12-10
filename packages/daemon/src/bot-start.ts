@@ -189,8 +189,23 @@ async function profileFor(
   if (pick === null) {
     throw new DaemonError("no subscription-billed agent on this machine can run a bot unattended", {
       code: "headless-run-unsupported",
-      hint: `Set profile in ${bot.file} to a profile id; agn doctor lists which agents can run unattended.`,
+      hint: noSubscriptionHint(bot, profiles, targets),
     });
   }
   return { profile: pick.profile, recommendation: null };
+}
+
+/** Names the detected profiles that could run the bot, since setting one in the file is the consent. */
+function noSubscriptionHint(
+  bot: BotDefinition,
+  profiles: Profile[],
+  targets: readonly string[],
+): string {
+  const ids = profiles
+    .filter((profile) => profile.available && targets.includes(profile.harness))
+    .map((profile) => profile.id);
+  if (ids.length === 0) {
+    return `Set profile in ${bot.file} to a profile id; agn doctor lists which agents can run unattended.`;
+  }
+  return `Set profile in ${bot.file} to one of ${ids.join(", ")}; each can run unattended but bills per token.`;
 }
