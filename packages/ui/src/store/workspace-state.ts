@@ -21,6 +21,8 @@ export type WorkspaceState = {
   cursor: number;
   loaded: boolean;
   usageStamp: UsageStamp;
+  /** Moves whenever the queue may have changed; `useQueue` reads `GET /queue` again when it does. */
+  queueStamp: number;
   connection: ConnectionState;
 };
 
@@ -36,6 +38,7 @@ export const EMPTY_WORKSPACE: WorkspaceState = {
   cursor: 0,
   loaded: false,
   usageStamp: { plans: 0, byTask: {} },
+  queueStamp: 0,
   connection: "connecting",
 };
 
@@ -44,6 +47,18 @@ export const REFETCH_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
   "task.cleaned",
   "task.adopted",
   "task.handoff",
+]);
+
+/**
+ * Kinds that can put a row in the queue or take one out: a status change, a read mark, a task
+ * made or deleted, and a repo closed or opened again, since the queue lists active repos only.
+ */
+const QUEUE_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
+  "task.created",
+  "task.status",
+  "task.read",
+  "task.deleted",
+  "repo.updated",
 ]);
 
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
@@ -55,13 +70,20 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         cursor: action.cursor,
         loaded: true,
         usageStamp: { plans: 0, byTask: {} },
+        // A new snapshot may follow a gap in the feed, so the queue is read again with it.
+        queueStamp: state.queueStamp + 1,
         connection: state.connection,
       };
     case "task":
       return { ...state, tasks: { ...state.tasks, [action.task.id]: listed(state, action.task) } };
-    case "event":
+    case "event": {
+      const { event } = action;
+      // An event at or behind the cursor was applied before, so the queue has already been read.
+      const moved = QUEUE_KINDS.has(event.kind) && event.id > state.cursor;
+      const next = applied(state, event);
       // Replay is idempotent, so the cursor advances whether or not the event changed anything.
-      return { ...applied(state, action.event), cursor: action.event.id };
+      return { ...next, queueStamp: next.queueStamp + (moved ? 1 : 0), cursor: event.id };
+    }
     case "connection":
       return { ...state, connection: action.state };
   }

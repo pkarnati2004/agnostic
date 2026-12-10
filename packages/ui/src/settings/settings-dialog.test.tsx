@@ -24,6 +24,7 @@ const CONFIG: MachineConfig = {
   catalogStaleDays: 7,
   specFirst: false,
   memory: { path: null },
+  notifications: { queue: false },
 };
 
 const ANSWER: ConfigResponse = { config: CONFIG, file: "/Users/you/.agnostic/config.yaml" };
@@ -136,6 +137,16 @@ it("keeps the open section while the query matches it, and opens the first match
   type("Search settings", "theme");
   expect(panel().querySelector("h3")?.textContent).toBe("Appearance");
   expect(panel().textContent).not.toContain("Shortcuts");
+  unmount();
+});
+
+it("finds Tasks and worktrees from a search for notifications, and asks for the switch", async () => {
+  const { patchConfig, unmount } = open();
+  await settled();
+  type("Search settings", "notifications");
+  expect(panel().querySelector("h3")?.textContent).toBe("Tasks and worktrees");
+  click(find(panel(), '[aria-label="Notify in the Mac app"]'));
+  expect(patchConfig).toHaveBeenCalledWith({ notifications: { queue: true } });
   unmount();
 });
 

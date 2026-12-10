@@ -8,17 +8,11 @@ import { profileParts } from "../profile/profile-parts";
 import { STATUS_DOT } from "../status/status-dot";
 import { StatusGlyph } from "../status/status-glyph";
 import { worktreeGone } from "../task/worktree-gone";
-import { archivedLine, childLine, type RowLine, rowSecondLine } from "./row-lines";
+import { archivedLine, childLine, ROW_LINE_TONE, type RowLine, rowSecondLine } from "./row-lines";
 import { TaskMenu } from "./task-menu";
 import { useTaskRowActions } from "./task-row-actions";
 
 const DIM = ["done", "stopped"];
-
-const TONE: Record<RowLine["tone"], string> = {
-  muted: "text-muted-foreground",
-  queued: "text-[var(--status-queued)]",
-  failed: "text-[var(--status-failed)]",
-};
 
 /** Waiting reads from across the room: a left edge when the row is in front, a tint when it is not. */
 const WAITING_SELECTED =
@@ -149,7 +143,13 @@ function secondLine(
 /** The branch, what the row is waiting on, or how it ended: one line, chosen by status. */
 function SecondLine({ line }: { line: RowLine }) {
   return (
-    <span className={cn("truncate pl-4", TONE[line.tone], line.mono ? "type-mono" : "text-[11px]")}>
+    <span
+      className={cn(
+        "truncate pl-4",
+        ROW_LINE_TONE[line.tone],
+        line.mono ? "type-mono" : "text-[11px]",
+      )}
+    >
       {line.text}
     </span>
   );

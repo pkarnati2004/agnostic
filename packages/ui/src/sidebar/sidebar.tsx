@@ -1,4 +1,4 @@
-import type { RepoListRow } from "@agnostic/core";
+import type { QueueRow, RepoListRow } from "@agnostic/core";
 import { FolderPlus, Plus } from "lucide-react";
 import { useState } from "react";
 import { PaneHandle } from "../layout/pane-handle";
@@ -16,6 +16,8 @@ import { SidebarHeader } from "./sidebar-header";
 
 type SidebarProps = {
   groups: SidebarGroups;
+  /** What needs the user, as `GET /queue` answered: the Needs you strip and the rail's square. */
+  queue: QueueRow[];
   /** Every repo the daemon knows, the closed ones included: only the Closed section draws those. */
   repos: RepoListRow[];
   selectedId: string | null;
@@ -44,7 +46,7 @@ type SidebarProps = {
   onToggle: () => void;
 };
 
-/** Every repo and task the daemon knows, with the ones waiting for an answer at the top. */
+/** Every repo and task the daemon knows, with what needs the user at the top. */
 export function Sidebar(props: SidebarProps) {
   const { groups, selectedId, onSelect } = props;
   // Collapsed on every load: History and Closed are the parts the page is not asking you to read.
@@ -56,6 +58,7 @@ export function Sidebar(props: SidebarProps) {
     return (
       <Rail
         groups={groups}
+        queue={props.queue}
         daemon={props.daemon}
         onToggle={props.onToggle}
         onNewTask={props.onNewTask}
@@ -78,7 +81,7 @@ export function Sidebar(props: SidebarProps) {
       />
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         <NeedsYou
-          tasks={groups.needsYou}
+          rows={props.queue}
           repoNames={repoNames}
           selectedId={selectedId}
           now={props.now}

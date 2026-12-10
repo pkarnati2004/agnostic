@@ -183,6 +183,7 @@ agn open <task> --editor zed     # this once, in Zed
 | `terminal` | `font`, the name of a monospaced family installed on this machine, used by the workspace's terminal panes; and `size` in px, 8 to 32. Absent `font` means the page's own mono stack; `size` defaults to 13. |
 | `catalog_stale_days` | How many days old the benchmark catalog may be before the workspace says so above the terminal, 1 to 365. Defaults to 7. |
 | `spec_first` | What the New task tab's "Write the spec first" toggle starts as. Defaults to `false`. |
+| `notifications` | `queue`: when `true`, the Mac app posts a notification when something joins the queue (see [bots.md](bots.md#what-needs-you)). Defaults to `false`. |
 | `budget` | `daily_usd` and `weekly_usd`, a ceiling in dollars over what agn priced in the calendar day and the Monday-based week: API-key and credits runs, and a run whose billing agn could not determine. Subscription and local runs never count. A cost the agent wrote itself (Pi, OMP, OpenCode, fx) is kept, because the provider billed it, and it counts toward the budget. At 80% `agn run`, the New task tab and the usage bar warn; at 100% a run or handoff onto an API-key or credits profile is refused unless you pass `--ignore-budget`. Resume is never refused. |
 
 ```yaml
@@ -208,6 +209,6 @@ spec_first: true
 An unknown key or an unknown editor id is an error, not a silent default.
 
 The workspace's Settings dialog writes `editor`, `spec_writer`, `hooks`, `appearance`, `terminal`,
-`catalog_stale_days` and `spec_first`. It writes `plans` through `agn doctor`, which re-detects. A
+`catalog_stale_days`, `spec_first` and `notifications`. It writes `plans` through `agn doctor`, which re-detects. A
 key left at its default is not written back. `port` stays a hand edit, because the daemon has
 already bound a port by the time the dialog can ask.
