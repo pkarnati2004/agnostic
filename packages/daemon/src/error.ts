@@ -39,6 +39,7 @@ const statusByCode: Record<string, number> = {
   "connection-not-found": 404,
   // No `<memory>/bots/<name>.md`: `agn bot add <name>` writes one.
   "bot-not-found": 404,
+  "memory-file-not-found": 404,
   "schedule-not-found": 404,
   "repo-exists": 409,
   "repo-id-registered": 409,
@@ -133,6 +134,8 @@ const statusByCode: Record<string, number> = {
   "path-not-directory": 400,
   // The memory folder, or one of the subfolders init makes, is a file: the user names another.
   "memory-path-not-directory": 400,
+  // A memory file path that is absolute, has a `..` segment, or follows a link out of the folder.
+  "memory-path-outside": 400,
   "path-inside-worktrees": 400,
   // agn's own runs directory is the home repo already; registering it would make a second row.
   "path-is-home": 400,
@@ -168,6 +171,8 @@ const statusByCode: Record<string, number> = {
   // A credential written as a literal would sit in mcp.yaml; it belongs in the store as $NAME.
   "connection-literal-secret": 400,
   "hook-payload-too-large": 413,
+  // The workspace shows a memory file whole, up to 1 MiB.
+  "memory-file-too-large": 413,
   "base-invalid": 400,
   // An editor agn cannot see is the machine's state; the caller picks from the ones it can.
   "editor-not-found": 400,

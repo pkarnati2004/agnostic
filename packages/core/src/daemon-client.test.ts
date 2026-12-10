@@ -106,7 +106,7 @@ describe("createDaemonClient", () => {
     await daemon.close();
   });
 
-  it("reads the config and posts a memory init", async () => {
+  it("reads the config, posts a memory init and reads the memory files", async () => {
     const seen: string[] = [];
     const daemon = await stubDaemon((url, _headers, method) => {
       seen.push(`${method} ${url}`);
@@ -115,11 +115,18 @@ describe("createDaemonClient", () => {
     const client = createDaemonClient({ baseUrl: daemon.baseUrl, token: "sekrit" });
     await client.config();
     await client.memoryInit({ path: "/m" });
-    expect(seen).toEqual(["GET /config", "POST /memory/init"]);
+    await client.memoryFiles();
+    await client.memoryFile("inbox/sub dir/a b.md");
+    expect(seen).toEqual([
+      "GET /config",
+      "POST /memory/init",
+      "GET /memory/files",
+      "GET /memory/file?path=inbox%2Fsub%20dir%2Fa%20b.md",
+    ]);
     await daemon.close();
   });
 
-  it("lists, adds, reads, removes and runs bots by name", async () => {
+  it("lists, adds, reads, edits, removes and runs bots by name", async () => {
     const seen: string[] = [];
     const daemon = await stubDaemon((url, _headers, method) => {
       seen.push(`${method} ${url}`);
@@ -129,12 +136,14 @@ describe("createDaemonClient", () => {
     await client.listBots();
     await client.addBot({ name: "daily" });
     await client.getBot("daily");
+    await client.editBot("daily", { instructions: "x" });
     await client.removeBot("daily");
     await client.runBot("daily", {});
     expect(seen).toEqual([
       "GET /bots",
       "POST /bots",
       "GET /bots/daily",
+      "PUT /bots/daily",
       "DELETE /bots/daily",
       "POST /bots/daily/run",
     ]);

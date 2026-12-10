@@ -1,24 +1,18 @@
 import { z } from "zod";
 import { BotNameSchema } from "./bot-file.js";
 import { IdSchema } from "./id.js";
+import {
+  DAILY_TIME_PATTERN,
+  EVERY_MAX_MS,
+  EVERY_MIN_MS,
+  hasRepeatedDay,
+  type Trigger,
+  WEEKDAYS,
+} from "./schedule-trigger.js";
 
-export const WeekdaySchema = z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
-export type Weekday = z.infer<typeof WeekdaySchema>;
+export const WeekdaySchema = z.enum(WEEKDAYS);
 
-const HOUR_MS = 60 * 60_000;
-
-/** `HH:MM`, 00:00 to 23:59: the schema and `agn schedule add --daily` both test against it. */
-export const DAILY_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-/** The bounds of an `every` interval, shared by the schema and the CLI flag parser. */
-export const EVERY_MIN_MS = 60_000;
-export const EVERY_MAX_MS = 24 * HOUR_MS;
-
-/** All seven is every day; a repeated day would print twice and count twice. */
-export function hasRepeatedDay(days: readonly Weekday[]): boolean {
-  return new Set(days).size !== days.length;
-}
-
-export const TriggerSchema = z.discriminatedUnion("kind", [
+export const TriggerSchema: z.ZodType<Trigger> = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("daily"),
     time: z.string().regex(DAILY_TIME_PATTERN, "expected HH:MM"),
@@ -40,7 +34,6 @@ export const TriggerSchema = z.discriminatedUnion("kind", [
     gapMs: z.number().int().min(1_000),
   }),
 ]);
-export type Trigger = z.infer<typeof TriggerSchema>;
 
 export const ScheduleSchema = z.strictObject({
   id: IdSchema,
@@ -63,33 +56,3 @@ export type FireVia = z.infer<typeof FireViaSchema>;
 
 export const SkipReasonSchema = z.enum(["run-open", "bot-missing", "bot-invalid", "refused"]);
 export type SkipReason = z.infer<typeof SkipReasonSchema>;
-
-export const DEFAULT_QUIET_MS = 30_000;
-export const DEFAULT_GAP_MS = 5 * 60_000;
-
-/** The one writer of a trigger's text: the CLI, `agn doctor` and the workspace all print this. */
-export function formatTrigger(trigger: Trigger): string {
-  switch (trigger.kind) {
-    case "daily": {
-      if (trigger.weekdays.length === WeekdaySchema.options.length) {
-        return `daily ${trigger.time}`;
-      }
-      const days = WeekdaySchema.options.filter((day) => trigger.weekdays.includes(day));
-      return `daily ${trigger.time} ${days.join(",")}`;
-    }
-    case "every":
-      return `every ${formatInterval(trigger.everyMs)}`;
-    case "watch":
-      return `watch ${trigger.path}`;
-  }
-}
-
-function formatInterval(ms: number): string {
-  if (ms % HOUR_MS === 0) {
-    return `${ms / HOUR_MS}h`;
-  }
-  if (ms % 60_000 === 0) {
-    return `${ms / 60_000}m`;
-  }
-  return `${ms / 1_000}s`;
-}

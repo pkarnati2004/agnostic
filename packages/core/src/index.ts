@@ -30,6 +30,7 @@ export { isKind } from "./is-kind.js";
 export * from "./launch-detached.js";
 export * from "./launch-prompt.js";
 export * from "./limits.js";
+export * from "./looks-like-secret.js";
 export * from "./marked-block.js";
 export * from "./mcp-config.js";
 export * from "./memory-api.js";

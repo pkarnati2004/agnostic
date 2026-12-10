@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type AddBotRequest,
   AddBotRequestSchema,
+  BotEditRequestSchema,
   RunBotRequestSchema,
   type RunRecord,
   RunRecordSchema,
@@ -88,6 +89,48 @@ describe("AddBotRequestSchema", () => {
     expect(AddBotRequestSchema.safeParse({ name: "a/b" }).success).toBe(false);
     expect(AddBotRequestSchema.safeParse({}).success).toBe(false);
     expect(AddBotRequestSchema.safeParse({ name: "daily", from: "x" }).success).toBe(false);
+  });
+});
+
+describe("BotEditRequestSchema", () => {
+  it("takes instructions alone, and every field with a partial limits", () => {
+    expect(BotEditRequestSchema.parse({ instructions: "x" })).toEqual({ instructions: "x" });
+    const full = {
+      profile: "codex",
+      connections: ["linear"],
+      limits: { maxRunning: 1, allowPush: true },
+      instructions: "Review PRs.",
+    };
+    expect(BotEditRequestSchema.parse(full)).toMatchObject(full);
+  });
+
+  it("refuses empty instructions, a negative or fractional maxRunning and an unknown key", () => {
+    expect(BotEditRequestSchema.safeParse({ instructions: "" }).success).toBe(false);
+    expect(BotEditRequestSchema.safeParse({}).success).toBe(false);
+    for (const maxRunning of [-1, 1.5, "2"]) {
+      const body = { instructions: "x", limits: { maxRunning } };
+      expect(BotEditRequestSchema.safeParse(body).success, String(maxRunning)).toBe(false);
+    }
+    expect(BotEditRequestSchema.safeParse({ instructions: "x", name: "a" }).success).toBe(false);
+    const stray = { instructions: "x", limits: { allowAll: true } };
+    expect(BotEditRequestSchema.safeParse(stray).success).toBe(false);
+  });
+
+  it("refuses an empty profile and a connection name that is not one", () => {
+    expect(BotEditRequestSchema.safeParse({ instructions: "x", profile: "" }).success).toBe(false);
+    const bad = { instructions: "x", connections: ["../x"] };
+    expect(BotEditRequestSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe("AddBotRequestSchema with edit", () => {
+  it("takes edit in place of text, and refuses both", () => {
+    const body = { name: "daily", edit: { instructions: "x" } };
+    expect(AddBotRequestSchema.parse(body)).toEqual(body);
+    const both = { name: "daily", text: "---\n---\nx\n", edit: { instructions: "x" } };
+    const parsed = AddBotRequestSchema.safeParse(both);
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toBe("text and edit cannot both be given");
   });
 });
 

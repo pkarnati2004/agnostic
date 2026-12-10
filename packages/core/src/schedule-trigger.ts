@@ -1,15 +1,58 @@
 import { CoreError } from "./error.js";
-import {
-  DAILY_TIME_PATTERN,
-  DEFAULT_GAP_MS,
-  DEFAULT_QUIET_MS,
-  EVERY_MAX_MS,
-  EVERY_MIN_MS,
-  hasRepeatedDay,
-  type Trigger,
-  type Weekday,
-  WeekdaySchema,
-} from "./schedule.js";
+
+// No zod here: the workspace imports this file through `browser.ts`, and `schedule.ts` builds the
+// schemas from these constants, so the page and the daemon read one grammar.
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+export type Trigger =
+  | { kind: "daily"; time: string; weekdays: Weekday[] }
+  | { kind: "every"; everyMs: number }
+  | { kind: "watch"; path: string; quietMs: number; gapMs: number };
+
+const HOUR_MS = 60 * 60_000;
+
+/** `HH:MM`, 00:00 to 23:59: the schema and `agn schedule add --daily` both test against it. */
+export const DAILY_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** The bounds of an `every` interval, shared by the schema and the CLI flag parser. */
+export const EVERY_MIN_MS = 60_000;
+export const EVERY_MAX_MS = 24 * HOUR_MS;
+
+export const DEFAULT_QUIET_MS = 30_000;
+export const DEFAULT_GAP_MS = 5 * 60_000;
+
+/** All seven is every day; a repeated day would print twice and count twice. */
+export function hasRepeatedDay(days: readonly Weekday[]): boolean {
+  return new Set(days).size !== days.length;
+}
+
+/** The one writer of a trigger's text: the CLI, `agn doctor` and the workspace all print this. */
+export function formatTrigger(trigger: Trigger): string {
+  switch (trigger.kind) {
+    case "daily": {
+      if (trigger.weekdays.length === WEEKDAYS.length) {
+        return `daily ${trigger.time}`;
+      }
+      const days = WEEKDAYS.filter((day) => trigger.weekdays.includes(day));
+      return `daily ${trigger.time} ${days.join(",")}`;
+    }
+    case "every":
+      return `every ${formatInterval(trigger.everyMs)}`;
+    case "watch":
+      return `watch ${trigger.path}`;
+  }
+}
+
+function formatInterval(ms: number): string {
+  if (ms % HOUR_MS === 0) {
+    return `${ms / HOUR_MS}h`;
+  }
+  if (ms % 60_000 === 0) {
+    return `${ms / 60_000}m`;
+  }
+  return `${ms / 1_000}s`;
+}
 
 /** The trigger flags as typed: `agn schedule add` passes its options, the workspace its fields. */
 export type TriggerFlags = {
@@ -92,18 +135,18 @@ function daily(time: string, weekdays: string | undefined): Trigger {
   return {
     kind: "daily",
     time,
-    weekdays: weekdays === undefined ? [...WeekdaySchema.options] : days(weekdays),
+    weekdays: weekdays === undefined ? [...WEEKDAYS] : days(weekdays),
   };
 }
 
 function days(text: string): Weekday[] {
-  const hint = `List days from ${WeekdaySchema.options.join(",")}, separated by commas.`;
+  const hint = `List days from ${WEEKDAYS.join(",")}, separated by commas.`;
   const parsed = text.split(",").map((day) => {
-    const result = WeekdaySchema.safeParse(day.trim());
-    if (!result.success) {
+    const weekday = WEEKDAYS.find((known) => known === day.trim());
+    if (weekday === undefined) {
       throw invalid(`--weekdays: "${day}" is not a weekday`, hint);
     }
-    return result.data;
+    return weekday;
   });
   if (hasRepeatedDay(parsed)) {
     throw invalid(`--weekdays ${text} lists a day twice`, hint);

@@ -3,8 +3,8 @@ const zone = process.env.TZ;
 process.env.TZ = "America/New_York";
 
 import { afterAll, describe, expect, it } from "vitest";
-import type { Trigger, Weekday } from "./schedule.js";
 import { nextRun } from "./schedule-next-run.js";
+import type { Trigger, Weekday } from "./schedule-trigger.js";
 
 const WEEK: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
