@@ -52,6 +52,9 @@ const statusByCode: Record<string, number> = {
   // The repo was removed: `agn add` of its path brings the row, and its history, back.
   "repo-removed": 409,
   "task-active": 409,
+  // Only a finished bot run has a result to mark read; anything else leaves the queue on its own.
+  "task-not-a-run": 409,
+  "run-not-finished": 409,
   "session-not-running": 409,
   "session-not-attachable": 409,
   // The harness is showing a screen only the user can answer, so agn typed nothing into the pane.
@@ -118,6 +121,9 @@ const statusByCode: Record<string, number> = {
   // git could not be asked - a lock, a timeout, a git that would not run. Nothing was decided and
   // nothing is wrong with the request, so the caller retries.
   "git-unavailable": 503,
+  // A run.json agn wrote no longer parses: the file's state, reported like a ledger row that does
+  // not match its type, not a request the caller can fix.
+  "run-record-invalid": 500,
   "request-invalid": 400,
   "ambiguous-id": 400,
   "path-not-found": 400,

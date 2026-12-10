@@ -112,6 +112,21 @@ describe("EventInputSchema", () => {
     expect(EventInputSchema.safeParse({ ...deleted, payload: {} }).success).toBe(false);
   });
 
+  it("parses task.read and rejects a status that is not one", () => {
+    const read: EventInput<"task.read"> = {
+      ts: "2026-09-10T12:36:00.000Z",
+      taskId: "t3n9v2wxyz",
+      repoId: "r7k2m4pqrs",
+      kind: "task.read",
+      payload: { status: "done" },
+    };
+    expect(EventInputSchema.parse(read)).toEqual(read);
+    expect(EventSchema.parse({ ...read, id: 9 })).toEqual({ ...read, id: 9 });
+    expect(EventInputSchema.safeParse({ ...read, payload: { status: "read" } }).success).toBe(
+      false,
+    );
+  });
+
   it("tells repo.registered and repo.updated apart", () => {
     const updated = { ...repoInput, kind: "repo.updated" as const };
     expect(EventInputSchema.parse(updated)).toEqual(updated);
