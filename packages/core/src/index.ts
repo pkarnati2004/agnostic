@@ -3,6 +3,7 @@ export * from "./ag-text.js";
 export * from "./appearance.js";
 export * from "./bot-api.js";
 export * from "./bot-file.js";
+export * from "./bot-templates.js";
 export * from "./branch-api.js";
 export * from "./catalog-api.js";
 export * from "./changes-api.js";
