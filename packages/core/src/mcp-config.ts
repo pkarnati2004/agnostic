@@ -13,11 +13,11 @@ export type McpServer = { name: string } & (
 export type McpConfig = { servers: McpServer[] };
 
 /** A bare TOML key and a JSON key at once, so one name works in all three target files. */
-const SERVER_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const ServerNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
 
 const VARIABLE = /^\$([A-Za-z_][A-Za-z0-9_]*)$/;
 
-const VALUE_HINT = "write the whole value as $NAME and put the rest in the variable";
+export const VALUE_HINT = "write the whole value as $NAME and put the rest in the variable";
 
 /**
  * Half a variable is never guessed at: `${NAME}` and `Bearer $TOKEN` would each mean something
@@ -39,32 +39,37 @@ const ValueSchema = z
 
 /**
  * One shape with every key optional rather than a union: a union reports both branches' failures
- * for one typo, and the two mistakes worth naming are "both" and "neither".
+ * for one typo, and the two mistakes worth naming are "both" and "neither". Exported unchecked, so
+ * `~/.agnostic/mcp.yaml` can extend it with `repos` and apply the same check and transform.
  */
-const ServerSchema = z
-  .strictObject({
-    command: z.string().min(1).optional(),
-    args: z.array(z.string()).optional(),
-    env: z.record(z.string().min(1), ValueSchema).optional(),
-    url: z.url().optional(),
-    headers: z.record(z.string().min(1), ValueSchema).optional(),
-  })
-  .check((ctx) => {
-    const message = transportProblem(ctx.value);
-    if (message !== null) {
-      ctx.issues.push({ code: "custom", input: ctx.value, message });
-    }
-  })
-  .transform((server) =>
-    server.command === undefined
-      ? { kind: "remote" as const, url: server.url ?? "", headers: server.headers ?? {} }
-      : {
-          kind: "stdio" as const,
-          command: server.command,
-          args: server.args ?? [],
-          env: server.env ?? {},
-        },
-  );
+export const ServerFieldsSchema = z.strictObject({
+  command: z.string().min(1).optional(),
+  args: z.array(z.string()).optional(),
+  env: z.record(z.string().min(1), ValueSchema).optional(),
+  url: z.url().optional(),
+  headers: z.record(z.string().min(1), ValueSchema).optional(),
+});
+
+type ServerFields = z.output<typeof ServerFieldsSchema>;
+
+/** The transport rule as a zod check, for every schema built on `ServerFieldsSchema`. */
+export function checkTransport(ctx: z.core.ParsePayload<ServerFields>): void {
+  const message = transportProblem(ctx.value);
+  if (message !== null) {
+    ctx.issues.push({ code: "custom", input: ctx.value, message });
+  }
+}
+
+/** The checked fields as a server with no name yet; the caller knows the name from the mapping. */
+export function toServer(server: ServerFields): DistributiveOmit<McpServer, "name"> {
+  return server.command === undefined
+    ? { kind: "remote", url: server.url ?? "", headers: server.headers ?? {} }
+    : { kind: "stdio", command: server.command, args: server.args ?? [], env: server.env ?? {} };
+}
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+const ServerSchema = ServerFieldsSchema.check(checkTransport).transform(toServer);
 
 /** Only which keys the file set decides this, so the values stay whatever the schema made them. */
 function transportProblem(server: {
@@ -92,7 +97,7 @@ function transportProblem(server: {
 /** The mapping becomes a list in file order: every target writes the servers the way they are read. */
 export const McpConfigSchema: z.ZodType<McpConfig, unknown> = z
   .strictObject({
-    servers: z.record(z.string().regex(SERVER_NAME), ServerSchema),
+    servers: z.record(ServerNameSchema, ServerSchema),
   })
   .check((ctx) => {
     if (Object.keys(ctx.value.servers).length === 0) {

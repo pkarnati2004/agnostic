@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { type AgnosticPaths, isDirectory } from "@agnostic/core";
+import { type AgnosticPaths, isDirectory, type RepoListRow } from "@agnostic/core";
 import type { Command } from "commander";
 import type { CliContext } from "./context.js";
 import { CliError } from "./error.js";
@@ -18,9 +18,16 @@ type Resolved = { repoId: string; taskId: string | null };
 export async function resolveRepo(ctx: CliContext, flag: string | undefined): Promise<Resolved> {
   if (flag !== undefined) {
     const path = expand(ctx.cwd, flag);
-    return looksLikePath(flag) || (await isDirectory(path))
-      ? { repoId: await repoIdAt(ctx, path), taskId: null }
-      : { repoId: flag, taskId: null };
+    if (!looksLikePath(flag) && !(await isDirectory(path))) {
+      return { repoId: flag, taskId: null };
+    }
+    const { repos } = await (await ctx.client()).listRepos({ all: true });
+    const atPath = await repoAtPath(path, repos);
+    if (atPath !== null) {
+      return { repoId: atPath.id, taskId: null };
+    }
+    // `api` may be a repo's id or name and an unregistered directory in the cwd at once.
+    return looksLikePath(flag) ? notRegistered(path, flag) : { repoId: flag, taskId: null };
   }
   const worktree = await worktreeTask(ctx.paths, await realpathOrSelf(ctx.cwd));
   if (worktree !== null) {
@@ -79,17 +86,48 @@ export async function requireTaskId(
   );
 }
 
-async function repoIdAt(ctx: CliContext, path: string): Promise<string> {
-  const real = await realpathOrSelf(path);
-  const { repos } = await (await ctx.client()).listRepos({ all: true });
-  const match = repos.find((repo) => repo.path === real);
-  if (match === undefined) {
-    throw new CliError(`${real} is not a registered repo`, {
-      code: "repo-not-registered",
-      hint: `Run \`agn add ${path}\` first.`,
-    });
+/**
+ * A repo the user named by path, id, id prefix or name, among the rows the caller already listed;
+ * a command that resolves several refs asks the daemon once.
+ */
+export async function repoByRef(
+  ctx: CliContext,
+  ref: string,
+  repos: RepoListRow[],
+): Promise<RepoListRow> {
+  const path = expand(ctx.cwd, ref);
+  if (looksLikePath(ref) || (await isDirectory(path))) {
+    const atPath = await repoAtPath(path, repos);
+    if (atPath !== null) {
+      return atPath;
+    }
+    if (looksLikePath(ref)) {
+      return notRegistered(path, ref);
+    }
   }
-  return match.id;
+  const exact = repos.filter((repo) => repo.id === ref || repo.name === ref);
+  const matches = exact.length > 0 ? exact : repos.filter((repo) => repo.id.startsWith(ref));
+  const [only, second] = matches;
+  if (only === undefined || second !== undefined) {
+    throw new CliError(
+      only === undefined ? `no repo is named ${ref}` : `${ref} names more than one repo`,
+      { code: "repo-not-resolved", hint: "Pass the repo's id or path; `agn repos` lists both." },
+    );
+  }
+  return only;
+}
+
+/** The registered repo at a path, compared by real path; null when none is. */
+async function repoAtPath(path: string, repos: RepoListRow[]): Promise<RepoListRow | null> {
+  const real = await realpathOrSelf(path);
+  return repos.find((repo) => repo.path === real) ?? null;
+}
+
+async function notRegistered(path: string, ref: string): Promise<never> {
+  throw new CliError(`${await realpathOrSelf(path)} is not a registered repo`, {
+    code: "repo-not-registered",
+    hint: `Run \`agn add ${ref}\` first.`,
+  });
 }
 
 /** Nested checkouts are legal, so the longest path that is a prefix of the cwd wins. */

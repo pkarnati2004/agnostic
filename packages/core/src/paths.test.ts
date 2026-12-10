@@ -23,6 +23,7 @@ describe("agnosticPaths", () => {
       db: "/tmp/agnostic-test/agnostic.db",
       authToken: "/tmp/agnostic-test/auth-token",
       config: "/tmp/agnostic-test/config.yaml",
+      mcp: "/tmp/agnostic-test/mcp.yaml",
       worktrees: "/tmp/agnostic-test/worktrees",
       logs: "/tmp/agnostic-test/logs",
       sessions: "/tmp/agnostic-test/sessions",

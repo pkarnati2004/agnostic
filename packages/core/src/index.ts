@@ -8,6 +8,8 @@ export * from "./commit-prompt.js";
 export * from "./compare-api.js";
 export * from "./config-api.js";
 export * from "./config-defaults.js";
+export * from "./connection.js";
+export * from "./connection-api.js";
 export * from "./daemon-api.js";
 export * from "./daemon-client.js";
 export * from "./daemon-probe.js";
