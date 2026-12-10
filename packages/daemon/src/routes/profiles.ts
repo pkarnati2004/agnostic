@@ -8,10 +8,11 @@ import {
 } from "@agnostic/core";
 import { apiKeyVars, headlessRunTargets } from "@agnostic/registry";
 import { Hono } from "hono";
-import { type DaemonContext, planOptions } from "../app.js";
+import type { DaemonContext } from "../app.js";
 import { readDaemonConfig } from "../daemon-config.js";
 import { writeDaemonConfig } from "../daemon-config-write.js";
 import { requestInvalid } from "../error.js";
+import { planOptions } from "../real-detect.js";
 
 /**
  * `GET /profiles` is cheap and answers from the last detection; `POST /doctor` is the one call

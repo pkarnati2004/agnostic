@@ -57,15 +57,6 @@ describe("GET /schedules order", () => {
 });
 
 describe("POST /schedules refusals", () => {
-  it("says the watch trigger comes in the next chunk", async () => {
-    fx = await createScheduleDaemon();
-    const watch = { kind: "watch", path: fx.memory, quietMs: 30_000, gapMs: 300_000 };
-    const refused = await errorOf(await fx.add({ trigger: watch }));
-    expect(refused).toMatchObject({ status: 400, code: "schedule-trigger-invalid" });
-    expect(refused.text).toContain("next chunk");
-    expect(await fx.rows()).toEqual([]);
-  });
-
   it("refuses catchUp with a watch trigger", async () => {
     fx = await createScheduleDaemon();
     const watch = { kind: "watch", path: fx.memory, quietMs: 30_000, gapMs: 300_000 };

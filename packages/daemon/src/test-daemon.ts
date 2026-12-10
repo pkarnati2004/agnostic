@@ -13,7 +13,6 @@ import {
 import { createTmuxExecutor, readTmuxVersion, tmuxConfigStale } from "@agnostic/executor-tmux";
 import { type Ledger, openLedger } from "@agnostic/ledger";
 import type { LocalServer } from "@agnostic/registry";
-import { type ServerType, serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { createApp } from "./app.js";
 import { createCatalogStore } from "./catalog-store.js";
@@ -21,7 +20,7 @@ import type { Clock } from "./clock.js";
 import type { Detection } from "./detection-cache.js";
 import { createEventFeed } from "./event-feed.js";
 import { createLogger } from "./log.js";
-import type { UpgradeHandler } from "./terminal-socket.js";
+import type { WatchFn } from "./schedule-watch.js";
 import {
   fixtureCatalog,
   fixtureCatalogPath,
@@ -31,6 +30,7 @@ import {
 } from "./test-detection.js";
 import { idleExecutor } from "./test-idle-executor.js";
 import { createLaunchEnv, type LaunchEnv } from "./test-launch-env.js";
+import { listener } from "./test-listener.js";
 import { createWorkspace, type TestRepoOptions } from "./test-workspace.js";
 import { createVerdictSweep, type VerdictSweep } from "./verdict-sweep.js";
 
@@ -74,30 +74,6 @@ export async function waitFor(
   throw new Error(`${what} was still not true after ${timeoutMs}ms`);
 }
 
-/** A real loopback listener, for the tests that need frames on the wire and not just a Response. */
-function listener(app: Hono, upgrade: UpgradeHandler, onPort: (port: number) => void) {
-  let server: ServerType | null = null;
-  return {
-    start: (): Promise<string> =>
-      new Promise((ready) => {
-        server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 }, (address) => {
-          onPort(address.port);
-          ready(`http://127.0.0.1:${address.port}`);
-        });
-        server.on("upgrade", upgrade);
-      }),
-    stop: async (): Promise<void> => {
-      if (server === null) {
-        return;
-      }
-      if ("closeAllConnections" in server) {
-        server.closeAllConnections();
-      }
-      await new Promise<void>((done) => server?.close(() => done()));
-    },
-  };
-}
-
 /** A test's shim ahead of the real tool on the PATH every command the daemon runs is found on. */
 function shimmed(env: Record<string, string>, prefix?: string): Record<string, string> {
   return prefix === undefined ? env : { ...env, PATH: `${prefix}:${env.PATH ?? ""}` };
@@ -137,6 +113,8 @@ type TestDaemonOptions = {
   botRunTimeoutMs?: number;
   /** The scheduler's clock; `fakeClock` in test-clock.ts moves time without waiting for it. */
   clock?: Clock;
+  /** Stands in for `fs.watch` under every watch schedule. */
+  watch?: WatchFn;
 };
 
 /** Everything a test daemon owns on disk and in memory, before any route exists. */
@@ -237,6 +215,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     ...(opts.specTimeoutMs === undefined ? {} : { specTimeoutMs: opts.specTimeoutMs }),
     ...(opts.botRunTimeoutMs === undefined ? {} : { botRunTimeoutMs: opts.botRunTimeoutMs }),
     ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+    ...(opts.watch === undefined ? {} : { watch: opts.watch }),
   });
   const server = listener(app, upgrade, (bound) => {
     port = bound;

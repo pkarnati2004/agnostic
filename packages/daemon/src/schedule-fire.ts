@@ -40,6 +40,47 @@ export async function fireSchedule(
 }
 
 /**
+ * Pick 9: a quiet watch fires only while its bot has no run open and once `gapMs` has passed since
+ * its last run started and ended. A change inside that window is dropped, not deferred, and leaves
+ * no event: that is how the bot's own writes to the folder start nothing.
+ */
+export async function fireOnChange(
+  ctx: DaemonContext,
+  id: string,
+  closed: () => boolean,
+): Promise<void> {
+  const schedule = ctx.ledger.schedules.get(id);
+  if (closed() || schedule?.enabled !== true || schedule.trigger.kind !== "watch") {
+    return;
+  }
+  const held = await heldBack(ctx, schedule, schedule.trigger.gapMs);
+  if (held !== null) {
+    ctx.log.info(`schedule ${id} change dropped: ${held}`, { scheduleId: id });
+    return;
+  }
+  await fireSchedule(ctx, schedule, "watch");
+}
+
+/** Why a watch change may not fire now, or null when it may. */
+async function heldBack(
+  ctx: DaemonContext,
+  schedule: Schedule,
+  gapMs: number,
+): Promise<string | null> {
+  if ((await openRuns(ctx, { name: schedule.bot }))[0] !== undefined) {
+    return "the bot has a run open";
+  }
+  const last = schedule.lastTaskId === null ? null : ctx.ledger.tasks.get(schedule.lastTaskId);
+  // The last run is closed here, so its `updatedAt` is when it ended.
+  const since = Math.max(
+    ...[schedule.lastRunAt, last?.updatedAt ?? null].flatMap((at) =>
+      at === null ? [] : [Date.parse(at)],
+    ),
+  );
+  return ctx.clock.now().getTime() - since < gapMs ? "inside the gap after its last run" : null;
+}
+
+/**
  * The user's own fire: a refusal is the HTTP answer, and the next slot stays where it is. A run
  * that started is answered even when the row was removed meanwhile, with the row as last read.
  */

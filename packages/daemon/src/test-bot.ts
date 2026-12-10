@@ -7,6 +7,7 @@ import type { Profile, RunRecord, Task, TaskResponse } from "@agnostic/core";
 import type { Ledger } from "@agnostic/ledger";
 import type { Clock } from "./clock.js";
 import type { Detection } from "./detection-cache.js";
+import type { WatchFn } from "./schedule-watch.js";
 import { createTestDaemon, type TestDaemon, waitFor } from "./test-daemon.js";
 import { fixtureDetection, fixtureProfile } from "./test-detection.js";
 
@@ -41,6 +42,7 @@ export type BotDaemonOptions = {
   memory?: boolean;
   profiles?: Profile[];
   clock?: Clock;
+  watch?: WatchFn;
   /** Bot files, by name, written before the app starts, for a schedule that fires at start. */
   bots?: Record<string, string>;
   seed?: (ledger: Ledger) => void;
@@ -74,6 +76,7 @@ export async function createBotDaemon(opts: BotDaemonOptions = {}): Promise<BotF
     env: { BOT_LOG: log, ...opts.env },
     ...(opts.botRunTimeoutMs === undefined ? {} : { botRunTimeoutMs: opts.botRunTimeoutMs }),
     ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+    ...(opts.watch === undefined ? {} : { watch: opts.watch }),
     // Before the app starts: its scheduler reads the config and the bot files at start.
     seed: (ledger, paths) => {
       const memoryLine = opts.memory === false ? "" : `memory:\n  path: ${memory}\n`;

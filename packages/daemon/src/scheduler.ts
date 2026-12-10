@@ -1,7 +1,8 @@
 import { errorMessage, nextRun, type Schedule } from "@agnostic/core";
 import type { DaemonContext } from "./app.js";
 import type { ClockTimer } from "./clock.js";
-import { fireSchedule } from "./schedule-fire.js";
+import { fireOnChange, fireSchedule } from "./schedule-fire.js";
+import { createWatch, type WatchHandle } from "./schedule-watch.js";
 
 /** The longest one timer is armed for: a laptop that slept wakes into a re-check, not a stale timer. */
 export const MAX_ARM_MS = 60 * 60_000;
@@ -13,17 +14,21 @@ export const RETRY_ARM_MS = 30_000;
 export const LATE_FIRE_MS = 60 * 60_000;
 
 export type Scheduler = {
-  /** After the start chain: the missed pass of pick 6, then the first timer. */
+  /** After the start chain: the missed pass of pick 6, the first timer, and every enabled watch. */
   start(): Promise<void>;
-  /** Called after every write to a schedule, so the timer points at the nearest slot. */
+  /**
+   * Called after every write to a schedule, so the timer points at the nearest slot and the
+   * schedule's watch is open exactly while it is an enabled watch.
+   */
   changed(id: string): Promise<void>;
-  /** Clears the timer; a fire already in flight finishes and nothing fires after it. */
+  /** Clears the timer and closes every watch; a fire already in flight finishes, none after it. */
   close(): Promise<void>;
 };
 
 /**
- * One timer for every schedule, armed for the nearest `nextRunAt` (pick 5). Passes run one after
- * another, never two at once, so two schedules of one bot due together cannot both see it idle.
+ * One timer for every time schedule, armed for the nearest `nextRunAt` (pick 5), and one watch per
+ * enabled watch schedule (pick 9). Passes and watch fires run one after another, never two at
+ * once, so two schedules of one bot due together cannot both see it idle.
  */
 export function createScheduler(ctx: DaemonContext): Scheduler {
   let started = false;
@@ -33,7 +38,10 @@ export function createScheduler(ctx: DaemonContext): Scheduler {
   const failed = (cause: unknown): void => {
     ctx.log.error("schedule pass failed", { message: errorMessage(cause) });
   };
-
+  const queue = (work: () => Promise<unknown>): Promise<void> => {
+    passes = passes.then(work).then(() => undefined, failed);
+    return passes;
+  };
   const arm = (floorMs = 0): void => {
     if (timer !== null) {
       ctx.clock.clearTimeout(timer);
@@ -49,28 +57,27 @@ export function createScheduler(ctx: DaemonContext): Scheduler {
     }
   };
 
-  const pass = (): Promise<void> => {
-    // A pass that failed re-arms no sooner than RETRY_ARM_MS; one that cannot re-arm waits for the
-    // next change.
-    passes = passes
-      .then(() => passOk(ctx, () => closed, failed))
-      .then((ok) => arm(ok ? 0 : RETRY_ARM_MS))
-      .catch(failed);
-    return passes;
-  };
+  // A pass that failed re-arms no sooner than RETRY_ARM_MS; one that cannot re-arm waits for the
+  // next change.
+  const pass = (): Promise<void> =>
+    queue(async () => arm((await passOk(ctx, () => closed, failed)) ? 0 : RETRY_ARM_MS));
 
+  const fireWatch = (id: string) => queue(() => fireOnChange(ctx, id, () => closed));
+  const watches = createWatches(ctx, () => started && !closed, fireWatch);
   return {
     start: async () => {
       if (started || closed) {
         return;
       }
       started = true;
+      watches.openAll();
       await pass();
     },
     // Never rejects: the write that called it is committed, so its answer is not a 500.
-    changed: async () => {
+    changed: async (id) => {
       try {
         arm();
+        watches.sync(id);
       } catch (cause) {
         failed(cause);
       }
@@ -78,7 +85,54 @@ export function createScheduler(ctx: DaemonContext): Scheduler {
     close: async () => {
       closed = true;
       arm();
+      watches.closeAll();
       await passes;
+    },
+  };
+}
+
+/**
+ * One watch per enabled watch schedule (pick 9), opened and closed as its row changes. None opens
+ * before the scheduler starts, which opens them all, or after it closes.
+ */
+function createWatches(
+  ctx: DaemonContext,
+  live: () => boolean,
+  onQuiet: (id: string) => Promise<void>,
+) {
+  const open = new Map<string, WatchHandle>();
+  const sync = (id: string): void => {
+    const schedule = ctx.ledger.schedules.get(id);
+    const trigger = live() && schedule?.enabled === true ? schedule.trigger : null;
+    if (trigger?.kind !== "watch") {
+      open.get(id)?.close();
+      open.delete(id);
+      return;
+    }
+    // An open watch is kept as is: a trigger edit (no route does one today) must close and reopen it.
+    if (!open.has(id)) {
+      const { path, quietMs } = trigger;
+      const watch = ctx.watch === undefined ? {} : { watch: ctx.watch };
+      // The fire is returned so a test clock can wait for it; a real timer drops it.
+      const fire = () => onQuiet(id);
+      open.set(
+        id,
+        createWatch({ path, quietMs, clock: ctx.clock, log: ctx.log, onQuiet: fire, ...watch }),
+      );
+    }
+  };
+  return {
+    sync,
+    openAll: (): void => {
+      for (const { id } of ctx.ledger.schedules.list({ enabled: true })) {
+        sync(id);
+      }
+    },
+    closeAll: (): void => {
+      for (const watch of open.values()) {
+        watch.close();
+      }
+      open.clear();
     },
   };
 }

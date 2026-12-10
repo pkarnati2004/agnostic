@@ -33,7 +33,10 @@ export function assertBotSlotFree(
 }
 
 /** A bot's open runs, each reconciled first so a run whose process died unseen is not counted. */
-export async function openRuns(ctx: GuardContext, bot: BotDefinition): Promise<Task[]> {
+export async function openRuns(
+  ctx: GuardContext,
+  bot: Pick<BotDefinition, "name">,
+): Promise<Task[]> {
   for (const task of ctx.ledger.tasks.list({ bot: bot.name, status: OPEN })) {
     await ctx.lifecycle.reconcile(task);
   }

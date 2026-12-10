@@ -117,11 +117,13 @@ describe("POST /schedules", () => {
     expect(refused.message).toContain("catchUp");
   });
 
-  it("refuses a watch trigger until watches land", async () => {
+  it("accepts a watch trigger on a folder outside agn's home, with no next slot", async () => {
     fx = await createScheduleDaemon();
     const watch = { kind: "watch", path: fx.memory, quietMs: 30_000, gapMs: 300_000 };
-    const refused = await codeOf(await fx.add({ trigger: watch }));
-    expect(refused).toMatchObject({ status: 400, code: "schedule-trigger-invalid" });
+    const response = await fx.add({ trigger: watch });
+    expect(response.status).toBe(201);
+    const { schedule } = (await response.json()) as ScheduleResponse;
+    expect(schedule).toMatchObject({ trigger: watch, nextRunAt: null, problem: null });
   });
 
   it("refuses a body that does not parse, 400 request-invalid", async () => {
