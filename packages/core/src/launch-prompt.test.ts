@@ -70,6 +70,7 @@ function input(over: Partial<LaunchPromptInput> = {}): LaunchPromptInput {
     handoff: null,
     commit: null,
     memory: null,
+    bot: null,
     ...over,
   };
 }
@@ -223,6 +224,33 @@ describe("composeLaunchPrompt", () => {
       cursor = at;
     }
     expect(composeLaunchPrompt(full)).toBe(prompt);
+  });
+});
+
+describe("composeLaunchPrompt for a bot run", () => {
+  const bot = {
+    name: "daily",
+    instructions: "Read the inbox.\n\n  Summarise it in one file.",
+    rules: ["Do not push or open a pull request."],
+  };
+
+  it("puts the bot's instructions verbatim, then its rules, under the task line", () => {
+    const prompt = composeLaunchPrompt(input({ bot }));
+    expect(prompt).toContain(
+      "## Instructions\n\nRead the inbox.\n\n  Summarise it in one file.\n\nDo not push or open a pull request.\n\n## Spec",
+    );
+    expect(prompt.indexOf("# Task")).toBeLessThan(prompt.indexOf("## Instructions"));
+  });
+
+  it("writes no rules paragraph when the limits allow everything", () => {
+    const prompt = composeLaunchPrompt(input({ bot: { ...bot, rules: [] } }));
+    expect(prompt).toContain("Summarise it in one file.\n\n## Spec");
+  });
+
+  it("is byte-identical to a prompt with no bot when bot is null", () => {
+    const prompt = composeLaunchPrompt(input({ bot: null }));
+    expect(prompt).not.toContain("## Instructions");
+    expect(prompt).toBe(composeLaunchPrompt(input()));
   });
 });
 

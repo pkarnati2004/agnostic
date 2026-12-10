@@ -46,7 +46,7 @@ describe("RunRecordSchema", () => {
 
   it("reads a stopped record and each failure kind", () => {
     expect(RunRecordSchema.safeParse({ ...DONE, status: "stopped" }).success).toBe(true);
-    for (const failure of ["exit", "timeout", "no-result"]) {
+    for (const failure of ["exit", "error", "timeout", "no-result"]) {
       expect(RunRecordSchema.safeParse({ ...FAILED, failure }).success).toBe(true);
     }
   });

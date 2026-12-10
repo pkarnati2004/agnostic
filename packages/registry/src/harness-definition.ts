@@ -1,4 +1,4 @@
-import type { LimitSource, McpTargetFile, Plan, Route } from "@agnostic/core";
+import type { LimitSource, McpTargetFile, PermissionMode, Plan, Route } from "@agnostic/core";
 import type { HarnessIdentity } from "./harness-identity.js";
 
 export type Tier = 1 | 2;
@@ -76,6 +76,30 @@ export type HeadlessDetect =
   /** The first operand after the binary, as in `codex exec`. */
   | { kind: "subcommand"; name: string };
 
+/**
+ * What a one-shot run left on stdout: its final message, its session, the tools it was refused, and
+ * whether the harness itself called the run an error, which it may do and still exit 0.
+ */
+export type HeadlessRunOutput = {
+  result: string;
+  sessionId: string | null;
+  denials: string[];
+  failed: boolean;
+};
+
+/**
+ * A one-shot run that may act, for a bot run nobody is watching. `headless` is the read-only answer
+ * form; this one takes agn's permission mode and reports a session that can be resumed.
+ */
+export type HeadlessRun = {
+  /** Tokens after the binary; the prompt goes in on stdin, and the route adds its model flag. */
+  args: string[];
+  /** This harness's own flags for each of agn's modes; `default` relaxes nothing. */
+  permission: Record<PermissionMode, string[]>;
+  /** The whole stdout; throws RegistryError headless-output-invalid when it is not that shape. */
+  parse: (stdout: string) => HeadlessRunOutput;
+};
+
 export type HarnessDefinition = HarnessIdentity & {
   binary: string;
   /** Other executable names that mean the same harness; any of them on PATH counts as installed. */
@@ -86,6 +110,8 @@ export type HarnessDefinition = HarnessIdentity & {
   launch: string[];
   /** Tokens after the binary for one read-only answer on stdout, prompt on stdin; null = no headless form. */
   headless: string[] | null;
+  /** The one-shot form a bot run uses; null = no unattended run for this harness. */
+  headlessRun: HeadlessRun | null;
   prompt: PromptDelivery;
   modelFlag: string | null;
   modelSource: ModelProbe | null;

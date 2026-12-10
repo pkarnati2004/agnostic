@@ -169,6 +169,7 @@ export function familyDefinition(source: FamilySource): HarnessDefinition {
     launch: source.launch ?? [],
     // No read-only form is claimed for these: a spec is written by a harness agn has run headless.
     headless: null,
+    headlessRun: null,
     prompt: source.prompt ?? typeAfterStart,
     modelFlag: source.modelFlag ?? null,
     modelSource: source.modelSource ?? null,

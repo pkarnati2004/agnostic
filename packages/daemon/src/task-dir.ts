@@ -1,4 +1,5 @@
-import { isDirectory, type Repo, type Task } from "@agnostic/core";
+import { join } from "node:path";
+import { isDirectory, type Repo, runDir, type Task } from "@agnostic/core";
 import type { DaemonContext } from "./app.js";
 import { DaemonError } from "./error.js";
 import { gitLines, gitStdout } from "./git-read.js";
@@ -13,7 +14,15 @@ export type TaskDir = { dir: string; where: "worktree" | "checkout" };
  * on disk, then the directory an adopted session runs in, then the repo itself.
  */
 export async function taskDir(ctx: DaemonContext, repo: Repo, task: Task): Promise<TaskDir> {
-  assertNotHome(repo, "show changes");
+  if (repo.kind === "home") {
+    // Built only here: the hint names the run's own directory, which only a home run has.
+    const result = join(runDir(ctx.paths, task.id), "result.md");
+    assertNotHome(
+      repo,
+      "show changes",
+      `A home run has no branch to diff; its result is in ${result}.`,
+    );
+  }
   if (repo.kind !== "git") {
     throw new DaemonError(`${repo.name} is a folder repo, so it has no git to read`, {
       code: "repo-not-git",

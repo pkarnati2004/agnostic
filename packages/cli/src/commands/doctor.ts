@@ -58,6 +58,10 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
   for (const line of captureLines(reported(response))) {
     ctx.io.out(line);
   }
+  const unattended = unattendedLine(response);
+  if (unattended !== null) {
+    ctx.io.out(unattended);
+  }
   for (const tool of response.tools) {
     ctx.io.out(toolLine(tool));
   }
@@ -138,6 +142,18 @@ function captureState(capture: LimitCapture): string {
     case "none":
       return "none yet - run agn hooks install, or start a task";
   }
+}
+
+/** Which installed agents a bot can run with nobody attached, and which it cannot. */
+function unattendedLine(response: DoctorResponse): string | null {
+  const installed = response.harnesses.filter((row) => row.path !== null).map((row) => row.harness);
+  if (installed.length === 0) {
+    return null;
+  }
+  const able = installed.filter((harness) => response.unattended.includes(harness));
+  const unable = installed.filter((harness) => !response.unattended.includes(harness));
+  const line = `unattended runs: ${able.length === 0 ? "none" : able.join(", ")}`;
+  return unable.length === 0 ? line : `${line} (not available for ${unable.join(", ")})`;
 }
 
 /** Not a harness and not in the table: `gh` is what `agn handoff` opens a pull request with. */

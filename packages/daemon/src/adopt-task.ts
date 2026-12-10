@@ -60,7 +60,11 @@ export async function listSessions(
  * explains it are written together (ADR 007).
  */
 export async function adoptTask(ctx: DaemonContext, repo: Repo, req: AdoptRequest): Promise<Task> {
-  assertNotHome(repo, "adopt a session");
+  assertNotHome(
+    repo,
+    "adopt a session",
+    "Adopt the session under a repo you added with `agn add`.",
+  );
   await assertRepoUsable(repo);
   const sessions = await listSessions(ctx, repo, req.path);
   const session = sessions.find((candidate) => candidate.pid === req.pid);

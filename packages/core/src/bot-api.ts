@@ -44,7 +44,11 @@ export type RunRecord = {
   bot: string;
   status: "running" | "done" | "waiting" | "failed" | "stopped";
   needed: string[];
-  failure: "exit" | "timeout" | "no-result" | null;
+  /**
+   * `exit` a non-zero exit code, `error` a result the harness itself marked as an error (it may
+   * still exit 0), `no-result` output agn could not read.
+   */
+  failure: "exit" | "error" | "timeout" | "no-result" | null;
   exitCode: number | null;
   sessionId: string | null;
   startedAt: string;
@@ -56,7 +60,7 @@ export const RunRecordSchema: z.ZodType<RunRecord> = z.strictObject({
   bot: BotNameSchema,
   status: z.enum(["running", "done", "waiting", "failed", "stopped"]),
   needed: z.array(z.string()),
-  failure: z.enum(["exit", "timeout", "no-result"]).nullable(),
+  failure: z.enum(["exit", "error", "timeout", "no-result"]).nullable(),
   exitCode: z.number().int().nullable(),
   sessionId: z.string().min(1).nullable(),
   startedAt: z.iso.datetime(),

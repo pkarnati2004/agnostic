@@ -1,0 +1,44 @@
+#!/bin/sh
+# A harness's one-shot run, for the bot tests and the smoke: it reads the prompt on stdin and prints
+# one result object in the shape `claude -p --output-format json` prints. A prompt that says
+# "need permission" answers one refused Bash call. BOT_LOG names a directory where each run keeps
+# what it was asked under its task id; BOT_SLEEP, BOT_EXIT, BOT_RESULT, BOT_SESSION and BOT_RAW shape the run.
+# BOT_CHILD starts a tool process of its own that outlives the script unless its group is ended,
+# with its pid in child.txt; BOT_IS_ERROR prints a result marked as an error.
+set -u
+prompt=$(cat)
+if [ -n "${BOT_LOG:-}" ]; then
+  dir="$BOT_LOG/${AGN_TASK_ID:-none}"
+  mkdir -p "$dir"
+  printf '%s\n' "$prompt" > "$dir/prompt.txt"
+  printf '%s\n' "$*" > "$dir/args.txt"
+  # One argument per line, so a test can compare the argv token by token.
+  printf '%s\n' "$@" > "$dir/argv.txt"
+  { printf 'PWD=%s\n' "$PWD"; env; } > "$dir/env.txt"
+  printf '%s\n' "$$" > "$dir/pid.txt"
+fi
+if [ -n "${BOT_CHILD:-}" ]; then
+  sleep "$BOT_CHILD" > /dev/null 2>&1 &
+  printf '%s\n' "$!" > "$BOT_LOG/${AGN_TASK_ID:-none}/child.txt"
+fi
+if [ -n "${BOT_SLEEP:-}" ]; then
+  # In the background with its output closed, so a TERM ends this script and nothing holds stdout.
+  sleep "$BOT_SLEEP" > /dev/null 2>&1 &
+  child=$!
+  trap 'kill "$child" 2>/dev/null; exit 143' TERM
+  wait "$child"
+fi
+if [ -n "${BOT_RAW:-}" ]; then
+  # Output that is not a result object, for the run that has to end with no result.
+  printf '%s\n' "$BOT_RAW"
+  exit "${BOT_EXIT:-0}"
+fi
+denials='[]'
+case "$prompt" in
+  *"need permission"*)
+    denials='[{"tool_name":"Bash","tool_use_id":"toolu_01","tool_input":{"command":"ls"}}]'
+    ;;
+esac
+printf '{"type":"result","subtype":"success","is_error":%s,"result":"%s","session_id":"%s","permission_denials":%s}\n' \
+  "${BOT_IS_ERROR:-false}" "${BOT_RESULT:-fake bot result}" "${BOT_SESSION:-fake-bot-1}" "$denials"
+exit "${BOT_EXIT:-0}"

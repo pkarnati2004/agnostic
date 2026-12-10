@@ -65,6 +65,7 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
     tmuxConfigStale: false,
     keys: [],
     tmux: { version: "3.4", ok: true },
+    unattended: [],
     ...over,
   };
 }

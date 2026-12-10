@@ -1,4 +1,4 @@
-import { type HarnessId, isProcessAlive } from "@agnostic/core";
+import { type HarnessId, isProcessAlive, signalGroup } from "@agnostic/core";
 import { pidRunsHarness } from "@agnostic/executor-tmux";
 import { harnessDefinition } from "@agnostic/registry";
 
@@ -22,22 +22,34 @@ export async function endProcess(pid: number, harness: HarnessId): Promise<Proce
   if (!(await pidRunsHarness(pid, harnessDefinition(harness).processNames))) {
     return "not-the-harness";
   }
-  if (!signal(pid, "SIGTERM")) {
+  return escalate((sig) => signal(pid, sig));
+}
+
+/**
+ * An unattended run agn spawned as the leader of its own process group: the harness and every
+ * command or server it started. No name check, since the daemon is still waiting on that child.
+ */
+export function endGroup(pid: number): Promise<ProcessEnd> {
+  return escalate((sig) => signalGroup(pid, sig));
+}
+
+async function escalate(send: (sig: NodeJS.Signals | 0) => boolean): Promise<ProcessEnd> {
+  if (!send("SIGTERM")) {
     return "gone";
   }
   const deadline = Date.now() + GRACE_MS;
   while (Date.now() < deadline) {
-    if (!isProcessAlive(pid)) {
+    if (!send(0)) {
       return "signalled";
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
-  signal(pid, "SIGKILL");
+  send("SIGKILL");
   return "signalled";
 }
 
 /** True when the signal reached a process. ESRCH is one that has gone; EPERM is one that is there. */
-function signal(pid: number, sig: NodeJS.Signals): boolean {
+function signal(pid: number, sig: NodeJS.Signals | 0): boolean {
   try {
     process.kill(pid, sig);
     return true;

@@ -127,6 +127,18 @@ describe("the home repo over the API", () => {
     }
   });
 
+  it("points changes on a home run at its result.md", async () => {
+    const home = await ensureHomeRepo(ctx);
+    const run = botRun(home.id);
+    const response = await daemon.request(`/tasks/${run.id}/changes`);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "repo-home",
+        hint: expect.stringContaining(join(daemon.paths.runs, run.id, "result.md")),
+      },
+    });
+  });
+
   it("refuses to close or remove the home repo, which every bot run looks up", async () => {
     const home = await ensureHomeRepo(ctx);
     for (const response of [
@@ -134,7 +146,9 @@ describe("the home repo over the API", () => {
       await daemon.request(`/repos/${home.id}`, { method: "DELETE" }),
     ]) {
       expect(response.status).toBe(409);
-      expect(await response.json()).toMatchObject({ error: { code: "repo-home" } });
+      expect(await response.json()).toMatchObject({
+        error: { code: "repo-home", hint: expect.stringContaining("agn's own and stays") },
+      });
     }
     expect(daemon.ledger.repos.get(home.id)?.status).toBe("active");
   });
@@ -143,7 +157,12 @@ describe("the home repo over the API", () => {
     const home = await ensureHomeRepo(ctx);
     const response = await post(`/repos/${home.id}/adopt`, { path: daemon.paths.runs, pid: 1 });
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: { code: "repo-home" } });
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "repo-home",
+        hint: expect.stringContaining("a repo you added with `agn add`"),
+      },
+    });
     expect(daemon.ledger.tasks.list({ repoId: home.id })).toEqual([]);
   });
 

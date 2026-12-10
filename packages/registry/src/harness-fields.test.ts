@@ -49,6 +49,20 @@ describe("the seven fields shared code dispatches on", () => {
     }
   });
 
+  it("gives an unattended run form to Claude Code and Codex only", () => {
+    expect(row("claude-code").headlessRun?.args).toEqual(["-p", "--output-format", "json"]);
+    expect(row("codex").headlessRun?.args).toEqual(["exec", "--json", "--skip-git-repo-check"]);
+    for (const def of harnesses.filter((r) => r.id !== "claude-code" && r.id !== "codex")) {
+      expect(def.headlessRun, def.id).toBeNull();
+    }
+    expect(harnessDefinition("other:mytool").headlessRun).toBeNull();
+    // Pi and OpenCode have a full row of their own, and every family and tier-2 row follows them.
+    expect(row("pi").headlessRun).toBeNull();
+    expect(row("opencode").headlessRun).toBeNull();
+    expect(harnesses.filter((r) => r.headlessRun !== null)).toHaveLength(2);
+    expect(harnesses.length).toBeGreaterThan(10);
+  });
+
   it("gives every definition the identity row's name, mark and vendor", () => {
     expect(harnesses.map((def) => def.id)).toEqual(harnessIdentities.map((row) => row.id));
     for (const def of harnesses) {

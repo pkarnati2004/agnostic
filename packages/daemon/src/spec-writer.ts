@@ -53,11 +53,8 @@ export function chooseSpecWriter(input: {
   if (input.override !== null) {
     return named(input.profiles, input.catalog, input.override);
   }
-  const ranked = candidates(input.profiles, input.catalog).sort(
-    (a, b) => a.price - b.price || rank(a.profile.harness) - rank(b.profile.harness),
-  );
-  const first = ranked[0];
-  if (first === undefined) {
+  const first = cheapestSubscription(input.profiles, input.catalog, writesSpecs);
+  if (first === null) {
     throw new DaemonError("no subscription-billed agent can write specs on this machine", {
       code: "spec-writer-unavailable",
       hint: WRITE_IT_YOURSELF,
@@ -88,11 +85,30 @@ function named(profiles: Profile[], catalog: Catalog, id: string): SpecWriterCho
   return { profile, price: priceOf(profile, catalog) ?? 0 };
 }
 
-function candidates(profiles: Profile[], catalog: Catalog): SpecWriterChoice[] {
+/**
+ * ADR 028's rule, for any one-shot job: the cheapest catalog-priced profile billed to a
+ * subscription whose harness `accepts` the job, registry order breaking a tie on price.
+ */
+export function cheapestSubscription(
+  profiles: Profile[],
+  catalog: Catalog,
+  accepts: (harness: HarnessId) => boolean,
+): SpecWriterChoice | null {
+  const ranked = candidates(profiles, catalog, accepts).sort(
+    (a, b) => a.price - b.price || rank(a.profile.harness) - rank(b.profile.harness),
+  );
+  return ranked[0] ?? null;
+}
+
+function candidates(
+  profiles: Profile[],
+  catalog: Catalog,
+  accepts: (harness: HarnessId) => boolean,
+): SpecWriterChoice[] {
   const rows: SpecWriterChoice[] = [];
   for (const profile of profiles) {
     const price =
-      profile.available && profile.billing === "subscription" && writesSpecs(profile.harness)
+      profile.available && profile.billing === "subscription" && accepts(profile.harness)
         ? priceOf(profile, catalog)
         : null;
     if (price !== null) {

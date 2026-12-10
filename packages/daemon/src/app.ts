@@ -38,6 +38,7 @@ import { type Logger, requestLog } from "./log.js";
 import type { NativeResumeWatch } from "./native-resume-watch.js";
 import { originCheck } from "./origin.js";
 import { adoptRoutes } from "./routes/adopt.js";
+import { botRoutes } from "./routes/bots.js";
 import { branchRoutes } from "./routes/branch.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { changesRoutes } from "./routes/changes.js";
@@ -101,6 +102,8 @@ export type DaemonDeps = {
   heartbeatMs?: number;
   /** How long a headless spec call may take before it is given up on; 90 s unless a test says. */
   specTimeoutMs?: number;
+  /** How long an unattended bot run may take before it is ended; 30 min unless a test says. */
+  botRunTimeoutMs?: number;
 };
 
 /** What a route gets: the deps plus the things the app owns for the life of the process. */
@@ -150,6 +153,7 @@ export function createApp(deps: DaemonDeps): {
   app.route("/", configRoutes(ctx));
   app.route("/", connectionRoutes(ctx));
   app.route("/", memoryRoutes(ctx));
+  app.route("/", botRoutes(ctx));
   app.route("/", uiRoutes(ctx));
 
   app.notFound((c) => {
@@ -169,10 +173,12 @@ export function createApp(deps: DaemonDeps): {
     upgrade: terminalSocket.upgrade,
     // The sockets go first: an upgraded socket is not an http connection, so the server's own
     // `closeAllConnections` never sees it and `close` would wait for it forever. A close that is
-    // still scanning writes through the ledger, so the caller's shutdown waits for it last.
+    // still scanning writes through the ledger, so the caller's shutdown waits for it last, after
+    // the unattended runs are stopped and recorded, since each one's close starts one more.
     close: async () => {
       terminalSocket.close();
       ctx.catalogChecker.close();
+      await ctx.lifecycle.stopTracked();
       await ctx.lifecycle.drain();
     },
   };

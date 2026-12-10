@@ -49,6 +49,8 @@ describe("POST /doctor", () => {
     // Doctor prints support, not tier: hooks and a transcript reader are what the user gets.
     expect(doctor.harnesses[0]?.support).toBe("full");
     expect(doctor.named).toEqual([]);
+    // The rows with a one-shot run form, installed or not, in registry order.
+    expect(doctor.unattended).toEqual(["claude-code", "codex"]);
   });
 
   it("says which key variables are set, and never carries one's value", async () => {

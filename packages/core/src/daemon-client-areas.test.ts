@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDaemonClient } from "./daemon-client.js";
+import { botCalls } from "./daemon-client-bots.js";
 import { branchCalls } from "./daemon-client-branch.js";
 import { connectionCalls } from "./daemon-client-connections.js";
 import { machineCalls } from "./daemon-client-machine.js";
@@ -18,6 +19,7 @@ describe("createDaemonClient", () => {
       machineCalls,
       connectionCalls,
       memoryCalls,
+      botCalls,
     ].flatMap((calls) => Object.keys(calls(json)));
     const client = Object.keys(createDaemonClient({ token: "tok" })).sort();
     expect(client).toEqual([...areas, "events"].sort());
@@ -31,6 +33,7 @@ describe("createDaemonClient", () => {
       machineCalls,
       connectionCalls,
       memoryCalls,
+      botCalls,
     ].flatMap((calls) => Object.keys(calls(json)));
     expect(new Set(areas).size).toBe(areas.length);
   });

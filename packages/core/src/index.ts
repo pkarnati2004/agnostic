@@ -40,6 +40,7 @@ export * from "./paths.js";
 export * from "./plans.js";
 export * from "./preferences.js";
 export * from "./process.js";
+export { isProcessAlive, signalGroup } from "./process-group.js";
 export * from "./profile.js";
 export * from "./profile-id.js";
 export { readTextFile } from "./read-text-file.js";

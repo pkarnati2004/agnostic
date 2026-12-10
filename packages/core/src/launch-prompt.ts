@@ -16,7 +16,12 @@ export type LaunchPromptInput = {
   commit: string | null;
   /** Null when no memory folder is set or it is not on disk. */
   memory: MemoryPromptInput | null;
+  /** The bot this task is a run of, read from its file at launch; null for any other task. */
+  bot: BotPromptInput | null;
 };
+
+/** A bot's instructions verbatim, and the rules its limits turn into prompt lines. */
+export type BotPromptInput = { name: string; instructions: string; rules: string[] };
 
 /** The memory folder, its inbox, and this repo's notes file when the user wrote one. */
 export type MemoryPromptInput = {
@@ -39,6 +44,7 @@ const DECISION_LIMIT = 5;
 export function composeLaunchPrompt(input: LaunchPromptInput): string {
   const sections = [
     `# Task ${input.task.id}: ${input.task.title}`,
+    input.bot === null ? null : instructionsSection(input.bot),
     section("Spec", input.note.spec),
     input.note.acceptance === null ? null : section("Acceptance", input.note.acceptance),
     repoStateSection(input),
@@ -49,6 +55,12 @@ export function composeLaunchPrompt(input: LaunchPromptInput): string {
     input.commit === null ? null : section("Before you finish", input.commit),
   ];
   return `${sections.filter(present).join("\n\n")}\n`;
+}
+
+/** Above the spec: the bot's standing instructions frame whatever this one run was asked. */
+function instructionsSection(bot: BotPromptInput): string {
+  const rules = bot.rules.length === 0 ? "" : `\n\n${bot.rules.join("\n")}`;
+  return section("Instructions", `${bot.instructions}${rules}`);
 }
 
 /** Named even when no notes exist: the write rule has to reach the agent before its first write. */

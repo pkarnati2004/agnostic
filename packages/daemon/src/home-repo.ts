@@ -37,16 +37,25 @@ function insertHomeRepo(ctx: DaemonContext): Repo {
   });
 }
 
+/** What a close or a remove of the home row is told; every bot run looks the row up. */
+export const HOME_STAYS_HINT =
+  "The home repo is agn's own and stays; `agn repo close` and `agn repo remove` are for repos you added.";
+
 /**
  * Tasks, compares, handoffs, changes and adopted sessions are for a repo the user registered, not
- * for bot runs; and the home row is never closed or removed, since every bot run looks it up.
+ * for bot runs; and the home row is never closed or removed. The hint says what to do instead,
+ * which depends on what was asked.
  */
-export function assertNotHome(repo: Repo, action: string): void {
+export function assertNotHome(
+  repo: Repo,
+  action: string,
+  hint = "Run `agn bot run <name>` to start a run there.",
+): void {
   if (repo.kind !== "home") {
     return;
   }
   throw new DaemonError(`${repo.name} holds bot runs only, so it cannot ${action}`, {
     code: "repo-home",
-    hint: "Run `agn bot run <name>` to start a run there.",
+    hint,
   });
 }

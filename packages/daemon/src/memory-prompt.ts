@@ -25,7 +25,8 @@ export async function memoryPromptInput(
     return null;
   }
   const access = memoryAccess(root);
-  const file = projectMemoryFile(root, repo.name);
+  // The home repo is agn's own, not a project, so a home run reads no project notes.
+  const file = repo.kind === "home" ? null : projectMemoryFile(root, repo.name);
   const body = file === null ? null : await readProjectNote(file);
   return {
     root: access.readable,

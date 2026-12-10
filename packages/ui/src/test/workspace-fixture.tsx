@@ -59,6 +59,7 @@ export function stubClient(overrides: Partial<DaemonClient> = {}): DaemonClient 
     listConnections: () => Promise.reject(new Error("unused")),
     addConnection: () => Promise.reject(new Error("unused")),
     memoryInit: () => Promise.reject(new Error("unused")),
+    runBot: () => Promise.reject(new Error("unused")),
     removeConnection: () => Promise.reject(new Error("unused")),
     stopTask: () => Promise.reject(new Error("unused")),
     resumeTask: () => Promise.reject(new Error("unused")),

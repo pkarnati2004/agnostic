@@ -116,11 +116,14 @@ function stubLifecycle(): TaskLifecycle {
   return {
     onExited: () => undefined,
     stop: (task: Task) => Promise.resolve(task),
+    track: () => undefined,
+    finish: (task: Task) => Promise.resolve(task),
     reconcile: (task: Task) => Promise.resolve(task),
     reconcileAll: () => Promise.resolve(),
     failQueued: () => Promise.resolve(),
     settled: () => Promise.resolve(),
     drain: () => Promise.resolve(),
+    stopTracked: () => Promise.resolve(),
   };
 }
 
