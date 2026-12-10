@@ -1,5 +1,3 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import {
   type BotDefinition,
   errorMessage,
@@ -9,9 +7,7 @@ import {
   ProcessError,
   type Repo,
   type RunRecord,
-  RunRecordSchema,
   run,
-  runDir,
   type Task,
   type TaskStatus,
 } from "@agnostic/core";
@@ -19,6 +15,7 @@ import { AGN_TASK_ID } from "@agnostic/hooks";
 import { type HeadlessRunSpec, headlessRunSpec } from "@agnostic/registry";
 import type { DaemonContext } from "./app.js";
 import { launchPrompt } from "./launch-command.js";
+import { writeRunFiles } from "./run-files.js";
 import { type LaunchOptions, prepareRun } from "./start-task.js";
 import { syncTaskNote } from "./task-note-sync.js";
 
@@ -72,7 +69,7 @@ async function start(
     worktreePath: prepared.branch === null ? null : task.worktreePath,
   });
   const record = runRecord(task, opts.bot);
-  await writeRunFiles(ctx, task.id, record, null);
+  await writeRunFiles(ctx.paths, task.id, record, null);
   const spawned: { task: Task | null } = { task: null };
   const exit = run(await binary(ctx, opts, spec), spec.args, {
     cwd: prepared.cwd,
@@ -89,7 +86,7 @@ async function start(
     // The binary did not start, so there is no pid and nothing to wait for.
     const ended = await exit;
     const failed: RunRecord = { ...record, status: "failed", failure: "exit", endedAt: now() };
-    await writeRunFiles(ctx, task.id, failed, null);
+    await writeRunFiles(ctx.paths, task.id, failed, null);
     throw ended.cause;
   }
   const done = exit
@@ -166,7 +163,7 @@ async function finishRun(
     sessionId,
     endedAt: now(),
   };
-  await writeRunFiles(ctx, task.id, ended, ending.result);
+  await writeRunFiles(ctx.paths, task.id, ended, ending.result);
   if (current.session) {
     // The process is gone: no pid for reconcile to read, and the id a resume hands back.
     ctx.ledger.tasks.setSession(task.id, { ...current.session, pid: null, sessionId });
@@ -237,22 +234,6 @@ function runRecord(task: Task, bot: BotDefinition): RunRecord {
     startedAt: now(),
     endedAt: null,
   };
-}
-
-/** `<runs>/<id>/`: the run directory for a home run, beside the worktree for a repo run. */
-async function writeRunFiles(
-  ctx: DaemonContext,
-  taskId: string,
-  record: RunRecord,
-  result: string | null,
-): Promise<void> {
-  const dir = runDir(ctx.paths, taskId);
-  await mkdir(dir, { recursive: true });
-  if (result !== null) {
-    await writeFile(join(dir, "result.md"), result, "utf8");
-  }
-  const parsed = RunRecordSchema.parse(record);
-  await writeFile(join(dir, "run.json"), `${JSON.stringify(parsed, null, 2)}\n`, "utf8");
 }
 
 function recordStatus(status: TaskStatus): RunRecord["status"] {

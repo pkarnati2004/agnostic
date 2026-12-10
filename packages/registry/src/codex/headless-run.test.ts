@@ -68,6 +68,11 @@ describe("codexHeadlessRun", () => {
     expect(codexHeadlessRun.parse(jsonl(EVENTS)).denials).toEqual([]);
   });
 
+  it("names no denial for a line shaped as Claude Code prints one either", () => {
+    const claude = { type: "result", permission_denials: [{ tool_name: "Bash" }] };
+    expect(codexHeadlessRun.parse(jsonl([claude, ...EVENTS])).denials).toEqual([]);
+  });
+
   it("refuses output with no thread and no message with headless-output-invalid", () => {
     const cut = JSON.stringify(EVENTS[0]).slice(0, 30);
     for (const stdout of ["", "plain text", cut, jsonl([{ type: "turn.started" }])]) {

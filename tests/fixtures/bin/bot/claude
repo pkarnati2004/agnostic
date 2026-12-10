@@ -4,7 +4,8 @@
 # "need permission" answers one refused Bash call. BOT_LOG names a directory where each run keeps
 # what it was asked under its task id; BOT_SLEEP, BOT_EXIT, BOT_RESULT, BOT_SESSION and BOT_RAW shape the run.
 # BOT_CHILD starts a tool process of its own that outlives the script unless its group is ended,
-# with its pid in child.txt; BOT_IS_ERROR prints a result marked as an error.
+# with its pid in child.txt; BOT_IS_ERROR prints a result marked as an error. BOT_IGNORE_TERM
+# sleeps that many seconds ignoring SIGTERM, so only a SIGKILL ends it.
 set -u
 prompt=$(cat)
 if [ -n "${BOT_LOG:-}" ]; then
@@ -20,6 +21,11 @@ fi
 if [ -n "${BOT_CHILD:-}" ]; then
   sleep "$BOT_CHILD" > /dev/null 2>&1 &
   printf '%s\n' "$!" > "$BOT_LOG/${AGN_TASK_ID:-none}/child.txt"
+fi
+if [ -n "${BOT_IGNORE_TERM:-}" ]; then
+  # Ignored before the sleep starts, so the sleep inherits it and the group outlasts its SIGTERM.
+  trap '' TERM
+  sleep "$BOT_IGNORE_TERM" > /dev/null 2>&1
 fi
 if [ -n "${BOT_SLEEP:-}" ]; then
   # In the background with its output closed, so a TERM ends this script and nothing holds stdout.

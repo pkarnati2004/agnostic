@@ -117,6 +117,7 @@ function stubLifecycle(): TaskLifecycle {
     onExited: () => undefined,
     stop: (task: Task) => Promise.resolve(task),
     track: () => undefined,
+    isTracked: () => false,
     finish: (task: Task) => Promise.resolve(task),
     reconcile: (task: Task) => Promise.resolve(task),
     reconcileAll: () => Promise.resolve(),

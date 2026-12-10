@@ -63,6 +63,16 @@ describe("a home run through the lifecycle", () => {
     expect((await stat(runDir)).isDirectory()).toBe(true);
   });
 
+  it("resumes a run failed at start fresh in its run directory, not the runs root", async () => {
+    // A daemon that died mid-launch: failQueued leaves no session, no worktree and no directory.
+    const failed = botRun("failed");
+    const response = await daemon.request(`/tasks/${failed.id}/resume`, { method: "POST" });
+    expect(response.status).toBe(200);
+    const resumed = (await response.json()) as ResumeTaskResponse;
+    expect(resumed.via).toBe("fresh");
+    expect(resumed.task.session?.cwd).toBe(join(daemon.paths.runs, failed.id));
+  });
+
   it("leaves the run directory when a queued run is failed at start", async () => {
     const queued = botRun("queued");
     const runDir = join(daemon.paths.runs, queued.id);
@@ -78,6 +88,7 @@ describe("a home run through the lifecycle", () => {
     const lifecycle = createTaskLifecycle({
       ledger: daemon.ledger,
       executor,
+      paths: daemon.paths,
       log: createLogger(daemon.logFile),
     });
     await lifecycle.failQueued();

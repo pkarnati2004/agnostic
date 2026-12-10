@@ -3,6 +3,7 @@ import type { DaemonContext } from "./app.js";
 import { DaemonError } from "./error.js";
 import type { ExtraSection } from "./launch-command.js";
 import { resumeTask } from "./resume-task.js";
+import { assertNotRunningUnattended } from "./task-session.js";
 
 export type AskedTurn = { task: Task; via: ResumeTaskResponse["via"] };
 
@@ -16,7 +17,12 @@ export async function askAgent(
   task: Task,
   turn: ExtraSection,
 ): Promise<AskedTurn> {
-  assertReachable(task, turn.body);
+  if (task.origin === "bot") {
+    // A bot run has no terminal of its own: one still running is refused, one that ended is resumed.
+    assertNotRunningUnattended(task, ctx.lifecycle.isTracked(task.id));
+  } else {
+    assertReachable(task, turn.body);
+  }
   // One liveness check and one race window: the resume answers `live` for a session still running,
   // and the turn is typed into that session rather than launched with a new one.
   const result = await resumeTask(ctx, task, { turn });

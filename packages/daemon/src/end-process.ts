@@ -1,12 +1,15 @@
-import { type HarnessId, isProcessAlive, signalGroup } from "@agnostic/core";
+import { type HarnessId, isProcessAlive, run, signalGroup } from "@agnostic/core";
 import { pidRunsHarness } from "@agnostic/executor-tmux";
 import { harnessDefinition } from "@agnostic/registry";
 
 const GRACE_MS = 5_000;
 const POLL_MS = 100;
 
-/** "not-the-harness" is a pid the kernel handed to somebody else after the agent exited unseen. */
-export type ProcessEnd = "signalled" | "gone" | "not-the-harness";
+/**
+ * "not-the-harness" is a pid the kernel handed to somebody else after the agent exited unseen;
+ * "not-a-group-leader" is a harness agn did not start detached, such as a user's own in tmux.
+ */
+export type ProcessEnd = "signalled" | "gone" | "not-the-harness" | "not-a-group-leader";
 
 /**
  * An adopted session runs in the person's own terminal, not on agn's tmux server, so its pid is
@@ -15,14 +18,34 @@ export type ProcessEnd = "signalled" | "gone" | "not-the-harness";
  * SIGKILL once the grace period is over. The pid is checked against the harness's own process
  * names first: agn signals nothing it cannot show is still the agent it adopted.
  */
-export async function endProcess(pid: number, harness: HarnessId): Promise<ProcessEnd> {
+export async function endProcess(
+  pid: number,
+  harness: HarnessId,
+  opts: { group?: boolean } = {},
+): Promise<ProcessEnd> {
   if (!isProcessAlive(pid)) {
     return "gone";
   }
   if (!(await pidRunsHarness(pid, harnessDefinition(harness).processNames))) {
     return "not-the-harness";
   }
-  return escalate((sig) => signal(pid, sig));
+  if (opts.group !== true) {
+    return escalate((sig) => signal(pid, sig));
+  }
+  // An unattended run nobody is waiting on any more: agn spawned it as its group's leader.
+  return (await isDetachedLeader(pid)) ? endGroup(pid) : "not-a-group-leader";
+}
+
+/**
+ * agn starts an unattended run detached: it leads its own group and has no terminal. A harness a
+ * user started in a shell can lead a job's group too, but it has the shell's terminal.
+ */
+async function isDetachedLeader(pid: number): Promise<boolean> {
+  // `ps` exits non-zero for a pid that has gone, which leads nothing.
+  const listed = await run("ps", ["-o", "pgid=,tty=", "-p", String(pid)]).catch(() => null);
+  const [pgid, tty] = listed === null ? [] : listed.stdout.trim().split(/\s+/);
+  // No controlling terminal reads `??` on macOS and `?` on Linux.
+  return Number(pgid) === pid && (tty === "??" || tty === "?");
 }
 
 /**

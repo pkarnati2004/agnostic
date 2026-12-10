@@ -1,4 +1,5 @@
 import {
+  type AgnosticPaths,
   type ExecutorProvider,
   errorMessage,
   isClosed,
@@ -14,15 +15,15 @@ import {
 } from "@agnostic/core";
 import type { Ledger } from "@agnostic/ledger";
 import { endGroup, endProcess } from "./end-process.js";
+import { recordExit } from "./exit-event.js";
 import type { Logger } from "./log.js";
 import { syncTaskNote } from "./task-note-sync.js";
-
-/** How long shutdown waits for the runners of the runs it stopped to record them. */
-const TRACKED_WAIT_MS = 10_000;
+import { createTrackedRuns } from "./tracked-runs.js";
 
 type LifecycleDeps = {
   ledger: Ledger;
   executor: ExecutorProvider;
+  paths: AgnosticPaths;
   log: Logger;
   /**
    * Runs once a task has reached a terminal status and its harness is gone: the usage scan and
@@ -39,8 +40,10 @@ export type TaskLifecycle = {
   /**
    * An unattended run the daemon is waiting on itself: until `work` settles, reconcile leaves the
    * task to the runner, which records the exit through `finish` moments after the pid has gone.
+   * A run tracked once shutdown has begun is stopped at once, so it cannot outlive the daemon.
    */
   track(taskId: string, work: Promise<void>): void;
+  isTracked(taskId: string): boolean;
   /** The runner's exit status: written, with the close work, unless the task is already closed. */
   finish(task: Task, to: TaskStatus): Promise<Task>;
   reconcile(task: Task): Promise<Task>;
@@ -66,8 +69,8 @@ export type TaskLifecycle = {
 export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
   const { ledger, executor, log } = deps;
   const closing = new Map<string, Promise<void>>();
-  /** Unattended runs by task id, each with the runner's work that records its exit. */
-  const tracked = new Map<string, Promise<void>>();
+  // `stop` is called late, by then defined; the runs and the stop each need the other.
+  const tracked = createTrackedRuns({ ...deps, closing, stop: (task) => stop(task) });
 
   const reread = (task: Task): Task => ledger.tasks.get(task.id) ?? task;
 
@@ -173,7 +176,8 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
         });
       }
     }
-    close(stopped, runner);
+    // Bounded, so a runner whose child holds stdout open cannot hold the close work, or shutdown.
+    close(stopped, runner === undefined ? undefined : tracked.afterStop(task.id, runner));
     return stopped;
   };
 
@@ -187,14 +191,9 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
 
     stop,
 
-    track(taskId, work) {
-      tracked.set(taskId, work);
-      const release = (): void => {
-        tracked.delete(taskId);
-      };
-      // The runner reports its own failures; a rejection here only ends the tracking.
-      work.then(release, release);
-    },
+    track: (taskId, work) => tracked.add(taskId, work),
+
+    isTracked: (taskId) => tracked.has(taskId),
 
     // A Stop hook may have moved the row to waiting already; the runner's status stands.
     finish: (task, to) => settle(reread(task), to),
@@ -210,26 +209,7 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
       }
     },
 
-    async stopTracked() {
-      const runs = [...tracked.entries()];
-      await Promise.all(
-        runs.map(async ([taskId]) => {
-          const task = ledger.tasks.get(taskId);
-          if (task === null) {
-            return;
-          }
-          await stop(task).catch((cause: unknown) => {
-            log.error("run not stopped at shutdown", { taskId, message: errorMessage(cause) });
-          });
-        }),
-      );
-      let timer: NodeJS.Timeout | undefined;
-      const limit = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, TRACKED_WAIT_MS);
-      });
-      await Promise.race([Promise.allSettled(runs.map(([, work]) => work)), limit]);
-      clearTimeout(timer);
-    },
+    stopTracked: () => tracked.stopAll(),
 
     /**
      * A queued row exists only inside the call that is launching it, so one found at start belongs
@@ -263,28 +243,4 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
       }
     },
   };
-}
-
-async function recordExit(
-  ledger: Ledger,
-  settle: (task: Task, to: TaskStatus) => Promise<Task>,
-  event: SessionEvent,
-): Promise<void> {
-  const task = ledger.tasks.get(event.taskId);
-  // The session name carries the task id, so a file left by some other tool is not ours to read.
-  if (task === null || task.session?.tmuxSession !== event.tmuxSession) {
-    return;
-  }
-  // A resume takes the session name back, so an exit from the launch before it is not this one's.
-  if (event.launchId !== null && task.session.launchId !== event.launchId) {
-    return;
-  }
-  await settle(task, statusFor(event.exitCode));
-}
-
-function statusFor(exitCode: number | null): TaskStatus {
-  if (exitCode === null) {
-    return "stopped";
-  }
-  return exitCode === 0 ? "done" : "failed";
 }

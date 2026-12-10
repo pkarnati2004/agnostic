@@ -86,6 +86,8 @@ const statusByCode: Record<string, number> = {
   "memory-not-set": 409,
   // The bot has as many runs open as its maxRunning allows: the moment, not the request.
   "bot-max-running": 409,
+  // An unattended run is still at work: a resume would start a second harness in its directory.
+  "task-running-unattended": 409,
   // The profile's harness has no one-shot form that may act (pick 4), or it runs on a local server.
   "headless-run-unsupported": 409,
   // The repo has no origin, or one agn cannot open a pull request against: the repo's state.

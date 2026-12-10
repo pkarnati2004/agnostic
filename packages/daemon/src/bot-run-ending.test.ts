@@ -189,3 +189,24 @@ describe("a run the daemon is waiting on", () => {
     expect((await fx.settled(task.id)).status).toBe("stopped");
   });
 });
+
+describe("a Codex run", () => {
+  it("never ends waiting: its adapter names no denials, whatever the run printed", async () => {
+    // A refused tool in Claude Code's words, then the two events `codex exec --json` prints.
+    const raw = [
+      '{"type":"result","permission_denials":[{"tool_name":"Bash"}]}',
+      '{"type":"thread.started","thread_id":"codex-1"}',
+      '{"type":"item.completed","item":{"type":"agent_message","text":"sandbox refused ls"}}',
+    ].join("\n");
+    fx = await createBotDaemon({ env: { BOT_RAW: raw } });
+    await fx.writeBot("daily", "---\nprofile: codex\n---\nRead the inbox.\n");
+    const task = await fx.started("daily", { prompt: "need permission" });
+    expect(task.profileId).toBe("codex:default:native");
+    expect((await fx.settled(task.id)).status).toBe("done");
+    expect(await fx.record(task.id)).toMatchObject({
+      status: "done",
+      needed: [],
+      sessionId: "codex-1",
+    });
+  });
+});

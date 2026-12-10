@@ -19,7 +19,7 @@ import { resolveProfile } from "./resolve-profile.js";
 import { assertDirectory, ensureWorktree } from "./resume-worktree.js";
 import { sessionEvidence } from "./session-evidence.js";
 import { ensureSynced } from "./sync-repo.js";
-import { launchedSession } from "./task-session.js";
+import { assertNotRunningUnattended, launchedSession } from "./task-session.js";
 
 /**
  * ADR 014's three-way tree, and the daemon owns it: a session still running is attached to, a
@@ -47,6 +47,7 @@ export async function resumeTask(
       recreatedFrom: null,
     };
   }
+  assertNotRunningUnattended(task, ctx.lifecycle.isTracked(task.id));
   // A stop answers as soon as the task is stopped, and the close work behind it runs the repo's
   // test command in this worktree (ADR 021); the harness must not be started back up under it.
   await ctx.lifecycle.settled(task.id);

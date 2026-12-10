@@ -24,9 +24,10 @@ export async function ensureWorktree(
   repo: Repo,
   task: Task,
 ): Promise<ResumeWorktree> {
-  if (task.status === "queued" && (task.origin === "agn" || task.origin === "bot")) {
-    // `prepare` is idempotent, and a queued task has no branch yet to name. A home run's prepare
-    // makes its run directory, which is the cwd; the runs root is no run's directory.
+  // `prepare` is idempotent, and a queued task has no branch yet to name. A home run's prepare
+  // makes its run directory, which is the cwd whatever the status; the runs root is no run's.
+  const unlaunched = task.status === "queued" && (task.origin === "agn" || task.origin === "bot");
+  if (unlaunched || repo.kind === "home") {
     return { prepared: await prepare(ctx, repo, task, null), recreatedFrom: null };
   }
   const path = task.worktreePath;
