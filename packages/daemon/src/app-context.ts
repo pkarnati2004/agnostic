@@ -1,11 +1,13 @@
 import { errorMessage } from "@agnostic/core";
 import type { DaemonContext, DaemonDeps } from "./app.js";
 import { createCatalogChecker } from "./catalog-check.js";
+import { realClock } from "./clock.js";
 import { closeOutcome } from "./close-outcome.js";
 import { createDetectionCache } from "./detection-cache.js";
 import { authFilesStamp, harnessBinariesStamp } from "./detection-stamp.js";
 import { createNativeResumeWatch } from "./native-resume-watch.js";
 import { sweepOrphans } from "./orphan-sweep.js";
+import { createScheduler } from "./scheduler.js";
 import { createTaskLifecycle } from "./task-lifecycle.js";
 import { createUsageScanner } from "./usage-scan.js";
 
@@ -84,7 +86,13 @@ export function createContext(deps: DaemonDeps): DaemonContext {
       enabled: deps.catalogCheck,
       onChecked: reprobe,
     }),
+    clock: deps.clock ?? realClock,
+    // The scheduler fires through the context it is part of; nothing calls it before `start`.
+    get scheduler() {
+      return scheduler;
+    },
   };
+  const scheduler = createScheduler(ctx);
   start(ctx, reprobe);
   return ctx;
 }
@@ -107,5 +115,10 @@ function start(ctx: DaemonContext, reprobe: () => Promise<void>): void {
     .then(() => ctx.verdicts.runOnce())
     .catch((cause: unknown) => {
       ctx.log.error("start-up reconcile failed", { message: errorMessage(cause) });
+    })
+    // Last, so the first open-run check a fire makes reads rows the steps above have settled.
+    .then(() => ctx.scheduler.start())
+    .catch((cause: unknown) => {
+      ctx.log.error("scheduler not started", { message: errorMessage(cause) });
     });
 }

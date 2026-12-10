@@ -29,6 +29,7 @@ import { createContext } from "./app-context.js";
 import { bearerAuth } from "./auth.js";
 import type { CatalogChecker } from "./catalog-check.js";
 import type { CatalogStore } from "./catalog-store.js";
+import type { Clock } from "./clock.js";
 import { readDaemonConfig } from "./daemon-config.js";
 import type { Detection, DetectionCache } from "./detection-cache.js";
 import { errorBody, noRoute } from "./error.js";
@@ -54,11 +55,13 @@ import { outcomeRoutes } from "./routes/outcomes.js";
 import { profileRoutes } from "./routes/profiles.js";
 import { recommendRoutes } from "./routes/recommend.js";
 import { repoRoutes } from "./routes/repos.js";
+import { scheduleRoutes } from "./routes/schedules.js";
 import { specRoutes } from "./routes/spec.js";
 import { syncRoutes } from "./routes/sync.js";
 import { taskRoutes } from "./routes/tasks.js";
 import { uiRoutes } from "./routes/ui.js";
 import { usageRoutes } from "./routes/usage.js";
+import type { Scheduler } from "./scheduler.js";
 import type { TaskLifecycle } from "./task-lifecycle.js";
 import { createTerminalSocket, type UpgradeHandler } from "./terminal-socket.js";
 import type { UsageScanner } from "./usage-scan.js";
@@ -104,6 +107,8 @@ export type DaemonDeps = {
   specTimeoutMs?: number;
   /** How long an unattended bot run may take before it is ended; 30 min unless a test says. */
   botRunTimeoutMs?: number;
+  /** The schedules' time and timers; the real clock unless a test moves time itself. */
+  clock?: Clock;
 };
 
 /** What a route gets: the deps plus the things the app owns for the life of the process. */
@@ -114,6 +119,8 @@ export type DaemonContext = DaemonDeps & {
   /** Watches a native resume until a hook proves the id it was launched with (ADR 008). */
   resumeWatch: NativeResumeWatch;
   catalogChecker: CatalogChecker;
+  clock: Clock;
+  scheduler: Scheduler;
 };
 
 /**
@@ -154,6 +161,7 @@ export function createApp(deps: DaemonDeps): {
   app.route("/", connectionRoutes(ctx));
   app.route("/", memoryRoutes(ctx));
   app.route("/", botRoutes(ctx));
+  app.route("/", scheduleRoutes(ctx));
   app.route("/", uiRoutes(ctx));
 
   app.notFound((c) => {
@@ -177,6 +185,7 @@ export function createApp(deps: DaemonDeps): {
     // the unattended runs are stopped and recorded, since each one's close starts one more.
     close: async () => {
       terminalSocket.close();
+      await ctx.scheduler.close();
       ctx.catalogChecker.close();
       await ctx.lifecycle.stopTracked();
       await ctx.lifecycle.drain();

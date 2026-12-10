@@ -1,8 +1,11 @@
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Profile, RunRecord, Task, TaskResponse } from "@agnostic/core";
+import type { Ledger } from "@agnostic/ledger";
+import type { Clock } from "./clock.js";
 import type { Detection } from "./detection-cache.js";
 import { createTestDaemon, type TestDaemon, waitFor } from "./test-daemon.js";
 import { fixtureDetection, fixtureProfile } from "./test-detection.js";
@@ -30,13 +33,17 @@ export type BotFixture = {
   close(): Promise<void>;
 };
 
-type BotDaemonOptions = {
+export type BotDaemonOptions = {
   env?: Record<string, string>;
   botRunTimeoutMs?: number;
   /** More of config.yaml under the memory key; null leaves the memory folder unset. */
   config?: string;
   memory?: boolean;
   profiles?: Profile[];
+  clock?: Clock;
+  /** Bot files, by name, written before the app starts, for a schedule that fires at start. */
+  bots?: Record<string, string>;
+  seed?: (ledger: Ledger) => void;
 };
 
 /** Claude Code and Codex on the fake one-shot harness, and Pi installed with no unattended form. */
@@ -66,9 +73,17 @@ export async function createBotDaemon(opts: BotDaemonOptions = {}): Promise<BotF
     detect: () => Promise.resolve(detection(opts.profiles)),
     env: { BOT_LOG: log, ...opts.env },
     ...(opts.botRunTimeoutMs === undefined ? {} : { botRunTimeoutMs: opts.botRunTimeoutMs }),
+    ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+    // Before the app starts: its scheduler reads the config and the bot files at start.
+    seed: (ledger, paths) => {
+      const memoryLine = opts.memory === false ? "" : `memory:\n  path: ${memory}\n`;
+      writeFileSync(paths.config, `${memoryLine}${opts.config ?? ""}`, "utf8");
+      for (const [name, text] of Object.entries(opts.bots ?? {})) {
+        writeFileSync(join(memory, "bots", `${name}.md`), text, "utf8");
+      }
+      opts.seed?.(ledger);
+    },
   });
-  const memoryLine = opts.memory === false ? "" : `memory:\n  path: ${memory}\n`;
-  await writeFile(daemon.paths.config, `${memoryLine}${opts.config ?? ""}`, "utf8");
   const run: BotFixture["run"] = (name, body = {}) =>
     daemon.request(`/bots/${name}/run`, {
       method: "POST",

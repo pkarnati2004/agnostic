@@ -39,6 +39,7 @@ const statusByCode: Record<string, number> = {
   "connection-not-found": 404,
   // No `<memory>/bots/<name>.md`: `agn bot add <name>` writes one.
   "bot-not-found": 404,
+  "schedule-not-found": 404,
   "repo-exists": 409,
   "repo-id-registered": 409,
   // A task or a workspace is busy: the request was right, the moment was not.
@@ -88,6 +89,8 @@ const statusByCode: Record<string, number> = {
   "memory-not-set": 409,
   // The bot has as many runs open as its maxRunning allows: the moment, not the request.
   "bot-max-running": 409,
+  // A schedule fire found the bot at work: a fire never runs beside another run of its bot.
+  "bot-run-open": 409,
   // An unattended run is still at work: a resume would start a second harness in its directory.
   "task-running-unattended": 409,
   // The profile's harness has no one-shot form that may act (pick 4), or it runs on a local server.
@@ -131,6 +134,10 @@ const statusByCode: Record<string, number> = {
   "ag-file-invalid": 400,
   // A bot file that does not parse; the message names the file and the key.
   "bot-file-invalid": 400,
+  // A trigger that cannot fire as written; the message names the field or flag.
+  "schedule-trigger-invalid": 400,
+  // A watch on a path that is not a folder, or on agn's own folder, which agn writes constantly.
+  "schedule-watch-path-invalid": 400,
   // A bot names a connection mcp.yaml does not have.
   "bot-connection-unknown": 400,
   // Nothing to generate from, or nothing to seed from: `agn init` is the next step either way.

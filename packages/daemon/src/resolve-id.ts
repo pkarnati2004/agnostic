@@ -1,4 +1,4 @@
-import type { Repo, Task } from "@agnostic/core";
+import type { Repo, Schedule, Task } from "@agnostic/core";
 import type { Ledger } from "@agnostic/ledger";
 import { DaemonError } from "./error.js";
 
@@ -23,6 +23,17 @@ export function resolveTaskId(ledger: Ledger, idOrPrefix: string): Task {
   }
   const matches = byPrefix(idOrPrefix, () => ledger.tasks.list({ idPrefix: idOrPrefix }));
   return one(matches, idOrPrefix, { noun: "task", list: "agn status" });
+}
+
+export function resolveScheduleId(ledger: Ledger, idOrPrefix: string): Schedule {
+  const exact = ledger.schedules.get(idOrPrefix);
+  if (exact !== null) {
+    return exact;
+  }
+  const matches = byPrefix(idOrPrefix, () =>
+    ledger.schedules.list().filter((schedule) => schedule.id.startsWith(idOrPrefix)),
+  );
+  return one(matches, idOrPrefix, { noun: "schedule", list: "agn schedule list" });
 }
 
 /**

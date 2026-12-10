@@ -27,6 +27,7 @@ const row: QueuedRow = {
   compareId: null,
   origin: "bot",
   bot: daily,
+  exclusive: false,
 };
 
 describe("insertQueued", () => {
@@ -43,5 +44,17 @@ describe("insertQueued", () => {
     expect(refused).toBeInstanceOf(DaemonError);
     expect((refused as DaemonError).code).toBe("bot-max-running");
     expect(daemon.ledger.tasks.list({ bot: "daily" }).map((task) => task.id)).toEqual([first.id]);
+  });
+
+  it("refuses an exclusive insert while the bot has any run open, whatever its maxRunning", async () => {
+    const repo = await daemon.addRepo();
+    const two = { ...row, bot: { ...daily, limits: { ...daily.limits, maxRunning: 2 } } };
+    const first = insertQueued(ctx, repo, { prompt: "Say hello." }, two);
+    expect(() =>
+      insertQueued(ctx, repo, { prompt: "Say hello." }, { ...two, exclusive: true }),
+    ).toThrow(`bot daily already has an open run ${first.id}`);
+    const second = insertQueued(ctx, repo, { prompt: "Say hello." }, two);
+    expect(daemon.ledger.tasks.list({ bot: "daily" })).toHaveLength(2);
+    expect(second.status).toBe("queued");
   });
 });

@@ -17,6 +17,7 @@ import { type ServerType, serve } from "@hono/node-server";
 import type { Hono } from "hono";
 import { createApp } from "./app.js";
 import { createCatalogStore } from "./catalog-store.js";
+import type { Clock } from "./clock.js";
 import type { Detection } from "./detection-cache.js";
 import { createEventFeed } from "./event-feed.js";
 import { createLogger } from "./log.js";
@@ -110,8 +111,8 @@ type TestDaemonOptions = {
   tmux?: boolean;
   /** Put first on the PATH the daemon runs commands with, for a test that shims a real tool. */
   pathPrefix?: string;
-  /** Rows that must already be there when the app starts, for the reconcile it runs at start. */
-  seed?: (ledger: Ledger) => void;
+  /** Rows and files that must already be there when the app starts, for what it runs at start. */
+  seed?: (ledger: Ledger, paths: AgnosticPaths) => void;
   /** Local model servers the stub detection reports, for a launch on the `local` route. */
   servers?: LocalServer[];
   /** The catalog the app is built with; the complete fixture unless a test needs another. */
@@ -134,6 +135,8 @@ type TestDaemonOptions = {
   /** Short enough that a test can watch a hanging harness be given up on. */
   specTimeoutMs?: number;
   botRunTimeoutMs?: number;
+  /** The scheduler's clock; `fakeClock` in test-clock.ts moves time without waiting for it. */
+  clock?: Clock;
 };
 
 /** Everything a test daemon owns on disk and in memory, before any route exists. */
@@ -144,7 +147,7 @@ async function createParts(opts: TestDaemonOptions) {
   const logFile = join(paths.logs, "agnd.log");
   const ledger = openLedger(paths.db);
   const launch = opts.tmux === true ? await createLaunchEnv(home) : null;
-  opts.seed?.(ledger);
+  opts.seed?.(ledger, paths);
   const log = createLogger(logFile);
   const executor =
     launch === null
@@ -233,6 +236,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
     ...(opts.specTimeoutMs === undefined ? {} : { specTimeoutMs: opts.specTimeoutMs }),
     ...(opts.botRunTimeoutMs === undefined ? {} : { botRunTimeoutMs: opts.botRunTimeoutMs }),
+    ...(opts.clock === undefined ? {} : { clock: opts.clock }),
   });
   const server = listener(app, upgrade, (bound) => {
     port = bound;
