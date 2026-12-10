@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { RepoListRow, TaskListRow } from "@agnostic/core";
+import type { QueueRow, RepoListRow, TaskListRow } from "@agnostic/core";
 import { describe, expect, it, vi } from "vitest";
 import { taskRow } from "../changes/changes-fixture";
 import { TooltipProvider } from "../components/tooltip";
@@ -22,7 +22,11 @@ const KATHA: RepoListRow = { ...PETAL, id: "repo2", name: "katha", path: "/tmp/k
 
 const CLOSED: RepoListRow = { ...PETAL, id: "repo3", name: "zed", status: "archived" };
 
-function rail(tasks: TaskListRow[], repos: RepoListRow[] = [PETAL, KATHA, CLOSED]) {
+function rail(
+  tasks: TaskListRow[],
+  repos: RepoListRow[] = [PETAL, KATHA, CLOSED],
+  queue: QueueRow[] = [],
+) {
   const on = {
     onToggle: vi.fn(),
     onNewTask: vi.fn(),
@@ -36,6 +40,7 @@ function rail(tasks: TaskListRow[], repos: RepoListRow[] = [PETAL, KATHA, CLOSED
       <TooltipProvider>
         <Rail
           groups={groupTasks(repos, tasks)}
+          queue={queue}
           daemon={{ version: "1.2.0", connection: "live" }}
           {...on}
         />
@@ -78,29 +83,39 @@ describe("Rail", () => {
     unmount();
   });
 
-  it("opens the oldest question from the Needs-you square", () => {
-    const { container, onSelect, unmount } = rail([
-      taskRow({
-        id: "new",
-        repoId: "repo1",
-        status: "waiting",
-        updatedAt: "2026-09-20T10:00:00.000Z",
-      }),
-      taskRow({
-        id: "old",
-        repoId: "repo1",
-        status: "waiting",
-        updatedAt: "2026-09-20T09:40:00.000Z",
-      }),
-    ]);
-    click(square(container, "2 waiting for you"));
+  it("counts the queue's rows and opens the first, which is the oldest", () => {
+    const queue: QueueRow[] = [
+      { kind: "question", task: taskRow({ id: "old", status: "waiting" }) },
+      { kind: "blocked", task: taskRow({ id: "run1", status: "waiting" }), needed: ["Bash"] },
+      {
+        kind: "result",
+        task: taskRow({ id: "run2", status: "done" }),
+        failure: null,
+        hasResult: true,
+      },
+    ];
+    const { container, onSelect, unmount } = rail([], undefined, queue);
+    expect(square(container, "3 need you").textContent).toBe("3");
+    click(square(container, "3 need you"));
     expect(onSelect).toHaveBeenCalledWith("old");
     unmount();
   });
 
-  it("leaves the Needs-you square out while nothing waits", () => {
-    const { container, unmount } = rail([taskRow({ id: "t1", repoId: "repo1" })]);
-    expect(container.querySelector('button[aria-label="1 waiting for you"]')).toBeNull();
+  it("says one row needs you in the singular", () => {
+    const queue: QueueRow[] = [
+      { kind: "question", task: taskRow({ id: "t1", status: "waiting" }) },
+    ];
+    const { container, unmount } = rail([], undefined, queue);
+    expect(square(container, "1 needs you").textContent).toBe("1");
+    unmount();
+  });
+
+  it("leaves the Needs-you square out while the queue is empty, whatever the tasks say", () => {
+    const { container, unmount } = rail([
+      taskRow({ id: "t1", repoId: "repo1", status: "waiting" }),
+    ]);
+    expect(container.querySelector('button[aria-label="1 needs you"]')).toBeNull();
+    expect(container.querySelector('button[aria-label$="you"]')).toBeNull();
     unmount();
   });
 

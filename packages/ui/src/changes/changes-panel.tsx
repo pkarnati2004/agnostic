@@ -32,6 +32,9 @@ import {
 import { updateLine } from "./update-result";
 import { type Changes, useChanges } from "./use-changes";
 
+/** What the page keeps of the panel's last read: the palette needs the counts, not the list. */
+export type ChangesRead = { taskId: string; uncommitted: number; files: number };
+
 type ChangesPanelProps = {
   task: TaskListRow;
   client: DaemonClient;

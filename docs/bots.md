@@ -71,6 +71,20 @@ When the agent is refused a tool because of its permission mode, the run ends `w
 
 `agn resume` and `agn commit` on a run that is still working are refused. Stop it first, or wait for it to end `waiting`.
 
+## What needs you
+
+`agn queue` lists what needs you, oldest first. The workspace shows the same list under "Needs you" in the sidebar. A row is one of three kinds:
+
+- `question`: a task waiting for an answer in its own session.
+- `blocked`: an unattended run that ended `waiting`, with the tools it was refused.
+- `result`: an unattended run that ended `done` or `failed` and that you have not read.
+
+A question leaves the list when you answer it. A blocked run leaves when you resume or stop it. A result stays in the list until you open the run in the workspace, print it with `agn result`, or mark it done. A run you stopped is not listed, and neither is a task in a closed repo.
+
+`agn result <id>` prints the run's `result.md` and marks the run read. A run with no `result.md` is refused with `result-missing` and stays in the list. `agn queue done <id>` marks a finished run read without printing it.
+
+A run you resumed leaves the list like any task in a session: it is a question while it waits, and nothing is listed when it ends; `agn result` still prints the last unattended ending.
+
 ## Stopping a run
 
 `agn stop` on an unattended run ends the agent and every process it started. If the agent has not exited ten seconds after the stop, agn records the run as `stopped` anyway; a process that detached itself from the run can outlive it until the next agnd start.

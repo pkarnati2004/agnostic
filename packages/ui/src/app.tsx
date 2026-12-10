@@ -3,12 +3,13 @@ import { createDaemonClient } from "@agnostic/core/browser";
 import { useMemo, useReducer, useState } from "react";
 import { browserTokenSources, readToken } from "./auth/token";
 import { Centre, Centred } from "./centre";
-import { ChangesPanel } from "./changes/changes-panel";
+import { ChangesPanel, type ChangesRead } from "./changes/changes-panel";
 import { readPanelOpen, writePanelOpen } from "./changes/panel-open";
 import { useChangesActions } from "./changes/use-changes-actions";
 import { TooltipProvider } from "./components/tooltip";
 import { useWorkspaceColumns } from "./layout/workspace-columns";
 import { WorkspacePalette } from "./palette/workspace-palette";
+import { useQueue, useReadOnOpen } from "./queue/use-queue";
 import { useRepoActions } from "./repo/use-repo-actions";
 import { useMachineConfig } from "./settings/use-machine-config";
 import { useWorkspaceShortcuts } from "./shortcuts/workspace-shortcuts";
@@ -73,11 +74,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   );
   // The last Changes read, kept with the task it was about: the palette needs the count and only
   // the panel fetches it, so a task the panel has not read yet has none.
-  const [read, setRead] = useState<{
-    taskId: string;
-    uncommitted: number;
-    files: number;
-  } | null>(null);
+  const [read, setRead] = useState<ChangesRead | null>(null);
   const [tabs, dispatchTabs] = useReducer(tabsReducer, undefined, () => readTabs(localStorage));
   const groups = useMemo(
     () => groupTasks(state.repos, Object.values(state.tasks)),
@@ -96,6 +93,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
     activeId === null ? 0 : (state.usageStamp.byTask[activeId] ?? 0),
   );
   useTabsStorage(tabs, state, dispatchTabs);
+  const queue = useQueue(client, state.queueStamp);
+  useReadOnOpen(client, queue.rows, activeId);
   const { config, setConfig } = useMachineConfig(client, root);
 
   const activeTask = activeId === null ? null : (state.tasks[activeId] ?? null);
@@ -169,6 +168,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
         <Sidebar
           column={columns.sidebar}
           groups={groups}
+          queue={queue.rows}
           repos={state.repos}
           selectedId={tabs.active}
           collapsed={collapsed}

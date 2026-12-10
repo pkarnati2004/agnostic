@@ -52,6 +52,7 @@ function merge(current: MachineConfig, patch: ConfigPatch): MachineConfig {
     catalogStaleDays: patch.catalogStaleDays ?? current.catalogStaleDays,
     specFirst: patch.specFirst ?? current.specFirst,
     memory: { path: kept(patch.memory?.path, current.memory.path) },
+    notifications: { queue: patch.notifications?.queue ?? current.notifications.queue },
   };
 }
 
@@ -101,6 +102,9 @@ function serialize(config: MachineConfig): Record<string, unknown> {
   }
   if (config.memory.path !== null) {
     file.memory = { path: config.memory.path };
+  }
+  if (config.notifications.queue) {
+    file.notifications = { queue: true };
   }
   return file;
 }

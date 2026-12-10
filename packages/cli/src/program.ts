@@ -21,9 +21,11 @@ import { openCommand } from "./commands/open.js";
 import { outcomesCommand } from "./commands/outcomes.js";
 import { prCommand } from "./commands/pr.js";
 import { profilesCommand } from "./commands/profiles.js";
+import { queueCommand } from "./commands/queue.js";
 import { recommendCommand } from "./commands/recommend.js";
 import { repoCommand } from "./commands/repo.js";
 import { reposCommand } from "./commands/repos.js";
+import { resultCommand } from "./commands/result.js";
 import { resumeCommand } from "./commands/resume.js";
 import { runCommand } from "./commands/run.js";
 import { scheduleCommand } from "./commands/schedule.js";
@@ -66,6 +68,8 @@ export function createProgram(ctx: CliContext, version: string): Command {
     recommendCommand(ctx),
     runCommand(ctx),
     statusCommand(ctx),
+    queueCommand(ctx),
+    resultCommand(ctx),
     attachCommand(ctx),
     resumeCommand(ctx),
     stopCommand(ctx),

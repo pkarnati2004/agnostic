@@ -67,6 +67,7 @@ function sidebar(state: WorkspaceState) {
     <TooltipProvider>
       <WithRowActions>
         <Sidebar
+          queue={[]}
           groups={groups}
           repos={state.repos}
           selectedId={null}

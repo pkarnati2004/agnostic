@@ -1,4 +1,4 @@
-import type { TaskStatus } from "@agnostic/core";
+import type { QueueRow, TaskStatus } from "@agnostic/core";
 import { PanelLeft, Plus, Search, Settings } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../class-names";
@@ -9,6 +9,8 @@ import { repoBadge, repoTasks } from "./rail-badges";
 
 type RailProps = {
   groups: SidebarGroups;
+  /** `GET /queue`'s rows, oldest first: the square counts them and opens the first. */
+  queue: QueueRow[];
   daemon: DaemonState;
   onToggle: () => void;
   onNewTask: () => void;
@@ -23,9 +25,8 @@ type RailProps = {
  * the sidebar is one click away, and a repo's square is that click.
  */
 export function Rail(props: RailProps) {
-  const { groups, daemon, onToggle, onNewTask, onSearch, onSelect } = props;
-  const waiting = groups.needsYou;
-  const oldest = waiting[0];
+  const { groups, queue, daemon, onToggle, onNewTask, onSearch, onSelect } = props;
+  const oldest = queue[0];
   return (
     <nav className="flex flex-col items-center gap-1.5 border-sidebar-border border-r bg-sidebar pt-3">
       <div className="mb-2">
@@ -42,15 +43,15 @@ export function Rail(props: RailProps) {
       <span aria-hidden className="my-1.5 h-px w-6 bg-sidebar-border" />
       {oldest !== undefined && (
         <Square
-          label={`${waiting.length} waiting for you`}
-          onClick={() => onSelect(oldest.id)}
+          label={`${queue.length} ${queue.length === 1 ? "needs" : "need"} you`}
+          onClick={() => onSelect(oldest.task.id)}
           className="font-semibold text-[12px]"
           style={{
             backgroundColor: "color-mix(in srgb, var(--status-waiting) 14%, transparent)",
             color: "var(--status-waiting)",
           }}
         >
-          {waiting.length}
+          {queue.length}
         </Square>
       )}
       {groups.repos.map((group) => (

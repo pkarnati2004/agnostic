@@ -1,6 +1,7 @@
 import { type Task, TaskSchema } from "@agnostic/core";
 import { rowInvalid } from "./error.js";
 import type { TaskFilter } from "./task-queries.js";
+import { UNREAD_CLAUSE } from "./task-read.js";
 
 /** The tasks table as SQLite hands it back; every query in this package reads rows through here. */
 export type TaskRow = {
@@ -45,6 +46,13 @@ export function filterSql(filter: TaskFilter): { where: string; values: (string 
   if (filter.bot !== undefined) {
     clauses.push("bot = ?");
     values.push(filter.bot);
+  }
+  if (filter.origin !== undefined) {
+    clauses.push("origin = ?");
+    values.push(filter.origin);
+  }
+  if (filter.unread === true) {
+    clauses.push(UNREAD_CLAUSE);
   }
   if (filter.idPrefix !== undefined) {
     // The id alphabet has no LIKE wildcards, so a prefix needs no escaping.

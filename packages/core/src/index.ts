@@ -43,6 +43,7 @@ export * from "./process.js";
 export { isProcessAlive, signalGroup } from "./process-group.js";
 export * from "./profile.js";
 export * from "./profile-id.js";
+export * from "./queue-api.js";
 export { readTextFile } from "./read-text-file.js";
 export * from "./recommendation.js";
 export * from "./repo.js";

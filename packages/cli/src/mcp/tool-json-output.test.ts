@@ -6,11 +6,13 @@
 import type {
   DaemonClient,
   ProfilesResponse,
+  QueueResponse,
   RecommendResponse,
   UsageResponse,
 } from "@agnostic/core";
 import { describe, expect, it } from "vitest";
 import { profilesCommand } from "../commands/profiles.js";
+import { queueCommand } from "../commands/queue.js";
 import { recommendCommand } from "../commands/recommend.js";
 import { usageCommand } from "../commands/usage.js";
 import { writeJson } from "../context.js";
@@ -37,6 +39,21 @@ describe("agn_profiles matches agn profiles --json", () => {
     cli.ctx.json = true;
     await profilesCommand(cli.ctx).parseAsync([], { from: "user" });
     const text = await mcpText("agn_profiles", {}, client);
+    expect(text).toBe(cli.out.join("\n"));
+  });
+});
+
+describe("agn_queue matches agn queue --json", () => {
+  it("prints the same bytes", async () => {
+    const response: QueueResponse = {
+      rows: [{ kind: "question", task: { ...TASK, status: "waiting", worktreePresent: true } }],
+      cursor: 4,
+    };
+    const client = { queue: () => Promise.resolve(response) };
+    const cli = cliOf(client);
+    cli.ctx.json = true;
+    await queueCommand(cli.ctx).parseAsync([], { from: "user" });
+    const text = await mcpText("agn_queue", {}, client);
     expect(text).toBe(cli.out.join("\n"));
   });
 });
@@ -112,7 +129,15 @@ describe("agn_status and agn_task against writeJson, the function --json calls",
 
 describe("toolResult formatting", () => {
   it("is 2-space pretty-printed JSON with no trailing newline, for every read tool", () => {
-    for (const name of ["agn_status", "agn_task", "agn_recommend", "agn_usage", "agn_profiles"]) {
+    const read = [
+      "agn_status",
+      "agn_task",
+      "agn_recommend",
+      "agn_usage",
+      "agn_profiles",
+      "agn_queue",
+    ];
+    for (const name of read) {
       expect(findTool(name)?.readOnly).toBe(true);
     }
     const text = toolResult({ a: 1 }).content[0].text;
