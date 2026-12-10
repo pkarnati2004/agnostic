@@ -17,6 +17,7 @@ function stub(over: Partial<HarnessDefinition>): HarnessDefinition {
     processNames: ["stub"],
     launch: [],
     headless: null,
+    headlessRun: null,
     prompt: { kind: "type-after-start" },
     modelFlag: null,
     modelSource: null,

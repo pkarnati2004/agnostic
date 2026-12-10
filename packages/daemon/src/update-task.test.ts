@@ -79,6 +79,7 @@ function seedAdopted(daemon: TestDaemon, repo: Repo, opts: { cwd: string; branch
     origin: "adopted",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: now,
     updatedAt: now,
   });

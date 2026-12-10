@@ -19,6 +19,11 @@ export async function createFolderRepo(): Promise<Repo> {
   return repoRecord(await mkdtemp(join(tmpdir(), "agn-executor-folder-")), "folder");
 }
 
+/** The machine's home repo as the daemon makes it: a runs directory with one directory per run. */
+export async function createHomeRepo(): Promise<Repo> {
+  return repoRecord(await mkdtemp(join(tmpdir(), "agn-executor-runs-")), "home");
+}
+
 export function testTask(repo: Repo, overrides: Partial<Task> = {}): Task {
   const now = "2026-09-11T10:00:00.000Z";
   return {
@@ -33,6 +38,7 @@ export function testTask(repo: Repo, overrides: Partial<Task> = {}): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

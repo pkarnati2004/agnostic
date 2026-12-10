@@ -1,5 +1,7 @@
 // Adapted from stablyai/orca (MIT © Lovecast Inc.).
 import type { HarnessId } from "@agnostic/core";
+import { claudeHeadlessRun } from "./claude-code/headless-run.js";
+import { codexHeadlessRun } from "./codex/headless-run.js";
 import { codexWorktreeTrustArgs } from "./codex-worktree-trust.js";
 import { parseClaudePlan, parseCodexPlan } from "./detect-plan.js";
 import { RegistryError } from "./error.js";
@@ -27,6 +29,7 @@ const full: HarnessDefinition[] = [
     launch: [],
     // Checked against `claude --help` here: `-p` takes `--output-format` and `--permission-mode`.
     headless: ["-p", "--output-format", "text", "--permission-mode", "plan"],
+    headlessRun: claudeHeadlessRun,
     prompt: argv,
     modelFlag: "--model",
     modelSource: {
@@ -58,8 +61,10 @@ const full: HarnessDefinition[] = [
     // node-pty reports Codex's packaged platform binary, e.g. `codex-aarch64-apple-darwin`.
     processNames: ["codex", "codex-"],
     launch: [],
-    // `exec -s read-only` is unverified here (no codex installed): drop a flag this build rejects.
+    // `exec -s read-only` is not checked against `--help` (codex-cli 0.160.1 is installed, not run):
+    // drop a flag this build rejects.
     headless: ["exec", "--skip-git-repo-check", "-s", "read-only"],
+    headlessRun: codexHeadlessRun,
     prompt: argv,
     modelFlag: "-m",
     modelSource: { args: ["debug", "models"], stdin: null, parse: parseCodexModelList },
@@ -84,6 +89,7 @@ const full: HarnessDefinition[] = [
     launch: [],
     // `--no-session --mode text` is unverified here (no pi installed): drop a flag it rejects.
     headless: ["--print", "--no-session", "--mode", "text"],
+    headlessRun: null,
     prompt: argv,
     modelFlag: "--model",
     modelSource: { args: ["--list-models"], stdin: null, parse: parsePiModelList },
@@ -110,6 +116,7 @@ const full: HarnessDefinition[] = [
     launch: [],
     // `run --format default` is unverified here (no opencode installed): drop a flag it rejects.
     headless: ["run", "--format", "default"],
+    headlessRun: null,
     prompt: { kind: "flag", flag: "--prompt" },
     modelFlag: "--model",
     modelSource: { args: ["models"], stdin: null, parse: parseOpenCodeModelList },
@@ -178,6 +185,7 @@ function openHarness(binary: string): HarnessDefinition {
     processNames: [binary],
     launch: [],
     headless: null,
+    headlessRun: null,
     prompt: { kind: "type-after-start" },
     modelFlag: null,
     modelSource: null,

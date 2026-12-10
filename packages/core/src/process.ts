@@ -8,6 +8,8 @@ import {
   type StdoutStderrOption,
 } from "execa";
 import { ProcessError } from "./error.js";
+import { groupTimeoutError, logFileError, outputText, toProcessError } from "./process-error.js";
+import { groupDeadline, signalGroup } from "./process-group.js";
 
 export type ProcessOptions = {
   cwd?: string;
@@ -21,6 +23,16 @@ export type ProcessOptions = {
   logFile?: string;
   /** Hand the terminal over: the child reads the user's keyboard and draws on their screen. */
   stdio?: "inherit";
+  /**
+   * Called once the child exists, before it exits; `run` alone, since `spawn` returns the pid. A
+   * throw kills the child and `run` rejects with what was thrown.
+   */
+  onSpawn?: (pid: number) => void;
+  /**
+   * `run` alone: the child leads a process group of its own. The timeout signals the whole group,
+   * and so does the child's exit, so the commands and servers a harness started end with it.
+   */
+  ownGroup?: boolean;
 };
 
 /** What the process log records: never the environment, never a byte of output. */
@@ -38,8 +50,6 @@ export type RunResult = {
   exitCode: number;
   durationMs: number;
 };
-
-const OUTPUT_TAIL_LINES = 20;
 
 let processLog: ((entry: ProcessLogEntry) => void) | null = null;
 
@@ -62,16 +72,6 @@ function report(
     exitCode,
     durationMs: Date.now() - started,
   });
-}
-
-/** Signal 0 checks for a process without touching it; EPERM still means something is there. */
-export function isProcessAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (cause) {
-    return cause instanceof Error && "code" in cause && cause.code === "EPERM";
-  }
 }
 
 /**
@@ -105,22 +105,6 @@ function start(command: string, args: string[], opts: ProcessOptions): ResultPro
   }
 }
 
-/** Opening the log happens before the spawn, so its failure is still "the command did not start". */
-function logFileError(command: string, args: string[], file: string, cause: unknown): ProcessError {
-  return new ProcessError(
-    `${describe(command, args)} was not started: its log file ${file} could not be opened`,
-    {
-      code: "process-log-file",
-      hint: `Check that ${dirname(file)} is a directory you can write to.`,
-      command,
-      args,
-      exitCode: null,
-      stderr: "",
-      cause,
-    },
-  );
-}
-
 function execaOptions(opts: ProcessOptions): { options: Options; closeLog: () => void } {
   const inherited = scrubEnv(opts.inheritEnv === false ? {} : process.env);
   const { streams, closeLog } = outputOptions(opts);
@@ -129,9 +113,11 @@ function execaOptions(opts: ProcessOptions): { options: Options; closeLog: () =>
       cwd: opts.cwd,
       env: { ...inherited, ...opts.env },
       extendEnv: false,
-      timeout: opts.timeoutMs,
+      // A group's deadline is `run`'s own, since execa's timeout signals the child alone.
+      timeout: opts.ownGroup === true ? undefined : opts.timeoutMs,
       input: opts.input,
-      detached: opts.detached,
+      // A detached child is what node makes the leader of a new process group.
+      detached: opts.detached === true || opts.ownGroup === true,
       stripFinalNewline: true,
       ...streams,
     },
@@ -171,20 +157,74 @@ export async function run(
   opts: ProcessOptions = {},
 ): Promise<RunResult> {
   const startedAt = Date.now();
+  const failed = (error: ProcessError): ProcessError => {
+    report(command, args, opts, startedAt, error.exitCode);
+    return error;
+  };
+  let subprocess: ResultPromise;
   try {
-    const result = await start(command, args, opts);
+    subprocess = start(command, args, opts);
+  } catch (cause) {
+    // `start` already says what it means when the log file is the thing that failed.
+    throw failed(cause instanceof ProcessError ? cause : toProcessError(command, args, cause));
+  }
+  const pid = subprocess.pid;
+  const deadline =
+    opts.ownGroup === true && pid !== undefined ? groupDeadline(pid, opts.timeoutMs) : null;
+  if (pid !== undefined) {
+    notifySpawn(subprocess, pid, opts, () => {
+      deadline?.clear();
+      report(command, args, opts, startedAt, null);
+    });
+    if (opts.ownGroup === true) {
+      // At the exit, not after the await: a tool still holding stdout would hold the await too.
+      subprocess.once("exit", () => signalGroup(pid, "SIGTERM"));
+    }
+  }
+  try {
+    const result = await subprocess;
+    if (deadline?.timedOut === true) {
+      // A child that trapped the SIGTERM and exited 0 still ran out of time, as execa would say.
+      throw groupTimeoutError(command, args, result);
+    }
     report(command, args, opts, startedAt, result.exitCode ?? 0);
     return {
-      stdout: text(result.stdout),
-      stderr: text(result.stderr),
+      stdout: outputText(result.stdout),
+      stderr: outputText(result.stderr),
       exitCode: result.exitCode ?? 0,
       durationMs: Date.now() - startedAt,
     };
   } catch (cause) {
-    // `start` already says what it means when the log file is the thing that failed.
-    const error = cause instanceof ProcessError ? cause : toProcessError(command, args, cause);
-    report(command, args, opts, startedAt, error.exitCode);
-    throw error;
+    if (cause instanceof ProcessError) {
+      throw failed(cause);
+    }
+    throw failed(toProcessError(command, args, cause, deadline?.timedOut === true));
+  } finally {
+    deadline?.clear();
+  }
+}
+
+/**
+ * A caller whose own bookkeeping failed has nobody left to wait on the child, so it must not keep
+ * running with the work it was handed; its rejection is expected and dropped.
+ */
+function notifySpawn(
+  subprocess: ResultPromise,
+  pid: number,
+  opts: ProcessOptions,
+  abandon: () => void,
+): void {
+  try {
+    opts.onSpawn?.(pid);
+  } catch (cause) {
+    abandon();
+    if (opts.ownGroup === true) {
+      signalGroup(pid, "SIGKILL");
+    } else {
+      subprocess.kill("SIGKILL");
+    }
+    subprocess.catch(() => undefined);
+    throw cause;
   }
 }
 
@@ -203,73 +243,6 @@ export function spawn(
   return subprocess;
 }
 
-/** Nothing here asks execa for lines or buffers, so both streams come back as text or not at all. */
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
 function exitCodeOf(cause: unknown): number | null {
   return cause instanceof ExecaError ? (cause.exitCode ?? null) : null;
-}
-
-function toProcessError(command: string, args: string[], cause: unknown): ProcessError {
-  if (!(cause instanceof ExecaError)) {
-    return new ProcessError(`${describe(command, args)} could not be run`, {
-      code: "process-failed",
-      command,
-      args,
-      exitCode: null,
-      stderr: "",
-      cause,
-    });
-  }
-  const stderr = tail(text(cause.stderr));
-  const exitCode = cause.exitCode ?? null;
-  const { code, summary, hint } = classify(command, cause, exitCode);
-  const detail = stderr ? `\n${stderr}` : "";
-  return new ProcessError(`${describe(command, args)} ${summary}${detail}`, {
-    code,
-    hint,
-    command,
-    args,
-    exitCode,
-    stderr,
-    // Whole, not tailed: stdout never enters the message, and `git diff --no-index` answers a
-    // patch of any length here with exit 1.
-    stdout: text(cause.stdout),
-    cause,
-  });
-}
-
-function classify(
-  command: string,
-  error: ExecaError,
-  exitCode: number | null,
-): { code: string; summary: string; hint?: string } {
-  if (error.code === "ENOENT") {
-    return {
-      code: "process-not-found",
-      summary: "was not found",
-      hint: `Install ${command} or pass its full path.`,
-    };
-  }
-  if (error.timedOut) {
-    return {
-      code: "process-timeout",
-      summary: "timed out",
-      hint: "Raise timeoutMs or run the command by hand to see where it hangs.",
-    };
-  }
-  if (error.signal) {
-    return { code: "process-signal", summary: `was killed by ${error.signal}` };
-  }
-  return { code: "process-failed", summary: `exited with code ${exitCode ?? "unknown"}` };
-}
-
-function describe(command: string, args: string[]): string {
-  return args.length > 0 ? `${command} ${args.join(" ")}` : command;
-}
-
-function tail(output: string): string {
-  return output.split("\n").slice(-OUTPUT_TAIL_LINES).join("\n").trim();
 }

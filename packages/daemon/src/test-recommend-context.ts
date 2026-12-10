@@ -116,11 +116,15 @@ function stubLifecycle(): TaskLifecycle {
   return {
     onExited: () => undefined,
     stop: (task: Task) => Promise.resolve(task),
+    track: () => undefined,
+    isTracked: () => false,
+    finish: (task: Task) => Promise.resolve(task),
     reconcile: (task: Task) => Promise.resolve(task),
     reconcileAll: () => Promise.resolve(),
     failQueued: () => Promise.resolve(),
     settled: () => Promise.resolve(),
     drain: () => Promise.resolve(),
+    stopTracked: () => Promise.resolve(),
   };
 }
 
@@ -155,6 +159,7 @@ export function fixtureTask(over: Partial<Task> & Pick<Task, "repoId">): Task {
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: now,
     updatedAt: now,
     ...over,

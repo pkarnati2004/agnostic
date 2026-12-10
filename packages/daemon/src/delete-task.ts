@@ -1,8 +1,10 @@
+import { rm } from "node:fs/promises";
 import {
   type DeleteTaskResponse,
   errorMessage,
   isDirectory,
   type Repo,
+  runDir,
   type Task,
   type TaskStatus,
 } from "@agnostic/core";
@@ -15,8 +17,8 @@ const ACTIVE: TaskStatus[] = ["queued", "running", "waiting"];
 
 /**
  * ADR 037: the worktree and every agn record of the task go; the branch, the task's note in the
- * repo and the tokens stay. The worktree is removed first, so a removal that fails leaves the
- * rows for the user to try again on.
+ * repo and the tokens stay. The worktree and a bot's run directory are removed first, so a removal
+ * that fails leaves the rows for the user to try again on.
  */
 export async function deleteTask(ctx: DaemonContext, task: Task): Promise<DeleteTaskResponse> {
   if (ACTIVE.includes(task.status)) {
@@ -29,6 +31,9 @@ export async function deleteTask(ctx: DaemonContext, task: Task): Promise<Delete
   await ctx.lifecycle.settled(task.id);
   const repo = resolveRepoId(ctx.ledger, task.repoId);
   const removedWorktree = await removeWorktree(ctx, repo, task);
+  if (task.origin === "bot") {
+    await removeRunDir(ctx, task);
+  }
   ctx.ledger.tasks.delete(task.id, { removedWorktree });
   return { deleted: true, taskId: task.id, branch: task.branch, removedWorktree };
 }
@@ -51,4 +56,24 @@ async function removeWorktree(ctx: DaemonContext, repo: Repo, task: Task): Promi
     );
   }
   return true;
+}
+
+/**
+ * A home run's worktree path is this directory, and clean leaves it; a repo run keeps it beside
+ * the worktree. Built from the task id alone, so a bad `worktreePath` cannot widen what goes.
+ */
+async function removeRunDir(ctx: DaemonContext, task: Task): Promise<void> {
+  const dir = runDir(ctx.paths, task.id);
+  try {
+    await rm(dir, { recursive: true, force: true });
+  } catch (cause) {
+    throw new DaemonError(
+      `the run directory for task ${task.id} was not removed: ${errorMessage(cause)}`,
+      {
+        code: "worktree-remove-failed",
+        hint: `Remove ${dir} by hand, then run \`agn task delete ${task.id}\` again.`,
+        cause,
+      },
+    );
+  }
 }

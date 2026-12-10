@@ -8,7 +8,7 @@ export type RowLine = { text: string; mono: boolean; tone: "muted" | "queued" | 
 /**
  * The row's second line. A live task shows the branch it is on; a queued one what agn is doing
  * before the agent starts; a finished one the branch and how it ended. A folder task has no branch
- * of agn's, and "no branch" stands in for it.
+ * of agn's, and "no branch" stands in for it. A bot run names its bot after the rest.
  */
 export function rowSecondLine(
   task: TaskListRow,
@@ -23,14 +23,21 @@ export function rowSecondLine(
     };
   }
   const branch = task.branch ?? "no branch";
+  const by = startedBy(task);
+  const suffix = by === null ? "" : ` · ${by}`;
   if (isClosed(task.status)) {
     return {
-      text: `${branch} · ${task.status}`,
+      text: `${branch} · ${task.status}${suffix}`,
       mono: true,
       tone: task.status === "failed" ? "failed" : "muted",
     };
   }
-  return { text: branch, mono: true, tone: "muted" };
+  return { text: `${branch}${suffix}`, mono: true, tone: "muted" };
+}
+
+/** Who started a task when the user did not start it through agn; the row and the header show it. */
+export function startedBy(task: Pick<TaskListRow, "bot">): string | null {
+  return task.bot === null ? null : `bot ${task.bot}`;
 }
 
 /** A task that came out of a handoff says where it came from, not what it is on: its parent's row

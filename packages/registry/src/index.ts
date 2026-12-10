@@ -12,6 +12,8 @@ export { type Gateway, gateways } from "./gateways.js";
 export type {
   HarnessDefinition,
   HeadlessDetect,
+  HeadlessRun,
+  HeadlessRunOutput,
   HookMechanism,
   LoginState,
   ModelProbe,
@@ -34,7 +36,11 @@ export { harnessSupport } from "./harness-support.js";
 export { isHeadlessInvocation } from "./headless.js";
 export { installCommand } from "./install-commands.js";
 export {
+  assertUnattended,
+  type HeadlessRunSpec,
   type HeadlessSpec,
+  headlessRunSpec,
+  headlessRunTargets,
   headlessSpec,
   type LaunchOptions,
   type LaunchSpec,

@@ -15,7 +15,9 @@ import {
 import { AGN_TASK_ID } from "@agnostic/hooks";
 import { launchSpec, RegistryError, resumeSpec } from "@agnostic/registry";
 import type { DaemonContext } from "./app.js";
+import { botPromptInput } from "./bot-prompt.js";
 import { initialTaskNote } from "./initial-task-note.js";
+import { memoryPromptInput } from "./memory-prompt.js";
 
 const OPEN: Task["status"][] = ["queued", "running", "waiting"];
 const DONE_SHOWN = 5;
@@ -34,7 +36,7 @@ export async function freshLaunchCommand(
   profile: Profile,
   extra: ExtraSection | null = null,
 ): Promise<LaunchCommand> {
-  const context = composeLaunchPrompt(await promptInput(ctx, repo, task));
+  const context = await launchPrompt(ctx, repo, task);
   const prompt = extra === null ? context : `${context}\n## ${extra.heading}\n\n${extra.body}\n`;
   // A profile on the local route is launched against whichever server detection found serving it.
   const { servers } = await ctx.detection.current();
@@ -111,6 +113,11 @@ export async function repoStateInput(
   };
 }
 
+/** The whole task context a first start reads, in tmux or as an unattended bot run. */
+export async function launchPrompt(ctx: DaemonContext, repo: Repo, task: Task): Promise<string> {
+  return composeLaunchPrompt(await promptInput(ctx, repo, task));
+}
+
 /**
  * The spec comes from the note on disk, so a task the human edited is launched with what they
  * wrote; a note deleted since the run falls back to the prompt the task was created with.
@@ -122,6 +129,8 @@ async function promptInput(ctx: DaemonContext, repo: Repo, task: Task): Promise<
     ...(await repoStateInput(ctx, repo, task.id)),
     handoff: await parentHandoff(repo, task),
     commit: await commitSection(repo, task),
+    memory: await memoryPromptInput(ctx, repo),
+    bot: await botPromptInput(ctx, task),
   };
 }
 

@@ -23,6 +23,7 @@ const CONFIG: MachineConfig = {
   terminal: { font: null, size: 13 },
   catalogStaleDays: 7,
   specFirst: false,
+  memory: { path: null },
 };
 
 const ANSWER: ConfigResponse = { config: CONFIG, file: "/Users/you/.agnostic/config.yaml" };

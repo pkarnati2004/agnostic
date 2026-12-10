@@ -6,7 +6,7 @@ import {
   type ProfilesResponse,
   parseProfileId,
 } from "@agnostic/core";
-import { apiKeyVars } from "@agnostic/registry";
+import { apiKeyVars, headlessRunTargets } from "@agnostic/registry";
 import { Hono } from "hono";
 import { type DaemonContext, planOptions } from "../app.js";
 import { readDaemonConfig } from "../daemon-config.js";
@@ -47,6 +47,7 @@ export function profileRoutes(ctx: DaemonContext): Hono {
         ...detection,
         plans,
         planOptions: planOptions(ctx.catalog.current().catalog.plans),
+        unattended: headlessRunTargets(),
         named: namedHarnesses(ctx, config.specWriter),
         tmuxConfigStale: await ctx.tmuxConfigStale(),
         keys: keyReports(ctx.env),

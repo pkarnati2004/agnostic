@@ -1,4 +1,6 @@
-import type { Repo, Task } from "@agnostic/core";
+import { access } from "node:fs/promises";
+import { join } from "node:path";
+import { type Repo, runDir, type Task } from "@agnostic/core";
 import { Command } from "commander";
 import { type CliContext, writeJson } from "../context.js";
 import { renderFields } from "../fields.js";
@@ -30,7 +32,8 @@ async function showTask(ctx: CliContext, id: string): Promise<void> {
     writeJson(ctx.io, response);
     return;
   }
-  for (const line of renderFields(fields(response.task))) {
+  const result = await resultFile(ctx, response.task.id);
+  for (const line of renderFields(fields(response.task, result))) {
     ctx.io.out(line);
   }
 }
@@ -61,10 +64,32 @@ function columns(repos: Repo[]): Column<Task>[] {
     { header: "title", value: (task) => task.title },
     { header: "branch", value: (task) => task.branch ?? "in place" },
     { header: "profile", value: (task) => task.profileId },
+    { header: "from", value: from },
   ];
 }
 
-function fields(task: Task): [string, string][] {
+/** Who started the task, when it was not the user through agn. */
+function from(task: Task): string {
+  switch (task.origin) {
+    case "agn":
+      return "-";
+    case "adopted":
+      return "adopted";
+    case "bot":
+      return `bot ${task.bot ?? "-"}`;
+  }
+}
+
+/** A bot run's final message; the CLI shares the machine with the daemon, so it can look. */
+async function resultFile(ctx: CliContext, id: string): Promise<string | null> {
+  const file = join(runDir(ctx.paths, id), "result.md");
+  return access(file).then(
+    () => file,
+    () => null,
+  );
+}
+
+function fields(task: Task, result: string | null): [string, string][] {
   return [
     ["id", task.id],
     ["title", task.title],
@@ -78,6 +103,8 @@ function fields(task: Task): [string, string][] {
     ["parent", task.parentTaskId ?? "-"],
     ["compare", task.compareId ?? "-"],
     ["origin", task.origin],
+    ["bot", task.bot ?? "-"],
+    ...(result === null ? [] : [["result", result] as [string, string]]),
     ["created", task.createdAt],
     ["updated", task.updatedAt],
   ];

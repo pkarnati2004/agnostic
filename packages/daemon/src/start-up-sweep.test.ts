@@ -40,6 +40,7 @@ describe("start-up sweep of queued tasks", () => {
           origin: "agn",
           baseCommit: null,
           compareId: null,
+          bot: null,
           createdAt: now,
           updatedAt: now,
         });
@@ -97,6 +98,7 @@ describe("start-up reconcile", () => {
           origin: "agn",
           baseCommit: null,
           compareId: null,
+          bot: null,
           createdAt: now,
           updatedAt: now,
         });

@@ -14,6 +14,20 @@ export type LaunchPromptInput = {
   handoff: TaskNoteHandoff | null;
   /** What to ask for before the task ends, or null for a task with no branch of agn's. */
   commit: string | null;
+  /** Null when no memory folder is set or it is not on disk. */
+  memory: MemoryPromptInput | null;
+  /** The bot this task is a run of, read from its file at launch; null for any other task. */
+  bot: BotPromptInput | null;
+};
+
+/** A bot's instructions verbatim, and the rules its limits turn into prompt lines. */
+export type BotPromptInput = { name: string; instructions: string; rules: string[] };
+
+/** The memory folder, its inbox, and this repo's notes file when the user wrote one. */
+export type MemoryPromptInput = {
+  root: string;
+  inbox: string;
+  project: { file: string; body: string } | null;
 };
 
 /** The rows a "## Repo state" block is built from, which a launch and a spec call read alike. */
@@ -30,15 +44,35 @@ const DECISION_LIMIT = 5;
 export function composeLaunchPrompt(input: LaunchPromptInput): string {
   const sections = [
     `# Task ${input.task.id}: ${input.task.title}`,
+    input.bot === null ? null : instructionsSection(input.bot),
     section("Spec", input.note.spec),
     input.note.acceptance === null ? null : section("Acceptance", input.note.acceptance),
     repoStateSection(input),
+    input.memory === null ? null : memorySection(input.memory),
     input.handoff === null || input.task.parentTaskId === undefined
       ? null
       : section(`Handoff from ${input.task.parentTaskId}`, input.handoff.body),
     input.commit === null ? null : section("Before you finish", input.commit),
   ];
   return `${sections.filter(present).join("\n\n")}\n`;
+}
+
+/** Above the spec: the bot's standing instructions frame whatever this one run was asked. */
+function instructionsSection(bot: BotPromptInput): string {
+  const rules = bot.rules.length === 0 ? "" : `\n\n${bot.rules.join("\n")}`;
+  return section("Instructions", `${bot.instructions}${rules}`);
+}
+
+/** Named even when no notes exist: the write rule has to reach the agent before its first write. */
+function memorySection(memory: MemoryPromptInput): string {
+  const rule = `Your memory folder is \`${memory.root}\`. Read anything in it. Write only new files under \`${memory.inbox}\`; the user moves what is worth keeping. Change nothing else in the folder.`;
+  if (memory.project === null) {
+    return section("Memory", rule);
+  }
+  return section(
+    "Memory",
+    `${rule}\n\nNotes for this repo, from \`${memory.project.file}\`:\n\n${memory.project.body}`,
+  );
 }
 
 export function outcomeLine(outcome: Outcome | null): string {

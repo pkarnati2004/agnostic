@@ -10,6 +10,7 @@ import {
 import { Hono } from "hono";
 import type { DaemonContext } from "../app.js";
 import { requestInvalid } from "../error.js";
+import { assertNotHome } from "../home-repo.js";
 import { resolveRepoId, resolveTaskId } from "../resolve-id.js";
 import { startTask } from "../start-task.js";
 import { taskActionRoutes } from "./task-actions.js";
@@ -27,6 +28,7 @@ export function taskRoutes(ctx: DaemonContext): Hono {
     })
     .post("/repos/:id/tasks", async (c) => {
       const repo = resolveRepoId(ctx.ledger, c.req.param("id"));
+      assertNotHome(repo, "start a task");
       const parsed = RunTaskRequestSchema.safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) {
         throw requestInvalid(parsed.error);

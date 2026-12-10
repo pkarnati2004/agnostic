@@ -55,6 +55,7 @@ function seedTask(profileId = "claude-code:default:native", sessionId = "s-aaaa"
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     updatedAt: now,
     session: {

@@ -1,9 +1,9 @@
-import type { Profile } from "@agnostic/core";
+import type { HarnessId, PermissionMode, Profile } from "@agnostic/core";
 import type { LocalServer } from "./detect-local-servers.js";
 import { RegistryError } from "./error.js";
 import { gatewayFor } from "./gateways.js";
-import type { HarnessDefinition } from "./harness-definition.js";
-import { harnessDefinition } from "./harness-list.js";
+import type { HarnessDefinition, HeadlessRun } from "./harness-definition.js";
+import { harnessDefinition, harnesses } from "./harness-list.js";
 
 export type LaunchSpec = {
   command: string;
@@ -74,6 +74,60 @@ export function headlessSpec(
     env: routeEnv(def, profile, opts.env),
     input: opts.prompt,
   };
+}
+
+/** A one-shot run that may act: the prompt on stdin, its stdout read back by `parse`. */
+export type HeadlessRunSpec = HeadlessSpec & { parse: HeadlessRun["parse"] };
+
+/**
+ * The profile as an unattended bot run: the row's one-shot argv, its flags for the permission mode
+ * asked for and nothing more, then the same route arguments and env a launch gets.
+ */
+export function headlessRunSpec(
+  profile: Profile,
+  opts: {
+    prompt: string;
+    env: Record<string, string>;
+    permissionMode: PermissionMode;
+    worktreePath?: string | null;
+  },
+): HeadlessRunSpec {
+  // `assertUnattended` has already checked the route.
+  const form = assertUnattended(profile);
+  const def = harnessDefinition(profile.harness);
+  return {
+    command: def.binary,
+    args: [
+      // Before the subcommand, as for a resume: a trust argument belongs to the binary.
+      ...trustArgs(def, opts.worktreePath ?? null),
+      ...form.args,
+      ...form.permission[opts.permissionMode],
+      ...routeArgs(def, profile, []),
+    ],
+    env: routeEnv(def, profile, opts.env),
+    input: opts.prompt,
+    parse: form.parse,
+  };
+}
+
+/** The profile's one-shot form; throws headless-run-unsupported when it has none agn can run. */
+export function assertUnattended(profile: Profile): HeadlessRun {
+  const def = supportedDefinition(profile);
+  const form = def.headlessRun;
+  // A local route builds its provider overrides from a server list a one-shot run does not have.
+  if (form === null || profile.route === "local") {
+    const targets = headlessRunTargets().join(", ");
+    throw new RegistryError(`${def.name} has no unattended form agn can run`, {
+      code: "headless-run-unsupported",
+      hint: `Set profile in the bot file to one of ${targets} on a non-local route; agn doctor lists which are installed.`,
+    });
+  }
+  return form;
+}
+
+/** The harnesses a bot can run unattended on, in registry order. */
+export function headlessRunTargets(): HarnessId[] {
+  return harnesses.filter((def) => def.headlessRun !== null).map((def) => def.id);
 }
 
 export function resumeSpec(

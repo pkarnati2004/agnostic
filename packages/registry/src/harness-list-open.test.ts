@@ -42,6 +42,7 @@ describe("an open harness id", () => {
       processNames: ["mytool"],
       launch: [],
       headless: null,
+      headlessRun: null,
       prompt: { kind: "type-after-start" },
       modelFlag: null,
       modelSource: null,

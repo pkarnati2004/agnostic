@@ -1,6 +1,5 @@
 import {
   demoteSectionHeadings,
-  newId,
   type Prepared,
   type Profile,
   type Recommendation,
@@ -11,7 +10,6 @@ import {
   type Task,
   type TaskNote,
   taskLogPath,
-  worktreePath,
   writeTaskNote,
 } from "@agnostic/core";
 import { RecommenderError, recommend } from "@agnostic/recommender";
@@ -19,10 +17,10 @@ import type { DaemonContext } from "./app.js";
 import { assertWithinBudget } from "./budget-guard.js";
 import { recordTestsBefore } from "./close-outcome.js";
 import { DaemonError } from "./error.js";
-import { assertFolderFree } from "./folder-guard.js";
 import { ensureHooks } from "./hooks-install.js";
 import { initialTaskNote } from "./initial-task-note.js";
 import { freshLaunchCommand } from "./launch-command.js";
+import { insertQueued } from "./queued-row.js";
 import { buildRecommendInput } from "./recommend-input.js";
 import { assertRepoUsable } from "./repo-guard.js";
 import { detectRepoKind } from "./repo-kind.js";
@@ -30,18 +28,10 @@ import { resolveProfile } from "./resolve-profile.js";
 import { ensureSynced } from "./sync-repo.js";
 import { syncTaskNote } from "./task-note-sync.js";
 import { launchedSession } from "./task-session.js";
-import { titleFromPrompt } from "./task-title.js";
 import { runTestCommand } from "./test-command.js";
 
 /** What `agn compare` adds to a run: the group its siblings share, stamped on the queued row. */
 export type StartOptions = { compareId?: string };
-
-type QueuedRow = {
-  profileId: string;
-  recommendation: Recommendation | null;
-  /** Null for every run but a compare's; `task.created` carries it, so the page learns the group. */
-  compareId: string | null;
-};
 
 /**
  * One run, from the queued row to the live session. The row and its note exist before the worktree
@@ -78,6 +68,8 @@ export async function startTask(
     profileId: profile.id,
     recommendation,
     compareId: opts.compareId ?? null,
+    origin: "agn",
+    bot: null,
   });
   return await launchQueued(ctx, repo, task, {
     profile,
@@ -99,10 +91,10 @@ export async function startTask(
  * together are what the recommender learns from. A machine with nothing eligible can still run a profile
  * the user named, so a refusal here is logged and the run goes on.
  */
-async function recommendFor(
+export async function recommendFor(
   ctx: DaemonContext,
   repo: Repo,
-  req: RunTaskRequest,
+  req: Pick<RunTaskRequest, "prompt" | "intent">,
 ): Promise<Recommendation | null> {
   const input = await buildRecommendInput(ctx, repo, req.prompt, {
     ...(req.intent === undefined ? {} : { intent: req.intent }),
@@ -118,54 +110,19 @@ async function recommendFor(
   }
 }
 
-/** `git init` in a folder repo takes effect on the next run, so the kind is read again here. */
+/**
+ * `git init` in a folder repo takes effect on the next run, so the kind is read again here. The
+ * home repo's kind is agn's own and never read from disk.
+ */
 export async function withCurrentKind(ctx: DaemonContext, repo: Repo): Promise<Repo> {
+  if (repo.kind === "home") {
+    return repo;
+  }
   const kind = await detectRepoKind(repo.path);
   return kind === repo.kind ? repo : ctx.ledger.repos.update(repo.id, { kind });
 }
 
-/**
- * The folder guard and the row it protects are one SQLite transaction, which better-sqlite3 runs
- * synchronously: two runs arriving on the same folder at once cannot both see an empty list.
- */
-function insertQueued(ctx: DaemonContext, repo: Repo, req: RunTaskRequest, of: QueuedRow): Task {
-  const { profileId, recommendation } = of;
-  const id = newId();
-  const now = new Date().toISOString();
-  return ctx.ledger.transaction(() => {
-    assertFolderFree(ctx.ledger, repo);
-    const task = ctx.ledger.tasks.insert({
-      id,
-      repoId: repo.id,
-      title: req.title ?? titleFromPrompt(req.prompt),
-      prompt: req.prompt,
-      profileId,
-      worktreePath: repo.kind === "git" ? worktreePath(ctx.paths, repo.id, id) : null,
-      branch: null,
-      status: "queued",
-      origin: "agn",
-      baseCommit: null,
-      compareId: of.compareId,
-      createdAt: now,
-      updatedAt: now,
-      ...(recommendation === null ? {} : { recommendation }),
-    });
-    if (recommendation !== null) {
-      // `chosenProfileId` is what the task actually started on, which is the pick unless the
-      // user overrode it; that difference is the whole value of the row.
-      ctx.ledger.events.append({
-        ts: now,
-        taskId: id,
-        repoId: repo.id,
-        kind: "recommendation.made",
-        payload: { recommendation, chosenProfileId: profileId },
-      });
-    }
-    return task;
-  });
-}
-
-type LaunchOptions = {
+export type LaunchOptions = {
   profile: Profile;
   config: RepoConfig | null;
   base: string | null;
@@ -198,7 +155,37 @@ async function launch(
   task: Task,
   opts: LaunchOptions,
 ): Promise<Task> {
-  await writeTaskNote(repo.path, opts.note);
+  const prepared = await prepareRun(ctx, repo, task, opts);
+  const command = await freshLaunchCommand(
+    ctx,
+    repo,
+    { ...task, branch: prepared.branch },
+    opts.profile,
+  );
+  const handle = await ctx.executor.launch({ taskId: task.id, cwd: prepared.cwd, command });
+  return ctx.ledger.tasks.start(task.id, {
+    branch: prepared.branch,
+    baseCommit: prepared.baseCommit,
+    // Chunk 9's hooks report the harness's own session id; a first launch has none to record.
+    session: launchedSession(opts.profile.harness, handle, null),
+  });
+}
+
+/**
+ * Everything before the harness starts, for a run in tmux and an unattended one alike: the note,
+ * the worktree, the baseline tests, the generated files and the hooks the harness reads there.
+ * A home run gets no note: the note is repo history, and `.ag/` under the runs directory would
+ * make agn's own directory read as a repo.
+ */
+export async function prepareRun(
+  ctx: DaemonContext,
+  repo: Repo,
+  task: Task,
+  opts: LaunchOptions,
+): Promise<Prepared> {
+  if (repo.kind !== "home") {
+    await writeTaskNote(repo.path, opts.note);
+  }
   const prepared = await ctx.executor.prepare({
     task,
     repo,
@@ -214,19 +201,7 @@ async function launch(
   // made from, and it is the directory the harness reads its hooks from.
   await ensureSynced(ctx, repo, prepared.cwd);
   await ensureHooks(ctx, opts.profile.harness, prepared.cwd);
-  const command = await freshLaunchCommand(
-    ctx,
-    repo,
-    { ...task, branch: prepared.branch },
-    opts.profile,
-  );
-  const handle = await ctx.executor.launch({ taskId: task.id, cwd: prepared.cwd, command });
-  return ctx.ledger.tasks.start(task.id, {
-    branch: prepared.branch,
-    baseCommit: prepared.baseCommit,
-    // Chunk 9's hooks report the harness's own session id; a first launch has none to record.
-    session: launchedSession(opts.profile.harness, handle, null),
-  });
+  return prepared;
 }
 
 /**

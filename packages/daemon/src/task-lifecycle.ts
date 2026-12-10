@@ -1,4 +1,5 @@
 import {
+  type AgnosticPaths,
   type ExecutorProvider,
   errorMessage,
   isClosed,
@@ -13,13 +14,16 @@ import {
   type TaskStatus,
 } from "@agnostic/core";
 import type { Ledger } from "@agnostic/ledger";
-import { endProcess } from "./end-process.js";
+import { endGroup, endProcess } from "./end-process.js";
+import { recordExit } from "./exit-event.js";
 import type { Logger } from "./log.js";
 import { syncTaskNote } from "./task-note-sync.js";
+import { createTrackedRuns } from "./tracked-runs.js";
 
 type LifecycleDeps = {
   ledger: Ledger;
   executor: ExecutorProvider;
+  paths: AgnosticPaths;
   log: Logger;
   /**
    * Runs once a task has reached a terminal status and its harness is gone: the usage scan and
@@ -33,12 +37,26 @@ export type TaskLifecycle = {
   /** The executor's one event kind, from the tmux pane-died hook or the scan at start. */
   onExited(event: SessionEvent): void;
   stop(task: Task): Promise<Task>;
+  /**
+   * An unattended run the daemon is waiting on itself: until `work` settles, reconcile leaves the
+   * task to the runner, which records the exit through `finish` moments after the pid has gone.
+   * A run tracked once shutdown has begun is stopped at once, so it cannot outlive the daemon.
+   */
+  track(taskId: string, work: Promise<void>): void;
+  isTracked(taskId: string): boolean;
+  /** The runner's exit status: written, with the close work, unless the task is already closed. */
+  finish(task: Task, to: TaskStatus): Promise<Task>;
   reconcile(task: Task): Promise<Task>;
   reconcileAll(): Promise<void>;
   /** Resolves when the close work for a task is done, at once when there is none in flight. */
   settled(taskId: string): Promise<void>;
   /** Waits for every close still running, so nothing writes through a ledger that has closed. */
   drain(): Promise<void>;
+  /**
+   * Daemon shutdown, before `drain`: an unattended run leads its own process group, so it would
+   * outlive agnd. Each is stopped, and its runner is given a bounded wait to write `run.json`.
+   */
+  stopTracked(): Promise<void>;
   /** Runs once at start; see `failQueued` below for why a queued row there is nobody's. */
   failQueued(): Promise<void>;
 };
@@ -51,18 +69,28 @@ export type TaskLifecycle = {
 export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
   const { ledger, executor, log } = deps;
   const closing = new Map<string, Promise<void>>();
+  // `stop` is called late, by then defined; the runs and the stop each need the other.
+  const tracked = createTrackedRuns({ ...deps, closing, stop: (task) => stop(task) });
+
+  const reread = (task: Task): Task => ledger.tasks.get(task.id) ?? task;
 
   /**
    * The status transition is what the caller asked for and it is already written; the usage scan
    * and the outcome row that follow it can take tens of seconds on a large transcript tree, and
-   * nothing waits on them but `settled`. The transition stands whatever they do.
+   * nothing waits on them but `settled`. The transition stands whatever they do. `after` holds the
+   * work back until a runner has written what it learned from the exit, the session id included,
+   * and the row is read again then.
    */
-  const close = (task: Task): void => {
-    if (deps.afterClose === undefined) {
+  const close = (task: Task, after?: Promise<void>): void => {
+    const { afterClose } = deps;
+    if (afterClose === undefined) {
       return;
     }
-    const work: Promise<void> = deps
-      .afterClose(task)
+    // A runner that rejected has logged why; the close work still runs on the row as it stands.
+    const again = (): Task => reread(task);
+    const ready = after === undefined ? Promise.resolve(task) : after.then(again, again);
+    const work: Promise<void> = ready
+      .then(afterClose)
       .catch((cause: unknown) => {
         log.error("outcome not recorded", { taskId: task.id, message: errorMessage(cause) });
       })
@@ -107,7 +135,7 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
   };
 
   const reconcile = async (task: Task): Promise<Task> => {
-    if (!isLive(task.status)) {
+    if (!isLive(task.status) || tracked.has(task.id)) {
       return task;
     }
     const handle = sessionHandle(task);
@@ -124,6 +152,35 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
     return isProcessAlive(pid) ? task : settle(task, "stopped");
   };
 
+  const stop = async (task: Task): Promise<Task> => {
+    if (!isLive(task.status)) {
+      return task;
+    }
+    // Stopped is written first, so the exit event that follows finds a terminal task and no
+    // second transition is recorded.
+    const stopped = await settle(task, "stopped", true);
+    const handle = sessionHandle(task);
+    const session = task.session;
+    const runner = tracked.get(task.id);
+    if (handle !== null) {
+      await executor.stop(handle);
+    } else if (runner !== undefined && session?.pid != null) {
+      // An unattended run leads its own process group, so its tool processes end with it.
+      await endGroup(session.pid);
+    } else if (session?.pid != null) {
+      // An adopted session has no pane of agn's to kill, so stop ends the recorded process.
+      const end = await endProcess(session.pid, session.harness);
+      if (end === "not-the-harness") {
+        log.warn("adopted process not signalled: its pid is running another program now", {
+          taskId: task.id,
+        });
+      }
+    }
+    // Bounded, so a runner whose child holds stdout open cannot hold the close work, or shutdown.
+    close(stopped, runner === undefined ? undefined : tracked.afterStop(task.id, runner));
+    return stopped;
+  };
+
   return {
     onExited(event) {
       // The executor emits from a file watcher; it has no caller to hand a rejection back to.
@@ -132,29 +189,14 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
       });
     },
 
-    async stop(task) {
-      if (!isLive(task.status)) {
-        return task;
-      }
-      // Stopped is written first, so the exit event that follows finds a terminal task and no
-      // second transition is recorded.
-      const stopped = await settle(task, "stopped", true);
-      const handle = sessionHandle(task);
-      const session = task.session;
-      if (handle !== null) {
-        await executor.stop(handle);
-      } else if (session?.pid != null) {
-        // An adopted session has no pane of agn's to kill, so stop ends the recorded process.
-        const end = await endProcess(session.pid, session.harness);
-        if (end === "not-the-harness") {
-          log.warn("adopted process not signalled: its pid is running another program now", {
-            taskId: task.id,
-          });
-        }
-      }
-      close(stopped);
-      return stopped;
-    },
+    stop,
+
+    track: (taskId, work) => tracked.add(taskId, work),
+
+    isTracked: (taskId) => tracked.has(taskId),
+
+    // A Stop hook may have moved the row to waiting already; the runner's status stands.
+    finish: (task, to) => settle(reread(task), to),
 
     reconcile,
 
@@ -166,6 +208,8 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
         await Promise.all([...closing.values()]);
       }
     },
+
+    stopTracked: () => tracked.stopAll(),
 
     /**
      * A queued row exists only inside the call that is launching it, so one found at start belongs
@@ -199,28 +243,4 @@ export function createTaskLifecycle(deps: LifecycleDeps): TaskLifecycle {
       }
     },
   };
-}
-
-async function recordExit(
-  ledger: Ledger,
-  settle: (task: Task, to: TaskStatus) => Promise<Task>,
-  event: SessionEvent,
-): Promise<void> {
-  const task = ledger.tasks.get(event.taskId);
-  // The session name carries the task id, so a file left by some other tool is not ours to read.
-  if (task === null || task.session?.tmuxSession !== event.tmuxSession) {
-    return;
-  }
-  // A resume takes the session name back, so an exit from the launch before it is not this one's.
-  if (event.launchId !== null && task.session.launchId !== event.launchId) {
-    return;
-  }
-  await settle(task, statusFor(event.exitCode));
-}
-
-function statusFor(exitCode: number | null): TaskStatus {
-  if (exitCode === null) {
-    return "stopped";
-  }
-  return exitCode === 0 ? "done" : "failed";
 }

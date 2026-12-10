@@ -21,7 +21,7 @@ export async function fileChanges(
   task: Task,
   config: RepoConfig | null,
 ): Promise<FileChanges> {
-  if (repo.kind === "folder") {
+  if (repo.kind !== "git") {
     return { kind: "folder" };
   }
   // An adopted task has no worktree of agn's: it ran in the checkout itself.

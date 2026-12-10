@@ -14,6 +14,7 @@ const task: Task = {
   origin: "agn",
   baseCommit: null,
   compareId: null,
+  bot: null,
   createdAt: "2026-09-10T12:30:00.000Z",
   updatedAt: "2026-09-10T12:30:00.000Z",
 };

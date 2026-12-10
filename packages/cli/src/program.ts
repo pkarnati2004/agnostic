@@ -3,6 +3,7 @@ import { Command, CommanderError } from "commander";
 import { addCommand } from "./commands/add.js";
 import { adoptCommand } from "./commands/adopt.js";
 import { attachCommand } from "./commands/attach.js";
+import { botCommand } from "./commands/bot.js";
 import { catalogCommand } from "./commands/catalog.js";
 import { changesCommand } from "./commands/changes.js";
 import { cleanCommand } from "./commands/clean.js";
@@ -15,6 +16,7 @@ import { handoffCommand } from "./commands/handoff.js";
 import { hooksCommand } from "./commands/hooks.js";
 import { initCommand } from "./commands/init.js";
 import { mcpCommand } from "./commands/mcp.js";
+import { memoryCommand } from "./commands/memory.js";
 import { openCommand } from "./commands/open.js";
 import { outcomesCommand } from "./commands/outcomes.js";
 import { prCommand } from "./commands/pr.js";
@@ -72,6 +74,8 @@ export function createProgram(ctx: CliContext, version: string): Command {
     handoffCommand(ctx),
     hooksCommand(ctx),
     initCommand(ctx),
+    memoryCommand(ctx),
+    botCommand(ctx),
     syncCommand(ctx),
     usageCommand(ctx),
     outcomesCommand(ctx),

@@ -35,6 +35,7 @@ function task(id: string, title: string, over: Partial<TaskListRow> = {}): TaskL
     origin: "agn",
     baseCommit: null,
     compareId: null,
+    bot: null,
     createdAt: "2026-09-14T09:00:00.000Z",
     updatedAt: "2026-09-14T10:00:00.000Z",
     worktreePresent: true,
@@ -162,6 +163,18 @@ describe("TaskHeader and a closed repo", () => {
     const { container, unmount } = render(headerTree(active, { repo: closed }));
     expect(container.textContent).toContain("petal");
     unmount();
+  });
+});
+
+describe("TaskHeader and a bot run", () => {
+  it("names the bot after the branch, and says nothing of a bot for any other task", () => {
+    const run = task("task1", "daily", { origin: "bot", bot: "daily", branch: null });
+    const bot = header(run, null);
+    expect(bot.container.textContent).toContain("no branchbot daily");
+    bot.unmount();
+    const plain = header(task("task2", "Port the parser"), null);
+    expect(plain.container.textContent).not.toContain("bot ");
+    plain.unmount();
   });
 });
 

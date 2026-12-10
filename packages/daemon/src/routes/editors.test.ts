@@ -54,6 +54,7 @@ function seed(opts: { worktreePath?: string; cwd?: string } = {}): Task {
     branch: opts.worktreePath === undefined ? null : "agn/task",
     baseCommit: null,
     compareId: null,
+    bot: null,
     status: "stopped",
     origin: "agn",
     createdAt: now,

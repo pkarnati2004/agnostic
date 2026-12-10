@@ -64,6 +64,7 @@ export function tier2Definition(source: Tier2Source): HarnessDefinition {
     launch: source.launch ?? [],
     // Tier 2 is launch and attach only: agn knows no read-only form to ask one for a spec.
     headless: null,
+    headlessRun: null,
     prompt: source.prompt ?? typeAfterStart,
     modelFlag: null,
     modelSource: null,

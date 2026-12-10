@@ -11,6 +11,7 @@ import { GitBranch } from "lucide-react";
 import { useState } from "react";
 import { NoticeLine } from "../notice/notice-line";
 import { ProfileChip } from "../profile/profile-chip";
+import { startedBy } from "../sidebar/row-lines";
 import { useTaskRowActions } from "../sidebar/task-row-actions";
 import { StatusPill } from "../status/status-pill";
 import type { TaskNotice } from "../store/task-notices";
@@ -100,6 +101,7 @@ export function TaskHeader(props: TaskHeaderProps) {
 
 /** What the task is: its status, who is running it, where, and for how long. */
 function Facts({ task, repo, profiles, now }: TaskHeaderProps & { now: number }) {
+  const by = startedBy(task);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2.5 text-muted-foreground type-meta">
       <StatusPill
@@ -113,6 +115,7 @@ function Facts({ task, repo, profiles, now }: TaskHeaderProps & { now: number })
         <GitBranch className="size-3 shrink-0" />
         <span className="truncate">{task.branch ?? "no branch"}</span>
       </span>
+      {by !== null && <span className="whitespace-nowrap">{by}</span>}
       <Divider />
       <span className="whitespace-nowrap">{formatElapsed(task.createdAt, now)} elapsed</span>
       {sessionTarget(task) === "attach" && (

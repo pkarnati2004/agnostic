@@ -8,6 +8,7 @@ import {
   newId,
   type Repo,
   type Task,
+  TaskSchema,
   type TaskStatus,
 } from "@agnostic/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -44,21 +45,20 @@ type SeedOptions = {
 function seed(opts: SeedOptions = {}): Task {
   const now = new Date().toISOString();
   const id = newId();
-  daemon.ledger.tasks.insert({
-    id,
-    repoId: repo.id,
-    title: "a task",
-    prompt: "do the thing",
-    profileId: "claude-code:default:native",
-    worktreePath: null,
-    branch: null,
-    status: "queued",
-    origin: "agn",
-    baseCommit: null,
-    compareId: null,
-    createdAt: now,
-    updatedAt: now,
-  });
+  daemon.ledger.tasks.insert(
+    TaskSchema.parse({
+      id,
+      repoId: repo.id,
+      title: "a task",
+      prompt: "do the thing",
+      profileId: "claude-code:default:native",
+      worktreePath: null,
+      branch: null,
+      status: "queued",
+      createdAt: now,
+      updatedAt: now,
+    }),
+  );
   const started = daemon.ledger.tasks.start(id, {
     branch: null,
     baseCommit: null,

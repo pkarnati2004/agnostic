@@ -5,6 +5,7 @@ import { closeOutcome } from "./close-outcome.js";
 import { createDetectionCache } from "./detection-cache.js";
 import { authFilesStamp, harnessBinariesStamp } from "./detection-stamp.js";
 import { createNativeResumeWatch } from "./native-resume-watch.js";
+import { sweepOrphans } from "./orphan-sweep.js";
 import { createTaskLifecycle } from "./task-lifecycle.js";
 import { createUsageScanner } from "./usage-scan.js";
 
@@ -96,8 +97,12 @@ function start(ctx: DaemonContext, reprobe: () => Promise<void>): void {
   // A task the ledger calls running may have died while the daemon was down (ADR 014), and one
   // still queued was being launched by that daemon. The verdict sweep runs after both, so a task
   // settled here is swept in the same pass.
-  ctx.lifecycle
-    .reconcileAll()
+  // Orphans first: reconcile would settle a dead one and leave its run.json saying running.
+  sweepOrphans(ctx)
+    .catch((cause: unknown) => {
+      ctx.log.error("orphaned runs not swept", { message: errorMessage(cause) });
+    })
+    .then(() => ctx.lifecycle.reconcileAll())
     .then(() => ctx.lifecycle.failQueued())
     .then(() => ctx.verdicts.runOnce())
     .catch((cause: unknown) => {

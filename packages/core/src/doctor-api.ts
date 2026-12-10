@@ -99,6 +99,8 @@ export type DoctorResponse = {
   named: HarnessId[];
   /** Every plan the catalog knows, for the prompt and the picker; agn offers nothing else. */
   planOptions: PlanOption[];
+  /** The harnesses a bot can run unattended on, in registry order, installed or not. */
+  unattended: HarnessId[];
   /**
    * True when a tmux server of agn's has been running since before the current settings were
    * written, so its panes still run on the old ones. False when no server is running.

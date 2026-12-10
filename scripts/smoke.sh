@@ -295,6 +295,12 @@ EOF
 {
   echo '#!/bin/sh'
   echo 'case "$1" in --version) echo 1.0.0; exit 0 ;; esac'
+  # A bot's unattended run is `-p --output-format json` with the prompt on stdin: the bot fixture
+  # answers it, and the prompt is kept for the bot steps to read.
+  echo 'case "${3:-}" in json)'
+  echo "  cat > $WORK/bot-prompt.txt"
+  echo "  BOT_RESULT='smoke bot result' exec $PWD/tests/fixtures/bin/bot/claude \"\$@\" < $WORK/bot-prompt.txt ;;"
+  echo 'esac'
   # The spec call is `-p --output-format text ...`; the model probe is `-p --input-format ...`.
   echo 'case "${2:-}" in --output-format)'
   echo "  cat > $WORK/spec-prompt.txt"
@@ -435,6 +441,90 @@ grep -q "^- \[ \] the flag prints a line per step$" "$WORK/runrepo/.ag/tasks/$SP
 agx stop "$SPEC_TASK" | grep -q "^stopped $SPEC_TASK"
 agx clean "$SPEC_TASK" | grep -q "^cleaned $SPEC_TASK"
 
+echo "smoke: agn memory init is idempotent and adds only what is missing"
+# Every path under a folder with its mtime, sorted: the same output means nothing was touched.
+snap() { node -e "const fs=require('fs'),p=require('path');const w=d=>fs.readdirSync(d).sort().flatMap(n=>{const f=p.join(d,n),s=fs.statSync(f);return [f+' '+s.mtimeMs,...(s.isDirectory()?w(f):[])]});console.log(w(process.argv[1]).join('\\n'))" "$1"; }
+# Always an explicit path under $WORK: the default is a folder in the home, and no step makes one.
+agx memory init "$WORK/memory" > "$WORK/memory-init.txt"
+test "$(grep -c '^created ' "$WORK/memory-init.txt")" -eq 5
+for sub in inbox bots skills; do test -d "$WORK/memory/$sub"; done
+test -f "$WORK/memory/README.md"
+agx memory path | grep -qxF "$WORK/memory"
+grep -qF "$WORK/memory" "$AGNOSTIC_HOME/config.yaml"
+BEFORE="$(snap "$WORK/memory")"
+agx memory init "$WORK/memory" | grep -q '^kept '
+test "$BEFORE" = "$(snap "$WORK/memory")"
+# A folder the user already has gains the two missing subfolders, and nothing of theirs changes.
+mkdir -p "$WORK/vault/inbox"
+printf 'mine\n' > "$WORK/vault/notes.md"
+printf 'keep\n' > "$WORK/vault/README.md"
+test "$(agx memory init "$WORK/vault" | grep -c '^created ')" -eq 2
+test "$(ls "$WORK/vault" | wc -l)" -eq 5
+test "$(cat "$WORK/vault/README.md")" = keep
+test "$(cat "$WORK/vault/notes.md")" = mine
+agx memory init "$WORK/memory" | grep -qF "(was $WORK/vault)"
+# The repo's notes are keyed on the name the daemon registered, the folder's basename.
+mkdir -p "$WORK/memory/projects"
+printf 'Smoke memory: runrepo notes.\n' > "$WORK/memory/projects/runrepo.md"
+
+echo "smoke: agn bot add, list and show against the memory folder"
+printf -- '---\nprofile: claude-code\n---\nSay hello.\n' > "$WORK/daily.md"
+# No TTY here, so no editor starts and `created` is the first line.
+agx bot add daily --from "$WORK/daily.md" | grep -q '^created '
+test -f "$WORK/memory/bots/daily.md"
+agx bot list | grep -q '^daily '
+agx bot show daily | grep -q '^profile: *claude-code'
+task_id() { "$NODE" -e "process.stdout.write(JSON.parse(require('node:fs').readFileSync(0, 'utf8')).task.id)"; }
+# Waits up to ten seconds for a task to reach a status.
+wait_status() {
+  for _ in $(seq 1 40); do
+    agx status "$1" --json | grep -q "\"status\": \"$2\"" && return 0
+    sleep 0.25
+  done
+  echo "smoke: $1 never reached $2" >&2
+  exit 1
+}
+
+echo "smoke: agn bot run, unattended in its own run folder, saves the final message"
+BOT="$(agx bot run daily "smoke prompt" --json | task_id)"
+wait_status "$BOT" done
+test "$(cat "$AGNOSTIC_HOME/runs/$BOT/result.md")" = "smoke bot result"
+grep -q '^## Instructions' "$WORK/bot-prompt.txt"
+grep -qF "Say hello." "$WORK/bot-prompt.txt"
+grep -q '^## Memory' "$WORK/bot-prompt.txt"
+agx status "$BOT" > "$WORK/bot-status.txt"
+grep -q '^bot: *daily' "$WORK/bot-status.txt"
+grep -q '^origin: *bot' "$WORK/bot-status.txt"
+grep -q '^result: ' "$WORK/bot-status.txt"
+
+echo "smoke: a bot run refused a tool ends waiting, and agn resume opens its session"
+BLOCKED="$(agx bot run daily "need permission" --json | task_id)"
+wait_status "$BLOCKED" waiting
+"$NODE" -e "
+const record = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
+if (JSON.stringify(record.needed) !== '[\"Bash\"]') { throw new Error('needed is ' + JSON.stringify(record.needed)); }
+" "$AGNOSTIC_HOME/runs/$BLOCKED/run.json"
+# A native resume needs a transcript named <session id>.jsonl anywhere under .claude/projects; the
+# registry matches on that file name. The folder name only mirrors Claude Code's layout.
+BOT_TRANSCRIPTS="$USAGE_HOME/.claude/projects/$(printf '%s' "$AGNOSTIC_HOME/runs/$BLOCKED" | tr '/.' '--')"
+mkdir -p "$BOT_TRANSCRIPTS"
+# No tokens, so the usage step below still counts only its own session.
+printf '{"type":"assistant","sessionId":"fake-bot-1","timestamp":"%s","cwd":"%s","requestId":"req_b","message":{"id":"msg_b","model":"claude-fable-5-1","usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}\n' \
+  "$("$NODE" -e "process.stdout.write(new Date().toISOString())")" "$AGNOSTIC_HOME/runs/$BLOCKED" > "$BOT_TRANSCRIPTS/fake-bot-1.jsonl"
+agx resume "$BLOCKED" --json | grep -q '"via": *"native"'
+agx stop "$BLOCKED" | grep -q "^stopped $BLOCKED"
+
+echo "smoke: agn bot run --repo runs in a worktree, and a repo agn does not know is refused"
+REPO_BOT="$(agx bot run daily --repo runrepo "smoke repo run" --json | task_id)"
+wait_status "$REPO_BOT" done
+agx status "$REPO_BOT" | awk '$1 == "worktree:" { print $2 }' | grep -q "^$AGNOSTIC_HOME/worktrees/"
+if agx bot run daily --json --repo nope > "$WORK/bot-nope.txt" 2>&1; then echo "smoke: bot run accepted a repo agn does not know" >&2; exit 1; fi
+grep -q '"code":"repo-not-resolved"' "$WORK/bot-nope.txt"
+agx bot remove daily | grep -q '^removed '
+test ! -e "$WORK/memory/bots/daily.md"
+# Every memory step named a folder under $WORK; none made the default one in the home.
+test ! -d "$USAGE_HOME/agnostic-memory"
+
 agx run "smoke task" --profile claude-code --repo "$WORK/runrepo" > "$WORK/run.txt"
 grep -q "^started " "$WORK/run.txt"
 TASK="$(awk 'NR == 1 { print $2 }' "$WORK/run.txt")"
@@ -446,6 +536,15 @@ grep -q "agn stop" "$WORK/close-busy.txt"
 if agx repo remove "$RUNREPO_ID" > "$WORK/remove-busy.txt" 2>&1; then echo "smoke: repo remove accepted a repo with a running task" >&2; exit 1; fi
 grep -q "agn stop" "$WORK/remove-busy.txt"
 agx status "$TASK" | grep -q "^tmux: *agn-$TASK"
+
+echo "smoke: the launch prompt names the memory folder and carries the repo's notes"
+for _ in 1 2 3 4 5; do
+  grep -q "Smoke memory: runrepo notes." "$WORK/agent.log" && break
+  sleep 1
+done
+grep -q "Smoke memory: runrepo notes." "$WORK/agent.log"
+grep -q '^## Memory' "$WORK/agent.log"
+grep -qF "under \`$WORK/memory/inbox\`" "$WORK/agent.log"
 
 echo "smoke: the terminal socket against the running pane"
 PORT="$(node -e "process.stdout.write(String(require('$AGNOSTIC_HOME/daemon.json').port))")"
@@ -1062,8 +1161,9 @@ test "$FETCHERS" = "packages/core/src/daemon-probe.ts packages/hooks/src/hook-po
 test "$(grep -rl "raw.githubusercontent.com" packages/*/src --include='*.ts' | wc -l | tr -d ' ')" -eq 1
 grep -q "raw.githubusercontent.com" packages/catalog/src/catalog-source.ts
 # One file writes to a remote, and it pushes without --force. Everything else git is asked to do
-# is a read.
-PUSHERS="$(grep -rl "git push\|\"push\"" packages/*/src --include='*.ts' | grep -v test | tr '\n' ' ')"
+# is a read. The guard matches the git argv form (`git push`, or a `"push",` argv element), so a
+# user-facing word `push` elsewhere, such as a label, does not trip it.
+PUSHERS="$(grep -rl "git push\|\"push\"," packages/*/src --include='*.ts' | grep -v test | tr '\n' ' ')"
 test "$PUSHERS" = "packages/daemon/src/push-branch.ts "
 if grep -rq -- "--force" packages/daemon/src/push-branch.ts; then echo "smoke: push-branch.ts names --force" >&2; exit 1; fi
 # Bring up to date asks the agent to rebase, merge and fetch; agn runs none of them. The only git

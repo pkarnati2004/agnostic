@@ -10,6 +10,7 @@ import {
 } from "@agnostic/core";
 import type { DaemonContext } from "./app.js";
 import { DaemonError } from "./error.js";
+import { assertNotHome } from "./home-repo.js";
 import { assertRepoUsable } from "./repo-guard.js";
 import { resolveProfile } from "./resolve-profile.js";
 import { startTask, withCurrentKind } from "./start-task.js";
@@ -58,7 +59,8 @@ function runRequest(req: StartCompareRequest, title: string, profile: string): R
 
 /** A folder repo has one working tree, so its agents would be editing each other's files. */
 function assertGit(repo: Repo): void {
-  if (repo.kind !== "folder") {
+  assertNotHome(repo, "run a compare");
+  if (repo.kind === "git") {
     return;
   }
   throw new DaemonError(

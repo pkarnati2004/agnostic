@@ -55,8 +55,20 @@ describe("agn doctor", () => {
       "claude-code  2.0.1    logged-in  full     transcripts  1 (probed)  max20  /opt/bin/claude",
       "not installed: codex, gemini (2)",
       "claude-code status-line capture: all sessions",
+      "unattended runs: claude-code",
       "profiles: 1 available (agn profiles)",
     ]);
+  });
+
+  it("names the installed agents a bot can run unattended on, and the ones it cannot", async () => {
+    const { cli, done } = run([
+      harnessReport({}),
+      harnessReport({ harness: "pi", path: "/opt/bin/pi" }),
+      harnessReport({ harness: "opencode", path: "/opt/bin/opencode" }),
+      harnessReport({ harness: "codex", path: null }),
+    ]);
+    await done();
+    expect(cli.out).toContain("unattended runs: claude-code (not available for pi, opencode)");
   });
 
   it("leaves the PATH out when every harness the user asked for is installed", async () => {

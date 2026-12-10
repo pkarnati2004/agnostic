@@ -65,6 +65,7 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
     tmuxConfigStale: false,
     keys: [],
     tmux: { version: "3.4", ok: true },
+    unattended: [],
     ...over,
   };
 }
@@ -152,6 +153,7 @@ const usageTask: Task = {
   origin: "agn",
   baseCommit: null,
   compareId: null,
+  bot: null,
   createdAt: "2026-09-11T10:00:00.000Z",
   updatedAt: "2026-09-11T12:00:00.000Z",
 };

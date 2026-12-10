@@ -287,6 +287,7 @@ function seedRow(repoId: string) {
     branch: null,
     baseCommit: null,
     compareId: null,
+    bot: null,
     status: "queued" as const,
     origin: "agn" as const,
     createdAt: now,

@@ -21,6 +21,7 @@ const CONFIG: MachineConfig = {
   terminal: { font: "Menlo", size: 15 },
   catalogStaleDays: 7,
   specFirst: false,
+  memory: { path: null },
 };
 
 const ANSWER: ConfigResponse = { config: CONFIG, file: "/tmp/config.yaml" };

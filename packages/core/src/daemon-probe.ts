@@ -7,7 +7,7 @@ import {
 } from "./daemon-api.js";
 import { DaemonApiError } from "./error.js";
 import { type AgnosticPaths, agnosticPaths } from "./paths.js";
-import { isProcessAlive } from "./process.js";
+import { isProcessAlive } from "./process-group.js";
 import { readTextFile } from "./read-text-file.js";
 
 const HEALTH_TIMEOUT_MS = 2_000;

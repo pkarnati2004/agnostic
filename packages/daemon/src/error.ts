@@ -23,6 +23,10 @@ const statusByCode: Record<string, number> = {
   unauthorized: 401,
   // ADR 026: a page on another origin may not reach a daemon that answers on loopback.
   "origin-forbidden": 403,
+  // A bot's limits refuse what the run asked for: a repo, a permission mode or a flag beyond them.
+  "bot-repo-denied": 403,
+  "bot-permission-denied": 403,
+  "bot-flag-denied": 403,
   "not-found": 404,
   "repo-not-found": 404,
   "hook-unsupported": 404,
@@ -33,6 +37,8 @@ const statusByCode: Record<string, number> = {
   // Nothing was built to serve: the route exists, the files do not.
   "ui-not-built": 404,
   "connection-not-found": 404,
+  // No `<memory>/bots/<name>.md`: `agn bot add <name>` writes one.
+  "bot-not-found": 404,
   "repo-exists": 409,
   "repo-id-registered": 409,
   // A task or a workspace is busy: the request was right, the moment was not.
@@ -65,6 +71,8 @@ const statusByCode: Record<string, number> = {
   "mcp-codex-unwritable": 409,
   // A connection name is the key in mcp.yaml and in each agent's config, so it names one server.
   "connection-exists": 409,
+  // A bot file of that name is already there: the user edits it or removes it first.
+  "bot-exists": 409,
   "init-source-generated": 409,
   // The parent's branch was deleted, so there is nothing for the next agent to continue from.
   "branch-gone": 409,
@@ -74,6 +82,16 @@ const statusByCode: Record<string, number> = {
   "budget-exceeded": 409,
   // A folder repo has no git to read a diff from; `git init` is what changes that (ADR 001).
   "repo-not-git": 409,
+  // The home repo holds bot runs only; `agn bot run` is what starts one there.
+  "repo-home": 409,
+  // No memory folder, so no bots: `agn memory init` is the next step.
+  "memory-not-set": 409,
+  // The bot has as many runs open as its maxRunning allows: the moment, not the request.
+  "bot-max-running": 409,
+  // An unattended run is still at work: a resume would start a second harness in its directory.
+  "task-running-unattended": 409,
+  // The profile's harness has no one-shot form that may act (pick 4), or it runs on a local server.
+  "headless-run-unsupported": 409,
   // The repo has no origin, or one agn cannot open a pull request against: the repo's state.
   "remote-missing": 409,
   "remote-not-github": 409,
@@ -93,6 +111,8 @@ const statusByCode: Record<string, number> = {
   // The daemon reached out and the far side did not answer: neither a bad request nor a bug.
   "catalog-fetch-failed": 502,
   "spec-writer-failed": 502,
+  // The harness ran and printed something its registry row cannot read.
+  "headless-output-invalid": 502,
   // gh ran and refused: GitHub, not agn, decided. The compare page is still open to the user.
   "gh-failed": 502,
   // git could not be asked - a lock, a timeout, a git that would not run. Nothing was decided and
@@ -102,9 +122,17 @@ const statusByCode: Record<string, number> = {
   "ambiguous-id": 400,
   "path-not-found": 400,
   "path-not-directory": 400,
+  // The memory folder, or one of the subfolders init makes, is a file: the user names another.
+  "memory-path-not-directory": 400,
   "path-inside-worktrees": 400,
+  // agn's own runs directory is the home repo already; registering it would make a second row.
+  "path-is-home": 400,
   "ag-file-malformed": 400,
   "ag-file-invalid": 400,
+  // A bot file that does not parse; the message names the file and the key.
+  "bot-file-invalid": 400,
+  // A bot names a connection mcp.yaml does not have.
+  "bot-connection-unknown": 400,
   // Nothing to generate from, or nothing to seed from: `agn init` is the next step either way.
   "instructions-missing": 400,
   "init-source-missing": 400,

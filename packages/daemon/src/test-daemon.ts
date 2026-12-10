@@ -133,6 +133,7 @@ type TestDaemonOptions = {
   env?: Record<string, string>;
   /** Short enough that a test can watch a hanging harness be given up on. */
   specTimeoutMs?: number;
+  botRunTimeoutMs?: number;
 };
 
 /** Everything a test daemon owns on disk and in memory, before any route exists. */
@@ -231,6 +232,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     uiDist: opts.uiDist ?? null,
     ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
     ...(opts.specTimeoutMs === undefined ? {} : { specTimeoutMs: opts.specTimeoutMs }),
+    ...(opts.botRunTimeoutMs === undefined ? {} : { botRunTimeoutMs: opts.botRunTimeoutMs }),
   });
   const server = listener(app, upgrade, (bound) => {
     port = bound;

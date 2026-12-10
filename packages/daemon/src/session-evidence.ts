@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { isAbsolute, join, sep } from "node:path";
-import type { HarnessId } from "@agnostic/core";
+import { errorCode, type HarnessId } from "@agnostic/core";
 import { harnessDefinition } from "@agnostic/registry";
 
 /**
@@ -81,7 +81,7 @@ async function namedTranscript(root: string, sessionId: string): Promise<Session
       } catch (cause) {
         // The root not being there means the harness has written nothing under this home, which
         // is the same tree `--resume` reads; anything else is a tree agn could not read.
-        return dir === root && isMissing(cause) ? "none" : "unreadable";
+        return dir === root && errorCode(cause) === "ENOENT" ? "none" : "unreadable";
       }
       for (const entry of entries) {
         if (entry.isDirectory()) {
@@ -118,8 +118,4 @@ function namesSession(name: string, sessionId: string): boolean {
     return false;
   }
   return stem === sessionId || (stem.startsWith("rollout-") && stem.endsWith(`-${sessionId}`));
-}
-
-function isMissing(cause: unknown): boolean {
-  return cause instanceof Error && "code" in cause && cause.code === "ENOENT";
 }

@@ -12,6 +12,8 @@ export type TaskFilter = {
   idPrefix?: string;
   /** Exact: the siblings of one compare. */
   compareId?: string;
+  /** Exact: the runs of one bot, by name. */
+  bot?: string;
   limit?: number;
 };
 
@@ -93,7 +95,7 @@ function insertTask(
   get: (id: string) => Task | null,
 ): TaskQueries["insert"] {
   const insertRow = db.prepare(
-    `INSERT INTO tasks (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tasks (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   return db.transaction((task: Task): Task => {
     // Checked here so a missing parent is not reported as a missing repo: both are the same
@@ -114,6 +116,7 @@ function insertTask(
         task.origin,
         task.baseCommit,
         task.compareId,
+        task.bot,
         task.session === undefined ? null : JSON.stringify(task.session),
         task.recommendation === undefined ? null : JSON.stringify(task.recommendation),
         task.parentTaskId ?? null,

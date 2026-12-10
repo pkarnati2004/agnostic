@@ -115,6 +115,13 @@ export function started(task: Task): string[] {
   const where =
     task.worktreePath === null
       ? [`in place: ${task.session?.cwd ?? "the repo"}`]
-      : [`worktree: ${task.worktreePath}`, `branch:   ${task.branch ?? "-"}`];
+      : worktreeLines(task);
   return [`started ${task.id} ${task.title}`, ...where, `attach:   agn attach ${task.id}`];
+}
+
+/** `agn bot run` prints these for a run in a repo; a run in the home repo has no worktree. */
+export function worktreeLines(task: Task): string[] {
+  return task.worktreePath === null
+    ? []
+    : [`worktree: ${task.worktreePath}`, `branch:   ${task.branch ?? "-"}`];
 }

@@ -145,6 +145,7 @@ describe("POST /repos/:id/hooks", () => {
         origin: "agn",
         baseCommit: null,
         compareId: null,
+        bot: null,
         createdAt: now,
         updatedAt: now,
       });

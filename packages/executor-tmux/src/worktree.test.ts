@@ -1,4 +1,4 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type AgnosticPaths,
@@ -12,9 +12,9 @@ import {
   worktreePath,
 } from "@agnostic/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFolderRepo, createGitRepo, testTask } from "./test-repo.js";
+import { createFolderRepo, createGitRepo, createHomeRepo, testTask } from "./test-repo.js";
 import { createTestTmux, type TestTmux } from "./test-tmux.js";
-import { branchName, parseWorktreeList, prepareWorktree } from "./worktree.js";
+import { branchName, cleanWorktree, parseWorktreeList, prepareWorktree } from "./worktree.js";
 
 let tmux: TestTmux;
 let paths: AgnosticPaths;
@@ -217,6 +217,55 @@ describe("prepareWorktree", () => {
     expect(prepared).toEqual({ cwd: repo.path, branch: null, baseCommit: null });
     expect(entries.map((entry) => entry.command)).not.toContain("git");
     await expect(stat(join(repo.path, ".git"))).rejects.toThrowError();
+  });
+});
+
+describe("home repo", () => {
+  it("prepares the run directory under the repo path, twice, with no branch and no git call", async () => {
+    const home = await createHomeRepo();
+    const task = testTask(home);
+    const expected = { cwd: join(home.path, task.id), branch: null, baseCommit: null };
+    const { result: prepared, entries } = await processesDuring(() =>
+      prepareWorktree(paths, prepareInput(home, task)),
+    );
+    expect(prepared).toEqual(expected);
+    expect((await stat(prepared.cwd)).isDirectory()).toBe(true);
+    await writeFile(join(prepared.cwd, "result.md"), "done\n");
+    expect(await prepareWorktree(paths, prepareInput(home, task))).toEqual(expected);
+    expect(entries.map((entry) => entry.command)).not.toContain("git");
+  });
+
+  it("cleans nothing: the run directory and its result stay", async () => {
+    const home = await createHomeRepo();
+    const task = testTask(home);
+    const { cwd } = await prepareWorktree(paths, prepareInput(home, task));
+    await writeFile(join(cwd, "result.md"), "done\n");
+    await cleanWorktree(paths, { task, repo: home, deleteBranch: true });
+    expect(await readdir(cwd)).toEqual(["result.md"]);
+  });
+
+  it("keeps a result.md already in the run directory when prepared again, and runs no git on clean", async () => {
+    const home = await createHomeRepo();
+    const task = testTask(home);
+    const { cwd } = await prepareWorktree(paths, prepareInput(home, task));
+    await writeFile(join(cwd, "result.md"), "kept\n");
+    await prepareWorktree(paths, prepareInput(home, task));
+    const { entries } = await processesDuring(() =>
+      cleanWorktree(paths, { task, repo: home, deleteBranch: false }),
+    );
+    expect(entries).toEqual([]);
+    expect(await readFile(join(cwd, "result.md"), "utf8")).toBe("kept\n");
+    expect(await readdir(home.path)).toEqual([task.id]);
+  });
+
+  it("gives two runs of one home repo two directories", async () => {
+    const home = await createHomeRepo();
+    const first = testTask(home, { id: "t3n9v2wxyz" });
+    const second = testTask(home, { id: "t4p8q2wxyz" });
+    const a = await prepareWorktree(paths, prepareInput(home, first));
+    const b = await prepareWorktree(paths, prepareInput(home, second));
+    expect(a.cwd).not.toBe(b.cwd);
+    expect((await readdir(home.path)).sort()).toEqual(["t3n9v2wxyz", "t4p8q2wxyz"]);
   });
 });
 

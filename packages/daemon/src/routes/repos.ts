@@ -13,6 +13,7 @@ import {
 import { Hono } from "hono";
 import type { DaemonContext } from "../app.js";
 import { requestInvalid } from "../error.js";
+import { assertNotHome, HOME_STAYS_HINT } from "../home-repo.js";
 import { registerRepo } from "../register-repo.js";
 import { removeRepo } from "../remove-repo.js";
 import { refuseWhileBusy } from "../repo-busy.js";
@@ -51,6 +52,7 @@ export function repoRoutes(ctx: DaemonContext): Hono {
     })
     .post("/repos/:id/close", async (c) => {
       const repo = resolveRepoId(ctx.ledger, c.req.param("id"));
+      assertNotHome(repo, "be closed", HOME_STAYS_HINT);
       // A session that died without a hook must not hold a repo open, so reconcile before looking.
       await ctx.lifecycle.reconcileAll();
       const body: RepoResponse = ctx.ledger.transaction(() => {
