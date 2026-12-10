@@ -1,10 +1,8 @@
-import { watch as fsWatch } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ScheduleResponse, Trigger } from "@agnostic/core";
 import { afterEach, describe, expect, it } from "vitest";
-import type { WatchFn } from "./schedule-watch.js";
 import { waitFor } from "./test-daemon.js";
 import {
   createScheduleDaemon,
@@ -12,9 +10,10 @@ import {
   MINUTE,
   type ScheduleFixture,
 } from "./test-schedule.js";
+import { type FakeWatch, fakeWatch } from "./test-watch.js";
 
-// The fake clock drives the quiet period and the gap; the changes are real fs events on temp
-// folders outside the daemon's home.
+// The fake clock drives the quiet period and the gap; the test sends each change through a fake
+// `fs.watch` on real temp folders outside the daemon's home.
 const QUIET_MS = 1_000;
 const GAP_MS = 5 * MINUTE;
 const BOTS = {
@@ -23,7 +22,7 @@ const BOTS = {
 };
 
 let fx: ScheduleFixture;
-let opened = 0;
+let spy: FakeWatch;
 let folders: string[] = [];
 
 afterEach(async () => {
@@ -32,37 +31,32 @@ afterEach(async () => {
     await rm(folder, { recursive: true, force: true });
   }
   folders = [];
-  opened = 0;
 });
 
 async function folder(): Promise<string> {
   const path = await mkdtemp(join(tmpdir(), "agn-watched-"));
   folders.push(path);
-  // FSEvents replays a folder's creation to a watch opened within a few ms of it.
-  await new Promise((done) => setTimeout(done, 100));
   return path;
 }
 
 async function daemon(env: Record<string, string> = {}): Promise<void> {
-  const watch: WatchFn = (path, options, listener) => {
-    opened += 1;
-    return fsWatch(path, options, listener);
-  };
-  fx = await createScheduleDaemon({ start: new Date(), env, watch, bots: BOTS });
+  spy = fakeWatch();
+  fx = await createScheduleDaemon({ start: new Date(), env, watch: spy.watch, bots: BOTS });
 }
 
 async function watching(bot: string, path: string): Promise<ScheduleResponse["schedule"]> {
-  const before = opened;
+  const before = spy.counts.opened;
   const trigger: Trigger = { kind: "watch", path, quietMs: QUIET_MS, gapMs: GAP_MS };
   const response = await fx.add({ bot, trigger });
   expect(response.status).toBe(201);
-  await waitFor("the watch to open", () => opened > before);
+  await waitFor("the watch to open", () => spy.counts.opened > before);
   return ((await response.json()) as ScheduleResponse).schedule;
 }
 
-/** A write the watch has seen: its quiet period is armed on the fake clock. */
+/** A change the watch has seen: its quiet period is armed on the fake clock. */
 async function change(dir: string, name: string, armed = 1): Promise<void> {
-  await writeFile(join(dir, name), `${Date.now()}\n`);
+  spy.emit(dir, "change", name);
+  // The watch checks its folder is still there before it arms the quiet period.
   await waitFor("the watch to see the change", () => fx.clock.pending() >= armed);
 }
 
@@ -85,13 +79,12 @@ describe("watch schedules through the daemon", () => {
     const inbox = await folder();
     const schedule = await watching("daily", inbox);
     expect((await fx.post(`/schedules/${schedule.id}/pause`)).status).toBe(200);
-    await writeFile(join(inbox, "paused.md"), "x\n");
-    await new Promise((done) => setTimeout(done, 300));
+    // The paused schedule's watch is closed, so this change reaches no listener.
+    spy.emit(inbox, "change", "paused.md");
     await fx.clock.advance(QUIET_MS * 2);
     expect(fx.runs()).toHaveLength(0);
     expect((await fx.post(`/schedules/${schedule.id}/resume`)).status).toBe(200);
-    await waitFor("the watch to reopen", () => opened === 2);
-    await new Promise((done) => setTimeout(done, 100));
+    await waitFor("the watch to reopen", () => spy.counts.opened === 2);
     await change(inbox, "resumed.md");
     await fx.clock.advance(QUIET_MS);
     expect(fx.runs()).toHaveLength(1);

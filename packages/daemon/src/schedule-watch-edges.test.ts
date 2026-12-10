@@ -6,8 +6,10 @@ import { realClock } from "./clock.js";
 import type { Logger } from "./log.js";
 import { createWatch, type WatchFn, type WatchHandle } from "./schedule-watch.js";
 import { waitFor } from "./test-daemon.js";
+import { type FakeWatch, fakeWatch } from "./test-watch.js";
 
-// Real timers, real fs events, as in schedule-watch.test.ts: the edges that file leaves open.
+// Real timers, as in schedule-watch.test.ts: the edges that file leaves open. The test sends each
+// `fs.watch` event through a fake; the polling fallback walks the real folder.
 const QUIET_MS = 200;
 const POLL_MS = 100;
 
@@ -18,12 +20,12 @@ const throws: WatchFn = () => {
 };
 
 let dir: string;
+let spy: FakeWatch;
 let handles: WatchHandle[] = [];
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "agn-watch-edge-"));
-  // FSEvents replays a folder's creation to a watch opened within a few ms of it.
-  await sleep(100);
+  spy = fakeWatch();
 });
 
 afterEach(async () => {
@@ -44,6 +46,7 @@ function watch({ fail = () => false, ...opts }: WatchOpts = {}) {
     quietMs: QUIET_MS,
     clock: realClock,
     log: silent,
+    watch: spy.watch,
     onQuiet: async () => {
       fired.push(Date.now());
       if (fail()) {
@@ -59,9 +62,9 @@ function watch({ fail = () => false, ...opts }: WatchOpts = {}) {
 describe("createWatch", () => {
   it("fires twice for two writes with a quiet period between them", async () => {
     const { fired } = watch();
-    await writeFile(join(dir, "one.md"), "1\n");
+    spy.emit(dir, "rename", "one.md");
     await waitFor("the first fire", () => fired.length === 1, 2_000);
-    await writeFile(join(dir, "two.md"), "2\n");
+    spy.emit(dir, "rename", "two.md");
     await waitFor("the second fire", () => fired.length === 2, 2_000);
     expect((fired[1] ?? 0) - (fired[0] ?? 0)).toBeGreaterThanOrEqual(QUIET_MS - 10);
   });
@@ -69,8 +72,10 @@ describe("createWatch", () => {
   it("fires for a write in a folder that was made after the watch opened", async () => {
     const { fired } = watch();
     await mkdir(join(dir, "later"));
+    spy.emit(dir, "rename", "later");
     await sleep(50);
     await writeFile(join(dir, "later", "note.md"), "x\n");
+    spy.emit(dir, "rename", join("later", "note.md"));
     await waitFor("the fire", () => fired.length === 1, 2_000);
   });
 
@@ -79,11 +84,11 @@ describe("createWatch", () => {
     const log: Logger = { ...silent, warn: (message) => warned.push(message) };
     let failing = true;
     const { handle, fired } = watch({ log, fail: () => failing });
-    await writeFile(join(dir, "one.md"), "1\n");
+    spy.emit(dir, "rename", "one.md");
     await waitFor("the first fire", () => fired.length === 1, 2_000);
     await waitFor("the rejection to be logged", () => warned.includes("watch run not started"));
     failing = false;
-    await writeFile(join(dir, "two.md"), "2\n");
+    spy.emit(dir, "rename", "two.md");
     await waitFor("the second fire", () => fired.length === 2, 2_000);
     expect(handle.polling()).toBe(false);
     expect(warned).toEqual(["watch run not started"]);
@@ -121,6 +126,7 @@ describe("createWatch polling", () => {
   it("fires for a new file in a folder that is made again after it was removed", async () => {
     const { handle, fired } = watch({ pollMs: POLL_MS });
     await rm(dir, { recursive: true });
+    spy.emit(dir, "rename", null);
     await waitFor("the watch to poll", () => handle.polling(), 2_000);
     await sleep(POLL_MS * 2 + QUIET_MS);
     expect(fired).toHaveLength(0);
