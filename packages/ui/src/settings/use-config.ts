@@ -17,6 +17,8 @@ export type ConfigState = {
   file: string | null;
   error: string | null;
   patch(body: ConfigPatchRequest): Promise<void>;
+  /** Takes an answer read elsewhere, as after `POST /memory/init`, so every section draws it. */
+  adopt(answer: ConfigResponse): void;
 };
 
 /**
@@ -24,7 +26,7 @@ export type ConfigState = {
  * hand between two opens is the file the second one shows. A patch paints first and sends second:
  * a theme pick has to land before the round trip, and a refusal leaves what was painted on screen
  * with the daemon's message under the row that asked. `onConfig` fires for every answer, the open
- * read and each patch, so the page's own copy follows a change without a reload.
+ * read, each patch and each adopted one, so the page's own copy follows a change without a reload.
  */
 export function useConfig(
   client: DaemonClient,
@@ -81,7 +83,12 @@ export function useConfig(
     [client, root, response],
   );
 
-  return { config: response?.config ?? null, file: response?.file ?? null, error, patch };
+  const adopt = useCallback((answer: ConfigResponse) => {
+    setResponse(answer);
+    announce.current(answer.config);
+  }, []);
+
+  return { config: response?.config ?? null, file: response?.file ?? null, error, patch, adopt };
 }
 
 /** What the page should be painted as the moment the click lands: the body over what is on file. */

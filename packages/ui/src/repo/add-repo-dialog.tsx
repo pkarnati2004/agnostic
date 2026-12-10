@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/dialog";
+import { FIELD } from "../components/field-class";
 import { desktopBridge } from "../desktop/desktop-bridge";
 import { HintText } from "../hint-text";
 import {
@@ -32,10 +33,6 @@ type AddRepoDialogProps = {
   /** Rejects when the daemon refused, so the answer shows where the click was. */
   onReopen: (repoId: string) => Promise<void>;
 };
-
-const FIELD =
-  "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm outline-none " +
-  "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Point agn at a folder on this machine. The row arrives through the feed, not from here. */
 export function AddRepoDialog(props: AddRepoDialogProps) {

@@ -57,6 +57,8 @@ function open(patchConfig = vi.fn(() => Promise.resolve(ANSWER))) {
         health={null}
         connection="live"
         profiles={[]}
+        repos={[]}
+        section={null}
         onConfig={(config) => void announced.push(config)}
       />
     </TooltipProvider>,
@@ -234,6 +236,8 @@ it("shows what the daemon said under each section that asked it for a detection"
         health={null}
         connection="live"
         profiles={[]}
+        repos={[]}
+        section={null}
         onConfig={vi.fn()}
       />
     </TooltipProvider>,
@@ -244,4 +248,42 @@ it("shows what the daemon said under each section that asked it for a detection"
     expect(panel().textContent).toContain("tmux is not installed");
   }
   unmount();
+});
+
+it("opens at the section it is given, and at each new one on the next open", async () => {
+  const listConnections = vi.fn(() =>
+    Promise.resolve({ connections: [], file: "/Users/you/.agnostic/mcp.yaml" }),
+  );
+  const client = stubClient({
+    config: () => Promise.resolve(ANSWER),
+    listConnections,
+    listBots: () => Promise.resolve({ bots: [], folder: "/m/bots" }),
+  });
+  const root = createAppearanceRoot(document.documentElement, MEDIA, localStorage);
+  const dialog = (section: "connections" | "memory" | null, isOpen: boolean) => (
+    <TooltipProvider>
+      <SettingsDialog
+        open={isOpen}
+        onOpenChange={vi.fn()}
+        section={section}
+        client={client}
+        root={root}
+        health={null}
+        connection="live"
+        profiles={[]}
+        repos={[]}
+        onConfig={vi.fn()}
+      />
+    </TooltipProvider>
+  );
+  const view = render(dialog("connections", true));
+  await settled();
+  expect(panel().querySelector("h3")?.textContent).toBe("Connections");
+  expect(listConnections).toHaveBeenCalledTimes(1);
+  view.update(dialog(null, false));
+  view.update(dialog("memory", true));
+  await settled();
+  expect(panel().querySelector("h3")?.textContent).toBe("Memory");
+  expect(panel().textContent).toContain("Not set");
+  view.unmount();
 });

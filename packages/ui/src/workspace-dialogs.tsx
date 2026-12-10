@@ -4,6 +4,7 @@ import { AddRepoDialog } from "./repo/add-repo-dialog";
 import { RemoveRepoDialog } from "./repo/remove-repo-dialog";
 import type { RepoActions } from "./repo/use-repo-actions";
 import { SettingsDialog } from "./settings/settings-dialog";
+import type { SettingsSectionId } from "./settings/settings-sections";
 import type { WorkspaceState } from "./store/workspace-state";
 import type { AppearanceRoot } from "./styles/appearance-root";
 import { DeleteTaskDialog } from "./task/delete-task-dialog";
@@ -26,9 +27,12 @@ type WorkspaceDialogsProps = {
   /** The repo the Remove confirmation is about, or null while it is closed. */
   removing: RepoListRow | null;
   onRemovingChange: (open: boolean) => void;
-  settings: boolean;
-  onSettingsChange: (open: boolean) => void;
+  settings: SettingsAt;
+  onSettingsChange: (settings: SettingsAt) => void;
 };
+
+/** The section the Settings dialog is open at, or null while it is closed. */
+export type SettingsAt = SettingsSectionId | null;
 
 /** Every dialog the page owns, in one place, so `app.tsx` holds the state and not the markup. */
 export function WorkspaceDialogs(props: WorkspaceDialogsProps) {
@@ -54,13 +58,15 @@ export function WorkspaceDialogs(props: WorkspaceDialogsProps) {
         onDelete={rows.onDelete}
       />
       <SettingsDialog
-        open={props.settings}
-        onOpenChange={props.onSettingsChange}
+        open={props.settings !== null}
+        onOpenChange={(open) => !open && props.onSettingsChange(null)}
+        section={props.settings}
         client={props.client}
         root={props.root}
         health={props.health}
         connection={state.connection}
         profiles={props.profiles}
+        repos={state.repos}
         onConfig={props.onConfig}
       />
     </>

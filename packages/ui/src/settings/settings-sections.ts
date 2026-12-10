@@ -1,10 +1,12 @@
 import {
+  BookOpen,
   Bot,
   FolderGit2,
   Keyboard,
   KeyRound,
   type LucideIcon,
   Palette,
+  Plug,
   Scale,
   Terminal,
 } from "lucide-react";
@@ -15,6 +17,8 @@ export type SettingsSectionId =
   | "plans"
   | "recommendations"
   | "tasks"
+  | "connections"
+  | "memory"
   | "daemon"
   | "appearance"
   | "shortcuts";
@@ -57,6 +61,20 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     label: "Tasks and worktrees",
     icon: FolderGit2,
     terms: ["worktree", "branch", "spec", "editor", "open in editor", "notifications", "notify"],
+  },
+  {
+    id: "connections",
+    group: "Bots",
+    label: "Connections",
+    icon: Plug,
+    terms: ["mcp", "server", "secret", "$NAME", "stdio", "remote", "connect"],
+  },
+  {
+    id: "memory",
+    group: "Bots",
+    label: "Memory",
+    icon: BookOpen,
+    terms: ["folder", "inbox", "notes", "markdown", "obsidian", "bots"],
   },
   {
     id: "daemon",

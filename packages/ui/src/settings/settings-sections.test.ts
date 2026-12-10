@@ -3,15 +3,27 @@ import { filterSections, needsDoctor, SETTINGS_SECTIONS } from "./settings-secti
 
 const ids = (query: string) => filterSections(query).map((section) => section.id);
 
-const ORDER = ["agents", "plans", "recommendations", "tasks", "daemon", "appearance", "shortcuts"];
+const ORDER = [
+  "agents",
+  "plans",
+  "recommendations",
+  "tasks",
+  "connections",
+  "memory",
+  "daemon",
+  "appearance",
+  "shortcuts",
+];
 
 describe("SETTINGS_SECTIONS", () => {
-  it("lists seven sections under four headings, in the design's order", () => {
+  it("lists nine sections under five headings, in the design's order", () => {
     expect(SETTINGS_SECTIONS.map((section) => section.group)).toEqual([
       "Agents",
       "Agents",
       "Agents",
       "Work",
+      "Bots",
+      "Bots",
       "This computer",
       "App",
       "App",
@@ -40,6 +52,9 @@ describe("filterSections", () => {
     expect(ids("keyboard")).toEqual(["shortcuts"]);
     expect(ids("api key")).toEqual(["plans"]);
     expect(ids("worktree")).toEqual(["tasks"]);
+    expect(ids("secret")).toEqual(["connections"]);
+    expect(ids("inbox")).toEqual(["memory"]);
+    expect(ids("$NAME")).toEqual(["connections"]);
   });
 
   it("keeps the two sections a word belongs to both of", () => {

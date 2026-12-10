@@ -31,7 +31,7 @@ import { Toast } from "./toast/toast";
 import { lastResponse } from "./usage/usage-state";
 import { useTaskUsage } from "./usage/use-task-usage";
 import { useUsage } from "./usage/use-usage";
-import { WorkspaceDialogs } from "./workspace-dialogs";
+import { type SettingsAt, WorkspaceDialogs } from "./workspace-dialogs";
 
 const TOOLTIP_DELAY_MS = 400;
 
@@ -60,7 +60,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   // What the palette's "Run: <prompt>" seeds the New task tab with; `at` re-seeds a tab already open.
   const [seed, setSeed] = useState<{ prompt: string; at: number } | null>(null);
   const [addRepo, setAddRepo] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<SettingsAt>(null);
   // The task whose handoff dialog, and whose Create PR dialog, the palette has opened.
   const [handoffFor, setHandoffFor] = useState<string | null>(null);
   const [prFor, setPrFor] = useState<string | null>(null);
@@ -188,7 +188,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           daemon={{ version: health?.version ?? null, connection: state.connection }}
           now={now}
           onToggle={() => setCollapsed(!collapsed)}
-          onSettings={() => setSettingsOpen(true)}
+          onSettings={() => setSettings("appearance")}
         />
         <WorkspaceDialogs
           client={client}
@@ -203,8 +203,8 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
           onAddRepoChange={setAddRepo}
           removing={removing}
           onRemovingChange={(open) => setRemoving(open ? removing : null)}
-          settings={settingsOpen}
-          onSettingsChange={setSettingsOpen}
+          settings={settings}
+          onSettingsChange={setSettings}
         />
         <Centre
           tabs={tabs}
@@ -285,7 +285,7 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
             commit: (taskId) => void askCommit(taskId),
             showCost: () => setFlash((count) => count + 1),
             addRepo: () => setAddRepo(true),
-            settings: () => setSettingsOpen(true),
+            settings: () => setSettings("appearance"),
             // The sidebar draws the failure under the repo's heading; a rejection here has no reader.
             sync: (repoId) => void repoActions.sync(repoId).catch(() => undefined),
           }}
