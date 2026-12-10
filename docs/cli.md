@@ -16,7 +16,7 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn attach [<task>]` | Join the session in your terminal; defaults to the task of the worktree you are in |
 | `agn stop <task>` | Stop the session |
 | `agn clean [<task>...]` | Remove the worktrees of closed tasks. `--delete-branch` removes the branch too; `--force` removes a worktree that still holds uncommitted work |
-| `agn task delete <task>` | Remove the task's worktree and every agn record of it: the row, its events and its outcome. Its branch stays, and so do its usage rows, with no task to count them against. Refused while the task runs |
+| `agn task delete <task>` | Remove the task's worktree and every agn record of it: the row, its events and its outcome. Its branch stays, and so do its usage rows, with no task to count them against. A bot run's folder under `~/.agnostic/runs/` goes too. Refused while the task runs |
 | `agn resume [<task>]` | Bring a session back after a reboot, with its history where the agent supports it. Refused while an unattended bot run is working |
 | `agn adopt <path>` | Register an agent session you started outside agn. `--task "<title>"`, `--pid <n>`, `--repo <r>` |
 | `agn hooks install` | Install the status hook in a repo. `--repo <r>`, `--harness <id>` |

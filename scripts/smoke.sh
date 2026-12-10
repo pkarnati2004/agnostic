@@ -295,6 +295,12 @@ EOF
 {
   echo '#!/bin/sh'
   echo 'case "$1" in --version) echo 1.0.0; exit 0 ;; esac'
+  # A bot's unattended run is `-p --output-format json` with the prompt on stdin: the bot fixture
+  # answers it, and the prompt is kept for the bot steps to read.
+  echo 'case "${3:-}" in json)'
+  echo "  cat > $WORK/bot-prompt.txt"
+  echo "  BOT_RESULT='smoke bot result' exec $PWD/tests/fixtures/bin/bot/claude \"\$@\" < $WORK/bot-prompt.txt ;;"
+  echo 'esac'
   # The spec call is `-p --output-format text ...`; the model probe is `-p --input-format ...`.
   echo 'case "${2:-}" in --output-format)'
   echo "  cat > $WORK/spec-prompt.txt"
@@ -460,6 +466,64 @@ agx memory init "$WORK/memory" | grep -qF "(was $WORK/vault)"
 # The repo's notes are keyed on the name the daemon registered, the folder's basename.
 mkdir -p "$WORK/memory/projects"
 printf 'Smoke memory: runrepo notes.\n' > "$WORK/memory/projects/runrepo.md"
+
+echo "smoke: agn bot add, list and show against the memory folder"
+printf -- '---\nprofile: claude-code\n---\nSay hello.\n' > "$WORK/daily.md"
+# No TTY here, so no editor starts and `created` is the first line.
+agx bot add daily --from "$WORK/daily.md" | grep -q '^created '
+test -f "$WORK/memory/bots/daily.md"
+agx bot list | grep -q '^daily '
+agx bot show daily | grep -q '^profile: *claude-code'
+task_id() { "$NODE" -e "process.stdout.write(JSON.parse(require('node:fs').readFileSync(0, 'utf8')).task.id)"; }
+# Waits up to ten seconds for a task to reach a status.
+wait_status() {
+  for _ in $(seq 1 40); do
+    agx status "$1" --json | grep -q "\"status\": \"$2\"" && return 0
+    sleep 0.25
+  done
+  echo "smoke: $1 never reached $2" >&2
+  exit 1
+}
+
+echo "smoke: agn bot run, unattended in its own run folder, saves the final message"
+BOT="$(agx bot run daily "smoke prompt" --json | task_id)"
+wait_status "$BOT" done
+test "$(cat "$AGNOSTIC_HOME/runs/$BOT/result.md")" = "smoke bot result"
+grep -q '^## Instructions' "$WORK/bot-prompt.txt"
+grep -qF "Say hello." "$WORK/bot-prompt.txt"
+grep -q '^## Memory' "$WORK/bot-prompt.txt"
+agx status "$BOT" > "$WORK/bot-status.txt"
+grep -q '^bot: *daily' "$WORK/bot-status.txt"
+grep -q '^origin: *bot' "$WORK/bot-status.txt"
+grep -q '^result: ' "$WORK/bot-status.txt"
+
+echo "smoke: a bot run refused a tool ends waiting, and agn resume opens its session"
+BLOCKED="$(agx bot run daily "need permission" --json | task_id)"
+wait_status "$BLOCKED" waiting
+"$NODE" -e "
+const record = JSON.parse(require('node:fs').readFileSync(process.argv[1], 'utf8'));
+if (JSON.stringify(record.needed) !== '[\"Bash\"]') { throw new Error('needed is ' + JSON.stringify(record.needed)); }
+" "$AGNOSTIC_HOME/runs/$BLOCKED/run.json"
+# A native resume needs a transcript named <session id>.jsonl anywhere under .claude/projects; the
+# registry matches on that file name. The folder name only mirrors Claude Code's layout.
+BOT_TRANSCRIPTS="$USAGE_HOME/.claude/projects/$(printf '%s' "$AGNOSTIC_HOME/runs/$BLOCKED" | tr '/.' '--')"
+mkdir -p "$BOT_TRANSCRIPTS"
+# No tokens, so the usage step below still counts only its own session.
+printf '{"type":"assistant","sessionId":"fake-bot-1","timestamp":"%s","cwd":"%s","requestId":"req_b","message":{"id":"msg_b","model":"claude-fable-5-1","usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}\n' \
+  "$("$NODE" -e "process.stdout.write(new Date().toISOString())")" "$AGNOSTIC_HOME/runs/$BLOCKED" > "$BOT_TRANSCRIPTS/fake-bot-1.jsonl"
+agx resume "$BLOCKED" --json | grep -q '"via": *"native"'
+agx stop "$BLOCKED" | grep -q "^stopped $BLOCKED"
+
+echo "smoke: agn bot run --repo runs in a worktree, and a repo agn does not know is refused"
+REPO_BOT="$(agx bot run daily --repo runrepo "smoke repo run" --json | task_id)"
+wait_status "$REPO_BOT" done
+agx status "$REPO_BOT" | awk '$1 == "worktree:" { print $2 }' | grep -q "^$AGNOSTIC_HOME/worktrees/"
+if agx bot run daily --json --repo nope > "$WORK/bot-nope.txt" 2>&1; then echo "smoke: bot run accepted a repo agn does not know" >&2; exit 1; fi
+grep -q '"code":"repo-not-resolved"' "$WORK/bot-nope.txt"
+agx bot remove daily | grep -q '^removed '
+test ! -e "$WORK/memory/bots/daily.md"
+# Every memory step named a folder under $WORK; none made the default one in the home.
+test ! -d "$USAGE_HOME/agnostic-memory"
 
 agx run "smoke task" --profile claude-code --repo "$WORK/runrepo" > "$WORK/run.txt"
 grep -q "^started " "$WORK/run.txt"

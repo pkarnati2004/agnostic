@@ -15,6 +15,8 @@ agnostic-memory/
 
 `agn memory init` creates the folder, `inbox/`, `bots/` and `skills/`, and writes `README.md` when there is none. On an existing folder it adds only the entries that are missing. It changes no file that is already there, and it prints `created` or `kept` for each entry. Run it again at any time. A path that is a file is refused.
 
+`bots/` holds one file per bot; [bots.md](bots.md) describes the file and how to run one.
+
 `projects/<repo>.md` is keyed on the repo's name, as `agn repos` prints it. agn does not create `projects/`.
 
 ## What a task reads and writes
