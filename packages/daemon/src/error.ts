@@ -71,6 +71,8 @@ const statusByCode: Record<string, number> = {
   "mcp-codex-unwritable": 409,
   // A connection name is the key in mcp.yaml and in each agent's config, so it names one server.
   "connection-exists": 409,
+  // A bot file of that name is already there: the user edits it or removes it first.
+  "bot-exists": 409,
   "init-source-generated": 409,
   // The parent's branch was deleted, so there is nothing for the next agent to continue from.
   "branch-gone": 409,

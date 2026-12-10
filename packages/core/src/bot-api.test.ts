@@ -76,13 +76,17 @@ describe("AddBotRequestSchema", () => {
     expect(AddBotRequestSchema.parse(body)).toEqual(body);
     const withText = { name: "daily", text: "---\n---\nSay hello.\n" };
     expect(AddBotRequestSchema.parse(withText)).toEqual(withText);
+    // Empty text passes, so the bot file parser answers it with the fence hint.
+    expect(AddBotRequestSchema.parse({ name: "daily", text: "" })).toEqual({
+      name: "daily",
+      text: "",
+    });
   });
 
-  it("refuses a name that is not one path segment, empty text and an unknown key", () => {
+  it("refuses a name that is not one path segment and an unknown key", () => {
     expect(AddBotRequestSchema.safeParse({ name: "../daily" }).success).toBe(false);
     expect(AddBotRequestSchema.safeParse({ name: "a/b" }).success).toBe(false);
     expect(AddBotRequestSchema.safeParse({}).success).toBe(false);
-    expect(AddBotRequestSchema.safeParse({ name: "daily", text: "" }).success).toBe(false);
     expect(AddBotRequestSchema.safeParse({ name: "daily", from: "x" }).success).toBe(false);
   });
 });

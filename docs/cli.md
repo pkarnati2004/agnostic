@@ -17,13 +17,18 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn stop <task>` | Stop the session |
 | `agn clean [<task>...]` | Remove the worktrees of closed tasks. `--delete-branch` removes the branch too; `--force` removes a worktree that still holds uncommitted work |
 | `agn task delete <task>` | Remove the task's worktree and every agn record of it: the row, its events and its outcome. Its branch stays, and so do its usage rows, with no task to count them against. Refused while the task runs |
-| `agn resume [<task>]` | Bring a session back after a reboot, with its history where the agent supports it |
+| `agn resume [<task>]` | Bring a session back after a reboot, with its history where the agent supports it. Refused while an unattended bot run is working |
 | `agn adopt <path>` | Register an agent session you started outside agn. `--task "<title>"`, `--pid <n>`, `--repo <r>` |
 | `agn hooks install` | Install the status hook in a repo. `--repo <r>`, `--harness <id>` |
 | `agn hooks uninstall` | Remove the status hook and the status line again. `--repo <r>`, `--harness <id>` |
 | `agn init` | Create `.ag/`, seeding `instructions.md` from an existing `CLAUDE.md` or `AGENTS.md`. `--from <file>`, `--force`, `--repo <r>` |
 | `agn memory init [path]` | Create or adopt the memory folder (default `~/agnostic-memory`) and record it in `config.yaml`. Adds missing entries, changes nothing that exists. See [Memory](memory.md) |
 | `agn memory path` | Print the memory folder agn uses; exits 1 when none is set |
+| `agn bot add <name>` | Write the bot file `<memory>/bots/<name>.md` from a template and open it in `$VISUAL` or `$EDITOR`. `--from <file>` copies a bot file in instead. Refused when no memory folder is set |
+| `agn bot list` | List the bots with their profile, repos, connections, limits and open runs. A file that does not parse is listed with the reason |
+| `agn bot show <name>` | Print a bot's settings, whether each connection is set, its open runs and its instructions |
+| `agn bot run <name> ["<prompt>"]` | Start one run of a bot as a task. It runs unattended and saves the agent's final message as `result.md` in `~/.agnostic/runs/<task>/`. `--repo <r>` runs it in a worktree of that repo. `--attach` runs it interactively and attaches to it. `--permission <mode>` lowers its permission mode. `--ignore-budget` starts it when the budget is spent. `--skip-tests` does not run the repo's tests first. The bot's file must allow each of these two flags |
+| `agn bot remove <name>` | Delete the bot's file |
 | `agn sync` | Regenerate `CLAUDE.md` and `AGENTS.md` from `.ag/instructions.md`, and the MCP servers of `.ag/mcp.yaml` into each agent's own config. `--dry-run`, `--force`, `--repo <r>` |
 | `agn recommend "<task>"` | Recommend a profile, with reasons and sources. `--repo <r>`, `--intent <class>`, `--subscriptions-only` |
 | `agn handoff [<task>] --to <id\|harness>` | Stop a task and hand its work to another agent with a structured note. `--note <text>` (`-` reads stdin), `--note-file <path>` |

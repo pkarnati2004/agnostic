@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import type { AgnosticPaths } from "@agnostic/core";
+import { type AgnosticPaths, errorCode } from "@agnostic/core";
 import type { MiddlewareHandler } from "hono";
 import { DaemonError } from "./error.js";
 import type { Logger } from "./log.js";
@@ -19,7 +19,7 @@ export async function ensureAuthToken(paths: AgnosticPaths, log: Logger): Promis
     await writeFile(paths.authToken, token, { mode: OWNER_ONLY, flag: "wx" });
     return token;
   } catch (cause) {
-    if (!isExists(cause)) {
+    if (errorCode(cause) !== "EEXIST") {
       throw new DaemonError(`cannot write the auth token at ${paths.authToken}`, {
         code: "auth-token-unwritable",
         hint: "Check that ~/.agnostic is writable.",
@@ -82,8 +82,4 @@ export function tokenMatches(presented: string, expected: Buffer): boolean {
 
 export function tokenDigest(token: string): Buffer {
   return createHash("sha256").update(token).digest();
-}
-
-function isExists(cause: unknown): boolean {
-  return cause instanceof Error && "code" in cause && cause.code === "EEXIST";
 }

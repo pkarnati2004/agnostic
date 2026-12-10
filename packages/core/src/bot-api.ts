@@ -20,7 +20,7 @@ export type BotResponse = { bot: BotRow };
 /** No text writes `BOT_TEMPLATE`. */
 export const AddBotRequestSchema = z.strictObject({
   name: BotNameSchema,
-  text: z.string().min(1).optional(),
+  text: z.string().optional(),
 });
 export type AddBotRequest = z.infer<typeof AddBotRequestSchema>;
 

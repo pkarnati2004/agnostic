@@ -1,6 +1,10 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   agnosticPaths,
   type RepoListRow,
+  runDir,
   type Task,
   type TaskListRow,
   type TaskStatus,
@@ -204,3 +208,25 @@ describe("agn status", () => {
 function listedRow(task: Task): TaskListRow {
   return { ...task, worktreePresent: task.worktreePath !== null };
 }
+
+describe("agn status <id> for a bot run", () => {
+  it("names result.md under bot when the run directory holds one, and leaves it out otherwise", async () => {
+    const home = await mkdtemp(join(tmpdir(), "agn-status-"));
+    try {
+      const paths = agnosticPaths(home);
+      const run = task("w2n7k4vxyz", "done", { origin: "bot", bot: "daily", worktreePath: null });
+      const client = { getTask: () => Promise.resolve({ task: run }) };
+      const before = createTestContext({ paths, client });
+      await statusCommand(before.ctx).parseAsync(["w2n7k4vxyz"], { from: "user" });
+      expect(before.out.some((line) => line.startsWith("result:"))).toBe(false);
+      await mkdir(runDir(paths, run.id), { recursive: true });
+      const file = join(runDir(paths, run.id), "result.md");
+      await writeFile(file, "done\n");
+      const after = createTestContext({ paths, client });
+      await statusCommand(after.ctx).parseAsync(["w2n7k4vxyz"], { from: "user" });
+      expect(after.out.join("\n")).toContain(`bot:      daily\nresult:   ${file}`);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+});

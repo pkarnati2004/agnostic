@@ -85,6 +85,7 @@ function entry(file: string, created: boolean): MemoryWrite {
   return { file, action: created ? "created" : "kept" };
 }
 
-function errorCode(cause: unknown): unknown {
+/** The errno string (`ENOENT`, `EEXIST`) a failed fs call carries; undefined for any other throw. */
+export function errorCode(cause: unknown): unknown {
   return cause instanceof Error && "code" in cause ? cause.code : undefined;
 }

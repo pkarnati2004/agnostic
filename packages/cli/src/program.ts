@@ -3,6 +3,7 @@ import { Command, CommanderError } from "commander";
 import { addCommand } from "./commands/add.js";
 import { adoptCommand } from "./commands/adopt.js";
 import { attachCommand } from "./commands/attach.js";
+import { botCommand } from "./commands/bot.js";
 import { catalogCommand } from "./commands/catalog.js";
 import { changesCommand } from "./commands/changes.js";
 import { cleanCommand } from "./commands/clean.js";
@@ -74,6 +75,7 @@ export function createProgram(ctx: CliContext, version: string): Command {
     hooksCommand(ctx),
     initCommand(ctx),
     memoryCommand(ctx),
+    botCommand(ctx),
     syncCommand(ctx),
     usageCommand(ctx),
     outcomesCommand(ctx),

@@ -1097,8 +1097,9 @@ test "$FETCHERS" = "packages/core/src/daemon-probe.ts packages/hooks/src/hook-po
 test "$(grep -rl "raw.githubusercontent.com" packages/*/src --include='*.ts' | wc -l | tr -d ' ')" -eq 1
 grep -q "raw.githubusercontent.com" packages/catalog/src/catalog-source.ts
 # One file writes to a remote, and it pushes without --force. Everything else git is asked to do
-# is a read.
-PUSHERS="$(grep -rl "git push\|\"push\"" packages/*/src --include='*.ts' | grep -v test | tr '\n' ' ')"
+# is a read. The guard matches the git argv form (`git push`, or a `"push",` argv element), so a
+# user-facing word `push` elsewhere, such as a label, does not trip it.
+PUSHERS="$(grep -rl "git push\|\"push\"," packages/*/src --include='*.ts' | grep -v test | tr '\n' ' ')"
 test "$PUSHERS" = "packages/daemon/src/push-branch.ts "
 if grep -rq -- "--force" packages/daemon/src/push-branch.ts; then echo "smoke: push-branch.ts names --force" >&2; exit 1; fi
 # Bring up to date asks the agent to rebase, merge and fetch; agn runs none of them. The only git
