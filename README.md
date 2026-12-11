@@ -26,7 +26,16 @@ agnostic is a local-first workspace for the coding agents you already have. Desc
 - **One project context.** Maintain `.ag/instructions.md`; `agn sync` writes `CLAUDE.md` and `AGENTS.md` from it, and `.ag/mcp.yaml` into each agent's MCP config.
 - **Hand off and compare.** Pass a task to another agent with a structured note, or run one prompt on several agents side by side and keep one.
 - **Usage and cost.** Tokens and cost per task, and every plan's usage in one bar.
-- **Local, free, MIT.** No server, no account, no telemetry. The one outbound call is a daily check for a newer benchmark catalog; `catalog_check: false` in `~/.agnostic/config.yaml` turns it off.
+- **Local, free, MIT.** No server, no account, no telemetry. The one outbound call is a daily check for a newer benchmark catalog; `catalog_check: false` in `~/.agnostic/config.yaml` turns it off. See [What leaves your machine](#what-leaves-your-machine).
+
+## What leaves your machine
+
+- agn makes one outbound call: the daily check for a newer catalog version, against the catalog repo. `catalog_check: false` in `~/.agnostic/config.yaml` turns it off.
+- No telemetry, no account, no server of ours.
+- Your agents talk to their own providers with your logins or keys. agn starts them and reads the files they write on this machine. What they send is between you and that provider.
+- A connection (an MCP server you add) is called by the agent, not by agn.
+- `agn remote` is not in this release yet. When it ships, `agn remote enable` configures a proxy you run (Tailscale) in front of a daemon that still listens on `127.0.0.1`. The proxy forwards `/mcp` alone, to clients holding a token you issued.
+- Everything agn stores is under `~/.agnostic` and the memory folder you chose.
 
 ## Install
 
@@ -99,6 +108,7 @@ Model overrides (Kimi in Claude Code, a local model in Codex, anything through O
 - [Memory: a folder of notes every repo task reads](docs/memory.md)
 - [Bots: saved instructions an agent runs on demand](docs/bots.md)
 - [Schedules: bot runs that start on their own](docs/schedules.md)
+- [Self-host: a machine that stays on, bare or in a container](docs/self-host.md)
 - [Recommendations: how the catalog works](docs/recommendations.md)
 - [Usage and cost: what agn counts](docs/usage.md)
 - [Catalog: what it holds, how it updates](docs/catalog.md)
