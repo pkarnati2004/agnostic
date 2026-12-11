@@ -5,7 +5,10 @@ import { daemonArgv, daemonEnv, type EnsureResult, type ensureDaemon } from "./d
 import { redact } from "./shell-log.js";
 import type { StatusState } from "./status-page.js";
 
-export type ShellPage = { kind: "workspace"; url: string } | { kind: "status"; state: StatusState };
+/** A workspace page carries the daemon's address and token too, for the main process's own reads. */
+export type ShellPage =
+  | { kind: "workspace"; url: string; baseUrl: string; token: string }
+  | { kind: "status"; state: StatusState };
 
 export type StartDeps = {
   /** The login shell's env, captured once per app start; every call after the first is cached. */
@@ -49,7 +52,7 @@ export async function nextPage(deps: StartDeps): Promise<ShellPage> {
     );
     return { kind: "status", state: { kind: "failed", logFile: join(paths.logs, "agnd.log") } };
   }
-  return { kind: "workspace", url: `${baseUrl}/ui#token=${token}` };
+  return { kind: "workspace", url: `${baseUrl}/ui#token=${token}`, baseUrl, token };
 }
 
 /** `agn` in a terminal reads AGNOSTIC_HOME, else ~/.agnostic, from the same env the app captured. */

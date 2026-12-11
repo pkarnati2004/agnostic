@@ -5,7 +5,9 @@ bundle `pnpm pack:npm` builds, under its own binary with `ELECTRON_RUN_AS_NODE`,
 needs tmux but not Node. It reuses a daemon `agn` already started, and quitting leaves the daemon
 running; "Quit and Stop Daemon" in the app menu ends it. The daemon gets the login shell's
 environment, read once at app start. The app adds a native folder picker to Add repo and the New
-task tab (`window.agnostic.pickFolder`) and the standard macOS menus.
+task tab (`window.agnostic.pickFolder`) and the standard macOS menus. With "Notify in the Mac
+app" on (`notifications.queue`), the app posts a macOS notification when a row joins `agn queue`,
+also while the window is closed; clicking it opens the window.
 
 It is not: state, an API or a second daemon. Everything the window shows comes from agnd. There
 is no auto-update.

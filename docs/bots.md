@@ -85,6 +85,8 @@ A question leaves the list when you answer it. A blocked run leaves when you res
 
 A run you resumed leaves the list like any task in a session: it is a question while it waits, and nothing is listed when it ends; `agn result` still prints the last unattended ending.
 
+The Mac app can post a notification when a row joins the list: turn on "Notify in the Mac app" under Settings → Tasks and worktrees (`notifications.queue` in `config.yaml`). Off by default.
+
 ## Stopping a run
 
 `agn stop` on an unattended run ends the agent and every process it started. If the agent has not exited ten seconds after the stop, agn records the run as `stopped` anyway; a process that detached itself from the run can outlive it until the next agnd start.
