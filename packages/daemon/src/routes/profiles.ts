@@ -12,6 +12,7 @@ import type { DaemonContext } from "../app.js";
 import { readDaemonConfig } from "../daemon-config.js";
 import { writeDaemonConfig } from "../daemon-config-write.js";
 import { requestInvalid } from "../error.js";
+import { memoryReport } from "../memory-report.js";
 import { planOptions } from "../real-detect.js";
 import { scheduleRows } from "../schedules.js";
 
@@ -56,6 +57,8 @@ export function profileRoutes(ctx: DaemonContext): Hono {
         tmux: await ctx.tmuxVersion(),
         schedules: await scheduleRows(ctx),
         service: await ctx.service(),
+        host: await ctx.host(),
+        memory: await memoryReport(ctx),
       };
       return c.json(body);
     });

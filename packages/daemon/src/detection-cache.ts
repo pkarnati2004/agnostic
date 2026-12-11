@@ -19,6 +19,8 @@ export type Detection = Omit<
   | "unattended"
   | "schedules"
   | "service"
+  | "host"
+  | "memory"
 > & {
   servers: LocalServer[];
 };

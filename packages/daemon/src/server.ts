@@ -10,6 +10,7 @@ import {
   type DaemonInfo,
   DEFAULT_DAEMON_PORT,
   type ExecutorProvider,
+  run,
   scrubEnv,
 } from "@agnostic/core";
 import { createTmuxExecutor, readTmuxVersion, tmuxConfigStale } from "@agnostic/executor-tmux";
@@ -24,6 +25,7 @@ import { createCatalogStore } from "./catalog-store.js";
 import { readDaemonConfig } from "./daemon-config.js";
 import { DaemonError } from "./error.js";
 import { createEventFeed, type EventFeed } from "./event-feed.js";
+import { hostReport } from "./host-report.js";
 import { createLogger, type Logger } from "./log.js";
 import { realDetect, realDetectEditors } from "./real-detect.js";
 import { serviceDeps, serviceReport } from "./service-lifecycle.js";
@@ -90,6 +92,7 @@ export async function runDaemon(
     tmuxConfigStale: () => tmuxConfigStale({ paths }),
     tmuxVersion: () => readTmuxVersion(env),
     service: () => serviceReport(serviceDeps(home), process.pid),
+    host: () => hostReport({ platform: process.platform, env, run }),
     env,
     home,
     catalog,

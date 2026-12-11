@@ -95,6 +95,22 @@ export type ServiceReport = {
   reason?: string;
 };
 
+/** Whether the machine agnd runs on stays awake: read from its power settings, not guessed. */
+export type AwakeState = "always" | "may-sleep" | "unknown" | "not-applicable";
+
+/** The machine agnd runs on, as far as a readiness check needs: can it sleep, and is it a container. */
+export type HostReport = {
+  platform: "darwin" | "linux" | "other";
+  /** AGNOSTIC_CONTAINER=1, set by the image; the runtime owns restarts and the host owns sleep. */
+  container: boolean;
+  awake: AwakeState;
+  /** What the probe read, for the doctor line; null only when nothing was asked (a container). */
+  awakeDetail: string | null;
+};
+
+/** The memory folder config.yaml names; `present` is whether that path is a directory now. */
+export type MemoryReport = { path: string | null; present: boolean };
+
 // An absent or empty body is legal: `agn doctor` with no flag changes nothing and re-detects.
 export const DoctorRequestSchema = z.strictObject({ plans: PlansSchema.optional() });
 export type DoctorRequest = z.infer<typeof DoctorRequestSchema>;
@@ -130,4 +146,8 @@ export type DoctorResponse = {
   schedules: ScheduleRow[];
   /** Whether launchd or systemd starts agnd at login, from the daemon's own user. */
   service: ServiceReport;
+  /** Whether the machine can sleep, and whether agnd runs in the container image. */
+  host: HostReport;
+  /** Where the memory folder is, and whether it is there. */
+  memory: MemoryReport;
 };
