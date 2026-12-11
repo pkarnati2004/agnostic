@@ -51,6 +51,8 @@ describe("nextPage", () => {
     expect(await nextPage(built)).toEqual({
       kind: "workspace",
       url: `http://127.0.0.1:7555/ui#token=${TOKEN}`,
+      baseUrl: "http://127.0.0.1:7555",
+      token: TOKEN,
     });
     expect(tmux).toHaveBeenCalledWith("http://127.0.0.1:7555", TOKEN);
     expect(lines.join("\n")).not.toContain(TOKEN);
