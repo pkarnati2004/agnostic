@@ -37,6 +37,12 @@ agn's, a file of that name is yours - move it aside and install again.
 
 **`agn doctor` prints `service: not available on this system`.** agn installs a login service only with launchd (macOS) or systemd (Linux). Start the daemon with `agn daemon start`; it keeps running after the shell exits.
 
+**The container restarts over and over: "port-in-use" in its log.** With host networking the daemon binds the host's `127.0.0.1:7431`, so another process on the host that holds 7431 stops it, often a daemon you started on the host itself. `docker compose logs agn` shows the error. Stop the other process, or give the container another port in the `config.yaml` inside its volume. If that file has no `port:` line yet: `docker compose run --rm agn sh -c 'echo "port: 7500" >> ~/.agnostic/config.yaml'`, then `docker compose up -d`.
+
+**The container cannot write to the memory folder or a repo.** The container runs as uid 1000, and Docker creates a missing bind-mount folder owned by root. Run `sudo chown -R 1000:1000 memory repos` on the host, in the folder that holds `compose.yaml`, and again for each repo you clone into `repos` as another user.
+
+**An agent's sign-in wants a browser on a machine that has none.** Use the vendor's device or code flow, which prints a URL to open on another device; [Self-host](self-host.md#signing-the-agents-in-on-that-machine) lists the one each vendor documents. The other way is to sign in on a laptop and copy that agent's config folder into the machine's home, or the container's home volume. The vendor's terms may not allow that. Whether that machine may be a server, a VM or a container is each provider's rule, not agnostic's; read the terms you accepted before you sign in there.
+
 **`agn catalog update` says it could not fetch.** The check could not reach the published catalog: no network, a proxy in the way, or the host is down. Nothing changed - the catalog already on disk stays in use, and the version it names is in the message. Try again later, or point `AGNOSTIC_CATALOG_URL` at a mirror or a local copy of the two files. If you would rather agn never reached out on its own, put `catalog_check: false` in `~/.agnostic/config.yaml`; `agn catalog update` still works when you run it.
 
 **The workspace says "403 origin-forbidden".** The page was opened from an address the daemon does not serve, so it refuses every request from it. Open the workspace from the URL `agn ui` prints, which is the daemon's own `http://127.0.0.1:<port>`.

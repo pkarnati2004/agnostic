@@ -129,6 +129,7 @@ One local daemon owns the task database, detection and the running sessions. The
 command starts it, and it keeps running after your shell exits. `agn daemon status` says whether it
 is up, `agn daemon stop` ends it, and `agn daemon restart --force` replaces one that is alive but no
 longer answering. `--port <n>` on `start` or `restart` overrides the port in `~/.agnostic/config.yaml`.
+[Self-host](self-host.md) covers a machine that stays on: a Mac, a Linux box, or the container image.
 
 The daemon sees the environment of whatever started it. Export provider keys before your first `agn`
 command of the session, or run `agn daemon restart` after exporting one.
