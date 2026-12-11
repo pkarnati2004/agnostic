@@ -19,7 +19,7 @@ import type { EventFeed } from "./event-feed.js";
 import type { Logger } from "./log.js";
 import { createNativeResumeWatch } from "./native-resume-watch.js";
 import type { TaskLifecycle } from "./task-lifecycle.js";
-import { fixtureCatalogStore, NO_SERVICE } from "./test-detection.js";
+import { fixtureCatalogStore, NO_HOST, NO_SERVICE } from "./test-detection.js";
 import { createWorkspace } from "./test-workspace.js";
 
 interface RecommendContext {
@@ -62,6 +62,7 @@ export async function recommendContext(
     tmuxConfigStale: () => Promise.resolve(false),
     tmuxVersion: () => Promise.resolve({ version: "3.4", ok: true }),
     service: () => Promise.resolve(NO_SERVICE),
+    host: () => Promise.resolve(NO_HOST),
     detectEditors: () => Promise.resolve([]),
     catalog: fixtureCatalogStore(catalog),
     catalogSource: {

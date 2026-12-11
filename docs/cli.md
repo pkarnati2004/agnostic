@@ -10,7 +10,7 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn add <path>` | Register a repo. `--git-init` runs `git init` on a plain folder first; `--new-id` registers a second clone |
 | `agn repos` | List the registered repos and mark a repo whose folder is missing. `--all` includes closed ones and names each one's status |
 | `agn repo close\|open\|remove <repo>` | Close a repo so it leaves the list and the workspace, keeping its history, or open it again. `remove` hides a repo for good and deletes the worktrees agn made for its tasks, keeping its history; `agn add <path>` brings it back. Close and remove are refused while a task is running or waiting |
-| `agn doctor` | Detect installed agents, logins, provider keys, local model servers |
+| `agn doctor` | Detect installed agents, logins, provider keys, local model servers. `--remote` checks this machine as an always-on host instead: login service, sleep setting, a signed-in agent that can run unattended, the memory folder and schedules, one `ok`, `warn`, `fail` or `n/a` line each, and exits 1 while any line fails |
 | `agn profiles` | List the agent × model combinations you can run right now |
 | `agn run "<task>"` | Create a worktree and start an agent. `--profile <id>`, `--harness other:<binary>`, `--model <m>`, `--repo <r>`, `--title <t>`, `--base <ref\|task>`, `--intent <class>`, `--skip-tests`, `--ignore-budget` |
 | `agn status [<task>]` | One task, or every task across your repos. `--all` lists everything from inside a worktree |

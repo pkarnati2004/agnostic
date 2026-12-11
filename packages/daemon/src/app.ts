@@ -3,6 +3,7 @@ import type {
   AgnosticPaths,
   Editor,
   ExecutorProvider,
+  HostReport,
   ServiceReport,
   TmuxReport,
 } from "@agnostic/core";
@@ -78,6 +79,8 @@ export type DaemonDeps = {
   tmuxVersion: () => Promise<TmuxReport>;
   /** Whether a login service runs agnd; read per doctor call from the daemon's own user. */
   service: () => Promise<ServiceReport>;
+  /** Whether the machine can sleep and whether agnd is in a container; read per doctor call. */
+  host: () => Promise<HostReport>;
   /** The base environment every harness is launched with: the daemon's own, scrubbed. */
   env: Record<string, string>;
   /** The user's home, where the harnesses keep their auth files. */

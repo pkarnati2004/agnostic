@@ -7,6 +7,7 @@ import {
   agnosticPaths,
   type DaemonInfo,
   type Editor,
+  type HostReport,
   type RegisterRepoResponse,
   type Repo,
 } from "@agnostic/core";
@@ -27,6 +28,7 @@ import {
   fixtureDetection,
   fixtureEditors,
   launchDetection,
+  NO_HOST,
   NO_SERVICE,
 } from "./test-detection.js";
 import { idleExecutor } from "./test-idle-executor.js";
@@ -116,6 +118,8 @@ type TestDaemonOptions = {
   clock?: Clock;
   /** Stands in for `fs.watch` under every watch schedule. */
   watch?: WatchFn;
+  /** Stands in for the awake probe; NO_HOST unless a test counts or shapes the calls. */
+  host?: () => Promise<HostReport>;
   /** An existing state directory to open, for a restart test; the test removes it, not close(). */
   stateDir?: string;
 };
@@ -183,6 +187,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     tmuxVersion: () =>
       launch === null ? Promise.resolve({ version: "3.4", ok: true }) : readTmuxVersion(launch.env),
     service: () => Promise.resolve(NO_SERVICE),
+    host: opts.host ?? (() => Promise.resolve(NO_HOST)),
     verdicts,
     home: userHome,
     catalog: createCatalogStore({

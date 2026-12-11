@@ -52,6 +52,8 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
       loaded: false,
       runsThisDaemon: false,
     },
+    host: { platform: "darwin", container: false, awake: "always", awakeDetail: "pmset sleep 0" },
+    memory: { path: null, present: false },
     keys: [],
     tmux: { version: "3.4", ok: true },
     unattended: ["claude-code", "codex"],

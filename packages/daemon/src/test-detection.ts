@@ -7,6 +7,7 @@ import {
   formatProfileId,
   type HarnessId,
   type HarnessReport,
+  type HostReport,
   type Profile,
   type ServiceReport,
 } from "@agnostic/core";
@@ -141,6 +142,14 @@ export const fixtureEditors: Editor[] = [
   { id: "vscode", name: "Visual Studio Code", via: "path", path: "/opt/bin/code" },
   { id: "cursor", name: "Cursor", via: "app", path: "/Applications/Cursor.app" },
 ];
+
+/** A host no test probes: `pmset` and `systemctl` never run under the suite. */
+export const NO_HOST: HostReport = {
+  platform: "other",
+  container: false,
+  awake: "unknown",
+  awakeDetail: "test daemon",
+};
 
 /** A machine with no login service, so no route test asks launchctl or systemctl anything. */
 export const NO_SERVICE: ServiceReport = {

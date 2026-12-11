@@ -6,8 +6,9 @@ import {
   serviceName,
   type ToolReport,
 } from "@agnostic/core";
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { type CliContext, writeJson } from "../context.js";
+import { remoteChecks, remoteLines, remoteReady } from "../doctor-remote.js";
 import { doctorScheduleLine } from "../schedule-lines.js";
 import { type Column, renderTable } from "../table.js";
 import { askForPlans, parsePlanFlags, planCell, planHint, unknownPlans } from "./doctor-plan.js";
@@ -36,8 +37,18 @@ export function doctorCommand(ctx: CliContext): Command {
       [],
     )
     .option("--verbose", "print the PATH agn searched even when nothing is missing")
-    .action(async (flags: { plan: string[]; verbose?: boolean }) => {
+    .addOption(
+      new Option(
+        "--remote",
+        "check this machine as an always-on host: service, sleep, agents, memory, schedules",
+      ).conflicts("plan"),
+    )
+    .action(async (flags: { plan: string[]; verbose?: boolean; remote?: boolean }) => {
       const client = await ctx.client();
+      if (flags.remote === true) {
+        ctx.exitCode = readiness(ctx, await client.doctor());
+        return;
+      }
       const plans = parsePlanFlags(command, flags.plan);
       const response = await client.doctor(Object.keys(plans).length > 0 ? { plans } : undefined);
       if (ctx.json) {
@@ -86,6 +97,20 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
       "tmux server predates the current config; stop every task or run tmux -L agn kill-server",
     );
   }
+}
+
+/** The checklist alone: no table and no plan prompt, and the exit code says whether it is ready. */
+function readiness(ctx: CliContext, response: DoctorResponse): number {
+  const checks = remoteChecks(response);
+  const ready = remoteReady(checks);
+  if (ctx.json) {
+    writeJson(ctx.io, { ready, checks });
+  } else {
+    for (const line of remoteLines(checks)) {
+      ctx.io.out(line);
+    }
+  }
+  return ready ? 0 : 1;
 }
 
 /** agn never guesses a plan: on a terminal it asks, and in a pipe it says how to tell it. */

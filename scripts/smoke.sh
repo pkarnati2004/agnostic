@@ -219,6 +219,28 @@ agn doctor | grep -q "^not installed: claude-code, codex, .*(15)$"
 agn doctor | grep -q "^tools: gh"
 test "$(agn profiles | wc -l)" -eq 2
 
+# The readiness checklist on the same bare machine: no service, no pmset or systemctl on the empty
+# PATH, no agent, no memory folder yet. It is checked again below, once a memory folder is set.
+echo "smoke: agn doctor --remote names what an always-on host is missing, and exits 1"
+agn doctor --json | "$NODE" -e "
+const { host, memory } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+if (typeof host.platform !== 'string' || host.container !== false) { throw new Error('doctor carried no host'); }
+if (memory.path !== null || memory.present !== false) { throw new Error('doctor carried a memory folder'); }
+"
+if agn doctor --remote > "$WORK/remote.txt"; then echo "smoke: doctor --remote exited 0 with nothing set up" >&2; exit 1; fi
+grep -q '^fail  service: not installed$' "$WORK/remote.txt"
+grep -q '^      hint: agn daemon install$' "$WORK/remote.txt"
+grep -q '^warn  awake: could not read the sleep setting' "$WORK/remote.txt"
+grep -q '^fail  agents: no signed-in agent can run unattended$' "$WORK/remote.txt"
+grep -q '^fail  memory: not set$' "$WORK/remote.txt"
+grep -q '^ok    schedules: none$' "$WORK/remote.txt"
+grep -q '^ready: no (3 to fix)$' "$WORK/remote.txt"
+if grep -q '^harness' "$WORK/remote.txt"; then echo "smoke: doctor --remote printed the table" >&2; exit 1; fi
+{ agn doctor --remote --json || true; } | "$NODE" -e "
+const { ready, checks } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+if (ready !== false || checks.length !== 5) { throw new Error('doctor --remote --json is not { ready: false, five checks }'); }
+"
+
 # No harness is installed here, so the table has no rows, and there is no plan to ask about.
 agn doctor | head -1 | grep -q "^not installed:"
 if agn doctor | grep -q "plan unknown for"; then echo "smoke: doctor asked for a plan with no harness installed" >&2; exit 1; fi
@@ -482,6 +504,9 @@ test "$(ls "$WORK/vault" | wc -l)" -eq 5
 test "$(cat "$WORK/vault/README.md")" = keep
 test "$(cat "$WORK/vault/notes.md")" = mine
 agx memory init "$WORK/memory" | grep -qF "(was $WORK/vault)"
+# The memory check reads the folder just set; the other checks depend on this machine.
+if agx doctor --remote > "$WORK/remote-memory.txt"; then echo "smoke: doctor --remote exited 0 with no service installed" >&2; exit 1; fi
+grep -qxF "ok    memory: $WORK/memory" "$WORK/remote-memory.txt"
 # The repo's notes are keyed on the name the daemon registered, the folder's basename.
 mkdir -p "$WORK/memory/projects"
 printf 'Smoke memory: runrepo notes.\n' > "$WORK/memory/projects/runrepo.md"
