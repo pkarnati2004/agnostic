@@ -1,5 +1,4 @@
 import type { EditorId, EditorsResponse, HealthResponse } from "@agnostic/core";
-import { cn } from "../class-names";
 import {
   Select,
   SelectContent,
@@ -9,6 +8,7 @@ import {
 } from "../components/select";
 import { PerRepoLine } from "./per-repo-line";
 import { SettingsRow } from "./settings-row";
+import { SettingsSwitch } from "./settings-switch";
 
 /** The select's value for "whichever one this machine has", which config.yaml writes as no key. */
 const FIRST_FOUND = "first";
@@ -23,6 +23,9 @@ type TasksSectionProps = {
   /** Null until `GET /config` answers. */
   specFirst: boolean | null;
   onSpecFirst: (on: boolean) => void;
+  /** `notifications.queue`; null until `GET /config` answers. */
+  notifyQueue: boolean | null;
+  onNotifyQueue: (on: boolean) => void;
 };
 
 export function TasksSection(props: TasksSectionProps) {
@@ -48,7 +51,21 @@ export function TasksSection(props: TasksSectionProps) {
           label="Write the spec first"
           description="Starting value of the toggle on new tasks."
         >
-          <SpecFirstSwitch on={props.specFirst ?? false} onChange={props.onSpecFirst} />
+          <SettingsSwitch
+            on={props.specFirst ?? false}
+            label="Write the spec first"
+            onChange={props.onSpecFirst}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label="Notify in the Mac app"
+          description="When a task needs you or a bot run finishes. Mac app only."
+        >
+          <SettingsSwitch
+            on={props.notifyQueue ?? false}
+            label="Notify in the Mac app"
+            onChange={props.onNotifyQueue}
+          />
         </SettingsRow>
         <SettingsRow
           label="Open in editor"
@@ -86,31 +103,4 @@ export function TasksSection(props: TasksSectionProps) {
  */
 function worktreesPath(home: string | null): string | null {
   return home === null ? null : `${home.replace(/\/$/, "")}/worktrees`;
-}
-
-function SpecFirstSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label="Write the spec first"
-      onClick={() => onChange(!on)}
-      className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span
-        className={cn(
-          "relative inline-block h-5 w-[34px] rounded-full",
-          on ? "bg-primary" : "bg-secondary",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute top-[3px] size-3.5 rounded-full",
-            on ? "left-[17px] bg-primary-foreground" : "left-[3px] bg-muted-foreground",
-          )}
-        />
-      </span>
-    </button>
-  );
 }

@@ -33,6 +33,7 @@ describe("readDaemonConfig", () => {
       catalogStaleDays: 7,
       specFirst: false,
       memory: { path: null },
+      notifications: { queue: false },
     });
   });
 
@@ -51,6 +52,7 @@ describe("readDaemonConfig", () => {
       catalogStaleDays: 7,
       specFirst: false,
       memory: { path: null },
+      notifications: { queue: false },
     });
   });
 
@@ -83,6 +85,18 @@ describe("readDaemonConfig", () => {
     const error = await readDaemonConfig(agnosticPaths(home)).catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(ConfigError);
     expect((error as ConfigError).message).toContain("catalog_check");
+  });
+
+  it("reads the queue notification switch, and refuses a value that is not a boolean", async () => {
+    await writeFile(join(home, "config.yaml"), "notifications:\n  queue: true\n");
+    expect(await readDaemonConfig(agnosticPaths(home))).toMatchObject({
+      notifications: { queue: true },
+    });
+    await writeFile(join(home, "config.yaml"), 'notifications:\n  queue: "yes"\n');
+    const error = await readDaemonConfig(agnosticPaths(home)).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(ConfigError);
+    expect((error as ConfigError).code).toBe("ag-file-invalid");
+    expect((error as ConfigError).message).toContain("config.yaml");
   });
 
   it("refuses an unknown key", async () => {

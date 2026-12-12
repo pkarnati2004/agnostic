@@ -76,10 +76,6 @@ const TASKS = [
 describe("groupTasks", () => {
   const groups = groupTasks([PETAL, KATHA, EMPTY], TASKS);
 
-  it("puts the oldest unanswered question first in Needs you", () => {
-    expect(groups.needsYou.map((one) => one.id)).toEqual(["waiting-old", "waiting-new"]);
-  });
-
   it("lists repos by name, ignoring case", () => {
     expect(groups.repos.map((group) => group.repo.name)).toEqual(["katha", "Petal", "zephyr"]);
   });
@@ -95,8 +91,7 @@ describe("groupTasks", () => {
     ]);
   });
 
-  it("keeps a waiting task under its repo as well", () => {
-    expect(groups.needsYou[0]?.id).toBe("waiting-old");
+  it("keeps a waiting task under its repo", () => {
     expect(ids(groups.repos[1]?.rows)).toContain("waiting-old");
   });
 
@@ -125,10 +120,7 @@ describe("a closed repo", () => {
     expect(closedRepos([KATHA])).toEqual([]);
   });
 
-  it("keeps its waiting task off a reloaded page: the repo is in the list, so the task is not", () => {
-    // The bug this fixes: with a bare `GET /repos` the page never saw the closed row, so nothing
-    // told it which tasks to leave out and a waiting one sat under "Needs you" after every reload.
-    expect(groups.needsYou.map((one) => one.repoId)).not.toContain(CLOSED.id);
+  it("keeps its tasks off a reloaded page: the repo is in the list, so its tasks are not", () => {
     expect(groups.repos.map((group) => group.repo.id)).not.toContain(CLOSED.id);
   });
 
@@ -138,14 +130,9 @@ describe("a closed repo", () => {
     expect(activeRepos([CLOSED, KATHA])).toEqual([KATHA]);
   });
 
-  it("takes its waiting tasks out of Needs you", () => {
-    expect(groups.needsYou.map((one) => one.id)).toEqual(["waiting-new"]);
-  });
-
   it("comes back whole when it is opened again", () => {
     const reopened = groupTasks([{ ...CLOSED, status: "active" }, KATHA], TASKS);
     expect(reopened.repos.map((group) => group.repo.name)).toEqual(["katha", "Petal"]);
-    expect(reopened.needsYou.map((one) => one.id)).toEqual(["waiting-old", "waiting-new"]);
   });
 });
 
@@ -153,9 +140,8 @@ describe("a removed repo", () => {
   const REMOVED = { ...PETAL, status: "removed" } as const;
   const groups = groupTasks([REMOVED, KATHA], TASKS);
 
-  it("has no section, and its waiting task is out of Needs you", () => {
+  it("has no section", () => {
     expect(groups.repos.map((group) => group.repo.name)).toEqual(["katha"]);
-    expect(groups.needsYou.map((one) => one.id)).toEqual(["waiting-new"]);
   });
 
   it("is in neither the sidebar's order nor the Closed section", () => {
@@ -174,18 +160,13 @@ describe("a repo whose folder is gone", () => {
   it("keeps its section and its tasks", () => {
     expect(groups.repos.map((group) => group.repo.name)).toEqual(["katha", "Petal"]);
     expect(ids(groups.repos[1]?.rows)).toContain("running");
-    expect(groups.needsYou.map((one) => one.id)).toEqual(["waiting-old", "waiting-new"]);
   });
 });
 
 // The defensive case: a task whose repo the page was never given, for whatever reason. It is shown
-// nowhere - no group of its own, and out of Needs you - rather than under a repo it does not have.
+// nowhere - no group of its own - rather than under a repo it does not have.
 describe("a repo missing from the list", () => {
   const groups = groupTasks([KATHA], TASKS);
-
-  it("keeps its waiting tasks out of Needs you", () => {
-    expect(groups.needsYou.map((one) => one.id)).toEqual(["waiting-new"]);
-  });
 
   it("puts its tasks under no repo, having no repo to put them under", () => {
     expect(groups.repos.map((group) => group.repo.id)).toEqual(["r1"]);
@@ -194,7 +175,6 @@ describe("a repo missing from the list", () => {
 
   it("leaves the tasks of a listed, open repo where they were", () => {
     const listed = groupTasks([KATHA, PETAL], TASKS);
-    expect(listed.needsYou.map((one) => one.id)).toEqual(["waiting-old", "waiting-new"]);
     expect(ids(listed.repos[1]?.rows)).toEqual([
       "running",
       "waiting-old",

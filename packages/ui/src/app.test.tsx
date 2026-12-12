@@ -117,7 +117,7 @@ function Harness({ client }: { client: DaemonClient }) {
   const { started } = useTaskActions(run, put, dispatchTabs);
   useEffect(() => {
     if (state.loaded) {
-      dispatchTabs({ type: "prune", keep: tabbableTasks(state.repos, state.tasks) });
+      dispatchTabs({ type: "prune", keep: tabbableTasks(state.repos, state.tasks, []) });
     }
   }, [state.loaded, state.repos, state.tasks]);
   return (

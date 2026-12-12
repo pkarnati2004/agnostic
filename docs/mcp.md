@@ -8,7 +8,7 @@ The other direction - the MCP servers every agent working on a repo should have 
 
 ## The tools
 
-Five read the state:
+Six read the state:
 
 | Tool | What it answers |
 |---|---|
@@ -17,6 +17,7 @@ Five read the state:
 | `agn_recommend` | Which profile agn would run a prompt on, and why. Starts nothing |
 | `agn_usage` | Today's and this week's tokens and cost per plan, or one task's |
 | `agn_profiles` | The agent and model combinations you can run right now |
+| `agn_queue` | What needs you: tasks waiting for an answer, bot runs blocked on a refused tool, and finished runs you have not read |
 
 Four change something:
 

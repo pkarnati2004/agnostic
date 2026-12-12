@@ -54,6 +54,11 @@ export function handlers(): Omit<PaletteHandlers, "recommend"> {
     settings: vi.fn(),
     addRepo: vi.fn(),
     sync: vi.fn(),
+    newBot: vi.fn(),
+    openBot: vi.fn(),
+    schedules: vi.fn(),
+    memory: vi.fn(),
+    connections: vi.fn(),
   };
 }
 
@@ -79,6 +84,7 @@ export function Harness(props: HarnessProps) {
         activeTask: taskRow({ id: "task9", status: "running" }),
         repo: props.repo === undefined ? REPO : props.repo,
         uncommitted: props.uncommitted ?? null,
+        bots: [],
       }}
       handlers={props.handlers}
       recommend={props.recommend ?? (() => Promise.resolve(RECOMMENDATION))}

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { BotDefinition } from "./bot-file.js";
-import { BotNameSchema } from "./bot-file.js";
+import { BotNameSchema, BotProfileSchema } from "./bot-file.js";
 import type { AttachInfo } from "./executor.js";
 import { IdSchema } from "./id.js";
-import { PermissionModeSchema } from "./limits.js";
+import { LimitsSchema, PermissionModeSchema } from "./limits.js";
+import { ServerNameSchema } from "./mcp-config.js";
 import type { Task } from "./task.js";
 
 /** A bot as `GET /bots` lists it; a file that does not parse is a row with `problem` set. */
@@ -17,11 +18,28 @@ export type BotsResponse = { bots: BotRow[]; folder: string };
 
 export type BotResponse = { bot: BotRow };
 
-/** No text writes `BOT_TEMPLATE`. */
-export const AddBotRequestSchema = z.strictObject({
-  name: BotNameSchema,
-  text: z.string().optional(),
+/**
+ * A bot's settings as fields; the daemon writes the file from them, so the page never writes YAML.
+ * An absent field takes the default the template shows.
+ */
+export const BotEditRequestSchema = z.strictObject({
+  profile: BotProfileSchema.optional(),
+  connections: z.array(ServerNameSchema).optional(),
+  limits: LimitsSchema.partial().optional(),
+  instructions: z.string().min(1),
 });
+export type BotEditRequest = z.infer<typeof BotEditRequestSchema>;
+
+/** `text` is the file as written, `edit` the fields to compose it from; neither writes `BOT_TEMPLATE`. */
+export const AddBotRequestSchema = z
+  .strictObject({
+    name: BotNameSchema,
+    text: z.string().optional(),
+    edit: BotEditRequestSchema.optional(),
+  })
+  .refine((body) => body.text === undefined || body.edit === undefined, {
+    message: "text and edit cannot both be given",
+  });
 export type AddBotRequest = z.infer<typeof AddBotRequestSchema>;
 
 /** Each field may only narrow what the bot's limits allow; the daemon refuses a widening. */

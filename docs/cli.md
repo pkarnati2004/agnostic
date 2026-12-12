@@ -13,6 +13,9 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn profiles` | List the agent × model combinations you can run right now |
 | `agn run "<task>"` | Create a worktree and start an agent. `--profile <id>`, `--harness other:<binary>`, `--model <m>`, `--repo <r>`, `--title <t>`, `--base <ref\|task>`, `--intent <class>`, `--skip-tests`, `--ignore-budget` |
 | `agn status [<task>]` | One task, or every task across your repos. `--all` lists everything from inside a worktree |
+| `agn queue` | What needs you: tasks waiting for an answer, bot runs blocked on a refused tool with what they needed, and finished runs you have not read |
+| `agn queue done <id>` | Mark a finished run read so it leaves the queue |
+| `agn result <id>` | Print a bot run's result.md and mark it read; refused with result-missing when the run left none |
 | `agn attach [<task>]` | Join the session in your terminal; defaults to the task of the worktree you are in |
 | `agn stop <task>` | Stop the session |
 | `agn clean [<task>...]` | Remove the worktrees of closed tasks. `--delete-branch` removes the branch too; `--force` removes a worktree that still holds uncommitted work |

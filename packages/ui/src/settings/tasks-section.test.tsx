@@ -23,6 +23,7 @@ const EDITORS: EditorsResponse = {
 function section(props: Partial<Parameters<typeof TasksSection>[0]> = {}) {
   const onEditor = vi.fn();
   const onSpecFirst = vi.fn();
+  const onNotifyQueue = vi.fn();
   const view = render(
     <TasksSection
       health={HEALTH}
@@ -31,10 +32,12 @@ function section(props: Partial<Parameters<typeof TasksSection>[0]> = {}) {
       onEditor={onEditor}
       specFirst={false}
       onSpecFirst={onSpecFirst}
+      notifyQueue={false}
+      onNotifyQueue={onNotifyQueue}
       {...props}
     />,
   );
-  return { ...view, onEditor, onSpecFirst };
+  return { ...view, onEditor, onSpecFirst, onNotifyQueue };
 }
 
 it("draws the worktree folder from the daemon's home", () => {
@@ -58,11 +61,31 @@ it("says where the base branch and prefix are set, since they are not set here",
 });
 
 it("writes the starting value of the spec toggle", () => {
-  const { container, onSpecFirst, unmount } = section();
-  const toggle = find(container, '[role="switch"]');
+  const { container, onSpecFirst, onNotifyQueue, unmount } = section();
+  const toggle = find(container, '[aria-label="Write the spec first"]');
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   click(toggle);
   expect(onSpecFirst).toHaveBeenCalledWith(true);
+  expect(onNotifyQueue).not.toHaveBeenCalled();
+  unmount();
+});
+
+it("reads the Mac app's notification switch and asks for the other value", () => {
+  const { container, onNotifyQueue, onSpecFirst, unmount } = section({ notifyQueue: true });
+  expect(container.textContent).toContain("When a task needs you or a bot run finishes.");
+  const toggle = find(container, '[aria-label="Notify in the Mac app"]');
+  expect(toggle.getAttribute("role")).toBe("switch");
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  click(toggle);
+  expect(onNotifyQueue).toHaveBeenCalledWith(false);
+  expect(onSpecFirst).not.toHaveBeenCalled();
+  unmount();
+});
+
+it("draws the switch off until the daemon has answered", () => {
+  const { container, unmount } = section({ notifyQueue: null });
+  const toggle = find(container, '[aria-label="Notify in the Mac app"]');
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
   unmount();
 });
 

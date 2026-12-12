@@ -67,6 +67,7 @@ function sidebar(state: WorkspaceState) {
     <TooltipProvider>
       <WithRowActions>
         <Sidebar
+          queue={[]}
           groups={groups}
           repos={state.repos}
           selectedId={null}
@@ -84,6 +85,9 @@ function sidebar(state: WorkspaceState) {
           repoNotices={{}}
           onToggle={vi.fn()}
           onSettings={vi.fn()}
+          bots={[]}
+          botsError={null}
+          schedules={[]}
         />
       </WithRowActions>
     </TooltipProvider>

@@ -95,6 +95,22 @@ describe("TaskHeader status line", () => {
     unmount();
   });
 
+  it("asks for an answer in the terminal, or for a bot run stopped unattended, a session", () => {
+    const waiting = { status: "waiting" } as const;
+    const question = renderHeader(headerTask("task1", "Port the parser", waiting));
+    expect(question.container.textContent).toContain(
+      "The agent asked a question. Answer in the terminal below.",
+    );
+    question.unmount();
+    const blocked = headerTask("run1", "daily", { ...waiting, origin: "bot", bot: "daily" });
+    const run = renderHeader(blocked);
+    expect(run.container.textContent).toContain(
+      "The run stopped on a refused tool. Open it as a session to answer.",
+    );
+    expect(run.container.textContent).not.toContain("Answer in the terminal below.");
+    run.unmount();
+  });
+
   it("names the branch and the repo the task runs in", () => {
     const { container, unmount } = renderHeader(headerTask("task1", "Port the parser"));
     expect(container.textContent).toContain("petal");
@@ -114,6 +130,32 @@ describe("TaskHeader Changes count", () => {
   it("says Changes alone before the panel has read the task", () => {
     const { container, unmount } = renderHeader(headerTask("task1", "Port the parser"));
     expect(changesToggle(container).textContent).toBe("Changes");
+    unmount();
+  });
+});
+
+describe("TaskHeader waiting line for a bot run with a session", () => {
+  it("asks for an answer in the terminal once the run has a tmux handle", () => {
+    const attached = headerTask("run1", "daily", {
+      status: "waiting",
+      origin: "bot",
+      bot: "daily",
+      session: {
+        harness: "claude-code",
+        sessionId: null,
+        tmuxSession: "agn-run1",
+        tmuxSocket: "agn",
+        launchId: "l1",
+        pid: null,
+        cwd: "/tmp/work",
+        lastSeenAt: "2026-09-14T10:00:00.000Z",
+      },
+    });
+    const { container, unmount } = renderHeader(attached);
+    expect(container.textContent).toContain(
+      "The agent asked a question. Answer in the terminal below.",
+    );
+    expect(container.textContent).not.toContain("Open it as a session");
     unmount();
   });
 });

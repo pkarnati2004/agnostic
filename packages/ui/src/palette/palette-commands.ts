@@ -3,12 +3,16 @@ import { isClosed, isLive } from "@agnostic/core/browser";
 import {
   Archive,
   ArrowRightLeft,
+  BookOpen,
+  Bot,
+  CalendarClock,
   Coins,
   FolderPlus,
   GitCommit,
   GitMerge,
   GitPullRequest,
   Play,
+  Plug,
   Plus,
   RefreshCw,
   Settings,
@@ -30,6 +34,8 @@ export type PaletteContext = {
   repo: RepoListRow | null;
   /** The active task's uncommitted file count, or null until the Changes panel has read it once. */
   uncommitted: number | null;
+  /** The bots whose file parses, in `GET /bots` order: each gets a row that opens its tab. */
+  bots: string[];
 };
 
 /** Every click the palette can stand in for. The page hands each one the callback its button uses. */
@@ -54,6 +60,12 @@ export type PaletteHandlers = {
   settings(): void;
   addRepo(): void;
   sync(repoId: string): void;
+  newBot(): void;
+  openBot(name: string): void;
+  schedules(): void;
+  memory(): void;
+  /** Opens the Settings dialog at the Connections section. */
+  connections(): void;
 };
 
 /** The icon each row carries, by row id: the same glyph the button it stands for uses. */
@@ -74,6 +86,11 @@ const ICONS = {
   settings: Settings,
   "add-repo": FolderPlus,
   sync: RefreshCw,
+  "new-bot": Plus,
+  schedules: CalendarClock,
+  memory: BookOpen,
+  connections: Plug,
+  bot: Bot,
 };
 
 type RowId = keyof typeof ICONS;
@@ -102,6 +119,7 @@ export function paletteCommands(ctx: PaletteContext, on: PaletteHandlers): Palet
   rows.push(...taskCommands(ctx, repo, on));
   rows.push(row("commands", "cost", "Cost", "jumps to the usage bar", on.showCost));
   rows.push(row("commands", "settings", "Settings", "opens Settings", on.settings));
+  rows.push(...botCommands(ctx.bots, on));
   rows.push(row("commands", "add-repo", "Add repo", "registers a folder with agn", on.addRepo));
   if (repo !== null) {
     rows.push(
@@ -161,6 +179,20 @@ function taskCommands(
     offer("delete", "Delete task…", null, () => on.delete(task.id));
   }
   return rows;
+}
+
+/** The tabs bots, schedules and memory live in, then one row per bot that can be opened. */
+function botCommands(bots: string[], on: PaletteHandlers): PaletteCommand[] {
+  return [
+    row("commands", "new-bot", "New bot", "opens the New bot tab", on.newBot),
+    row("commands", "schedules", "Schedules", "opens the Schedules tab", on.schedules),
+    row("commands", "memory", "Memory", "opens the Memory tab", on.memory),
+    row("commands", "connections", "Connections", "opens Settings at Connections", on.connections),
+    ...bots.map((name) => ({
+      ...row("commands", "bot", `Bot ${name}`, "opens the bot", () => on.openBot(name)),
+      id: `bot:${name}`,
+    })),
+  ];
 }
 
 function row(

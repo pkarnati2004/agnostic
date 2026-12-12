@@ -5,6 +5,7 @@ import { branchCalls } from "./daemon-client-branch.js";
 import { connectionCalls } from "./daemon-client-connections.js";
 import { machineCalls } from "./daemon-client-machine.js";
 import { memoryCalls } from "./daemon-client-memory.js";
+import { queueCalls } from "./daemon-client-queue.js";
 import { repoCalls } from "./daemon-client-repos.js";
 import { scheduleCalls } from "./daemon-client-schedules.js";
 import { taskCalls } from "./daemon-client-tasks.js";
@@ -22,6 +23,7 @@ describe("createDaemonClient", () => {
       memoryCalls,
       botCalls,
       scheduleCalls,
+      queueCalls,
     ].flatMap((calls) => Object.keys(calls(json)));
     const client = Object.keys(createDaemonClient({ token: "tok" })).sort();
     expect(client).toEqual([...areas, "events"].sort());
@@ -37,6 +39,7 @@ describe("createDaemonClient", () => {
       memoryCalls,
       botCalls,
       scheduleCalls,
+      queueCalls,
     ].flatMap((calls) => Object.keys(calls(json)));
     expect(new Set(areas).size).toBe(areas.length);
   });

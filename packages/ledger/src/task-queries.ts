@@ -1,8 +1,9 @@
-import type { Task, TaskSession, TaskStatus } from "@agnostic/core";
+import type { Task, TaskOrigin, TaskSession, TaskStatus } from "@agnostic/core";
 import type { Database } from "better-sqlite3";
 import { LedgerError, writeFailure } from "./error.js";
 import type { EventQueries } from "./event-queries.js";
 import { deleteTaskRows } from "./task-delete.js";
+import { markTaskRead } from "./task-read.js";
 import { COLUMNS, filterSql, type TaskRow, toTask } from "./task-row.js";
 
 export type TaskFilter = {
@@ -14,6 +15,9 @@ export type TaskFilter = {
   compareId?: string;
   /** Exact: the runs of one bot, by name. */
   bot?: string;
+  origin?: TaskOrigin;
+  /** No `task.read` newer than the row's latest `task.status` (`UNREAD_CLAUSE`). */
+  unread?: true;
   limit?: number;
 };
 
@@ -38,6 +42,8 @@ export type TaskQueries = {
    * the events are deleted and the row goes, then one `task.deleted` event records it (ADR 037).
    */
   delete(id: string, input: { removedWorktree: boolean }): void;
+  /** Appends `task.read` when the row is unread; else writes nothing. */
+  markRead(id: string): Task;
   get(id: string): Task | null;
   list(filter?: TaskFilter): Task[];
   /** Distinct compare ids starting with `prefix`, for the daemon's prefix resolution (ADR 004). */
@@ -71,6 +77,7 @@ export function createTaskQueries(db: Database, events: EventQueries): TaskQueri
     start: markStarted(db, events, requireTask),
     clean: markCleaned(db, events, requireTask),
     delete: deleteTaskRows(db, events, requireTask),
+    markRead: markTaskRead(db, events, requireTask),
     get,
     list(filter: TaskFilter = {}): Task[] {
       const { where, values } = filterSql(filter);

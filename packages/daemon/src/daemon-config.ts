@@ -45,6 +45,11 @@ const MemoryFileSchema = z.strictObject({
   path: MemoryPathSchema.optional(),
 });
 
+// Read by the Mac app, which posts the notification; the daemon only keeps the switch.
+const NotificationsFileSchema = z.strictObject({
+  queue: z.boolean().optional(),
+});
+
 // Strict: a misspelled key must be an error, not a port silently back at the default.
 const DaemonConfigFileSchema = z.strictObject({
   port: z.number().int().min(1).max(65535).optional(),
@@ -59,6 +64,7 @@ const DaemonConfigFileSchema = z.strictObject({
   catalog_stale_days: CatalogStaleDaysSchema.optional(),
   spec_first: z.boolean().optional(),
   memory: MemoryFileSchema.optional(),
+  notifications: NotificationsFileSchema.optional(),
 });
 
 /** Where agn installs Claude Code's status-line command, and so which sessions it captures. */
@@ -76,8 +82,9 @@ const FIX_HINT = "Fix the file, or delete it to use the defaults.";
  * the plan each vendor bills the user on, the editor `agn open` uses, whether the daily catalog
  * check runs, the spend ceiling, where agn installs Claude Code's status-line command, the
  * workspace's theme and terminal font, how old the catalog may get, whether a new task writes
- * its spec first, and where the memory folder is. The port and the check are read once at start
- * and the rest per request. This reader moves to core when a second component needs it.
+ * its spec first, where the memory folder is, and whether the Mac app notifies. The port and the
+ * check are read once at start and the rest per request. This reader moves to core when a second
+ * component needs it.
  */
 export async function readDaemonConfig(paths: AgnosticPaths): Promise<MachineConfig> {
   const file = await readYamlFile(paths.config, DaemonConfigFileSchema, FIX_HINT);
@@ -107,5 +114,7 @@ export async function readDaemonConfig(paths: AgnosticPaths): Promise<MachineCon
     // Absent means off: a new task starts from the prompt alone unless the user asked otherwise.
     specFirst: file?.spec_first ?? false,
     memory: { path: file?.memory?.path ?? null },
+    // Absent means off: a notification is something the user turns on.
+    notifications: { queue: file?.notifications?.queue ?? false },
   };
 }

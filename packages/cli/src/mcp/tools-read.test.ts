@@ -194,3 +194,17 @@ describe("agn_profiles", () => {
     expect(findTool("agn_profiles")?.schema.safeParse({ task: "t3n" }).success).toBe(false);
   });
 });
+
+describe("agn_queue", () => {
+  it("takes no arguments and answers with the daemon's queue", async () => {
+    const queue = {
+      rows: [
+        { kind: "blocked" as const, task: { ...TASK, worktreePresent: false }, needed: ["Bash"] },
+      ],
+      cursor: 3,
+    };
+    const { ctx } = context(box, { queue: () => Promise.resolve(queue) });
+    expect(await call(ctx, "agn_queue")).toEqual(queue);
+    expect(findTool("agn_queue")?.schema.safeParse({ kind: "x" }).success).toBe(false);
+  });
+});

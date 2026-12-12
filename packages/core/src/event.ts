@@ -16,6 +16,7 @@ export const EventKindSchema = z.enum([
   "task.cleaned",
   "task.deleted",
   "task.handoff",
+  "task.read",
   "session.captured",
   "repo.registered",
   "repo.updated",
@@ -49,6 +50,8 @@ const payloadSchemas = {
     childTaskId: IdSchema,
     note: z.string().nullable(),
   }),
+  // A finished bot run's result was read; `status` is the one the run had when it was read.
+  "task.read": z.object({ status: TaskStatusSchema }),
   "session.captured": z.object({ session: TaskSessionSchema }),
   // Both repo kinds carry the whole row, so a consumer can upsert without a second read.
   "repo.registered": z.object({ repo: RepoSchema }),
@@ -129,6 +132,7 @@ function members<S extends z.core.$ZodLooseShape>(shape: S) {
     member(shape, "task.cleaned"),
     member(shape, "task.deleted"),
     member(shape, "task.handoff"),
+    member(shape, "task.read"),
     member(shape, "session.captured"),
     member(shape, "repo.registered"),
     member(shape, "repo.updated"),

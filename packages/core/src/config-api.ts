@@ -40,6 +40,8 @@ export type MachineConfig = {
   specFirst: boolean;
   /** The folder of Markdown files every repo task is told about; null until `agn memory init`. */
   memory: { path: string | null };
+  /** Whether the Mac app posts a notification when something joins the queue. */
+  notifications: { queue: boolean };
 };
 
 export type ConfigResponse = { config: MachineConfig; file: string };
@@ -71,6 +73,7 @@ export const ConfigPatchRequestSchema = z.strictObject({
   catalogStaleDays: CatalogStaleDaysSchema.optional(),
   specFirst: z.boolean().optional(),
   memory: z.strictObject({ path: MemoryPathSchema.nullable().optional() }).optional(),
+  notifications: z.strictObject({ queue: z.boolean().optional() }).optional(),
 });
 
 export type ConfigPatchRequest = z.infer<typeof ConfigPatchRequestSchema>;

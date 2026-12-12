@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   compareIdOf,
   compareTabId,
+  MEMORY_TAB,
+  NEW_BOT_TAB,
   NEW_TASK_TAB,
   NO_TABS,
   readTabs,
+  SCHEDULES_TAB,
   TABS_KEY,
   tabbableTasks,
   tabsReducer,
@@ -13,6 +16,13 @@ import {
 } from "./tabs-state";
 
 const three = { open: ["a", "b", "c"], active: "b" };
+
+/** The tabs that belong to no repo, no task and no bot, which every prune keeps. */
+const SINGLE_TABS = [NEW_TASK_TAB, NEW_BOT_TAB, SCHEDULES_TAB, MEMORY_TAB];
+
+/** Every tab id the tests below ask about, so a keep predicate reads as the list it keeps. */
+const CANDIDATES = [...SINGLE_TABS, "a", "b", "c", "compare:cmp1"];
+const kept = (keep: (tabId: string) => boolean) => CANDIDATES.filter(keep);
 
 describe("tabsReducer", () => {
   it("opens a task once and activates it", () => {
@@ -54,11 +64,15 @@ describe("tabsReducer", () => {
   });
 
   it("drops tabs for tasks the daemon no longer has", () => {
-    expect(tabsReducer(three, { type: "prune", keep: new Set(["a", "c"]) })).toEqual({
+    expect(
+      tabsReducer(three, { type: "prune", keep: (id: string) => ["a", "c"].includes(id) }),
+    ).toEqual({
       open: ["a", "c"],
       active: "c",
     });
-    expect(tabsReducer(three, { type: "prune", keep: new Set(["a", "b", "c"]) })).toBe(three);
+    expect(
+      tabsReducer(three, { type: "prune", keep: (id: string) => ["a", "b", "c"].includes(id) }),
+    ).toBe(three);
   });
 
   it("opens a compare tab like any other and closes it the same way, mixed ids and all", () => {
@@ -118,22 +132,22 @@ describe("tabbableTasks", () => {
   };
 
   it("closes the tabs of a removed repo and hands the active one to its neighbour", () => {
-    const keep = tabbableTasks([repo("one", "removed"), repo("two", "active")], tasks);
+    const keep = tabbableTasks([repo("one", "removed"), repo("two", "active")], tasks, []);
     expect(tabsReducer(three, { type: "prune", keep })).toEqual({ open: ["c"], active: "c" });
   });
 
   it("leaves the tabs of a closed repo open", () => {
-    const keep = tabbableTasks([repo("one", "archived"), repo("two", "active")], tasks);
+    const keep = tabbableTasks([repo("one", "archived"), repo("two", "active")], tasks, []);
     expect(tabsReducer(three, { type: "prune", keep })).toBe(three);
   });
 
   it("closes the tabs of a repo removed before the page loaded, which no list names", () => {
-    expect(tabbableTasks([repo("two", "active")], tasks)).toEqual(new Set([NEW_TASK_TAB, "c"]));
+    expect(kept(tabbableTasks([repo("two", "active")], tasks, []))).toEqual([...SINGLE_TABS, "c"]);
   });
 
   it("keeps the composer's tab, which belongs to no repo and no task", () => {
-    const keep = tabbableTasks([repo("one", "removed")], tasks);
-    expect(keep.has(NEW_TASK_TAB)).toBe(true);
+    const keep = tabbableTasks([repo("one", "removed")], tasks, []);
+    expect(keep(NEW_TASK_TAB)).toBe(true);
     expect(
       tabsReducer({ open: [NEW_TASK_TAB, "a"], active: "a" }, { type: "prune", keep }),
     ).toEqual({ open: [NEW_TASK_TAB], active: NEW_TASK_TAB });
@@ -145,10 +159,10 @@ describe("tabbableTasks", () => {
       b: { repoId: "one", compareId: "cmp1" },
       c: { repoId: "two", compareId: null },
     };
-    const both = tabbableTasks([repo("one", "active"), repo("two", "active")], siblings);
-    expect(both).toEqual(new Set([NEW_TASK_TAB, "a", "b", "c", "compare:cmp1"]));
-    const gone = tabbableTasks([repo("one", "removed"), repo("two", "active")], siblings);
-    expect(gone).toEqual(new Set([NEW_TASK_TAB, "c"]));
+    const both = tabbableTasks([repo("one", "active"), repo("two", "active")], siblings, []);
+    expect(kept(both)).toEqual([...SINGLE_TABS, "a", "b", "c", "compare:cmp1"]);
+    const gone = tabbableTasks([repo("one", "removed"), repo("two", "active")], siblings, []);
+    expect(kept(gone)).toEqual([...SINGLE_TABS, "c"]);
   });
 
   it("keeps the compare tab while one sibling of the group is still kept", () => {
@@ -158,8 +172,8 @@ describe("tabbableTasks", () => {
       a: { repoId: "one", compareId: "cmp1" },
       b: { repoId: "two", compareId: "cmp1" },
     };
-    const oneLeft = tabbableTasks([repo("one", "active"), repo("two", "removed")], siblings);
-    expect(oneLeft).toEqual(new Set([NEW_TASK_TAB, "a", "compare:cmp1"]));
+    const oneLeft = tabbableTasks([repo("one", "active"), repo("two", "removed")], siblings, []);
+    expect(kept(oneLeft)).toEqual([...SINGLE_TABS, "a", "compare:cmp1"]);
   });
 
   it("drops the compare tab once every sibling of the group has left", () => {
@@ -167,8 +181,8 @@ describe("tabbableTasks", () => {
       a: { repoId: "one", compareId: "cmp1" },
       b: { repoId: "two", compareId: "cmp1" },
     };
-    const noneLeft = tabbableTasks([repo("one", "removed"), repo("two", "removed")], siblings);
-    expect(noneLeft).toEqual(new Set([NEW_TASK_TAB]));
+    const noneLeft = tabbableTasks([repo("one", "removed"), repo("two", "removed")], siblings, []);
+    expect(kept(noneLeft)).toEqual([...SINGLE_TABS]);
   });
 });
 
@@ -232,7 +246,7 @@ describe("readTabs", () => {
       testCommand: null,
       pathPresent: true,
     };
-    const pruned = tabsReducer(stored, { type: "prune", keep: tabbableTasks([repo], tasks) });
+    const pruned = tabsReducer(stored, { type: "prune", keep: tabbableTasks([repo], tasks, []) });
     expect(pruned).toEqual({ open: ["t1"], active: "t1" });
   });
 

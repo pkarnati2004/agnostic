@@ -1,6 +1,15 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type AgnosticPaths, type RunRecord, RunRecordSchema, runDir } from "@agnostic/core";
+import {
+  type AgnosticPaths,
+  describeIssues,
+  errorMessage,
+  type RunRecord,
+  RunRecordSchema,
+  readTextFile,
+  runDir,
+} from "@agnostic/core";
+import { DaemonError } from "./error.js";
 
 /** `<runs>/<id>/`: the run directory for a home run, beside the worktree for a repo run. */
 export async function writeRunFiles(
@@ -33,4 +42,46 @@ export async function recordStopped(paths: AgnosticPaths, taskId: string): Promi
     endedAt: new Date().toISOString(),
   };
   await writeRunFiles(paths, taskId, stopped, null);
+}
+
+/** Null when there is no run.json, which is an --attach run; a file that does not parse throws. */
+export async function readRunRecord(
+  paths: AgnosticPaths,
+  taskId: string,
+): Promise<RunRecord | null> {
+  const file = join(runDir(paths, taskId), "run.json");
+  const text = await readTextFile(file);
+  if (text === null) {
+    return null;
+  }
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (cause) {
+    throw recordInvalid(file, errorMessage(cause), cause);
+  }
+  const parsed = RunRecordSchema.safeParse(json);
+  if (!parsed.success) {
+    throw recordInvalid(file, describeIssues(parsed.error), parsed.error);
+  }
+  return parsed.data;
+}
+
+export function readResult(paths: AgnosticPaths, taskId: string): Promise<string | null> {
+  return readTextFile(join(runDir(paths, taskId), "result.md"));
+}
+
+export function resultExists(paths: AgnosticPaths, taskId: string): Promise<boolean> {
+  return stat(join(runDir(paths, taskId), "result.md")).then(
+    (stats) => stats.isFile(),
+    () => false,
+  );
+}
+
+function recordInvalid(file: string, detail: string, cause: unknown): DaemonError {
+  return new DaemonError(`${file} is not a run record: ${detail}`, {
+    code: "run-record-invalid",
+    hint: "The file was changed outside agn; `agn task delete` removes the run and its directory.",
+    cause,
+  });
 }

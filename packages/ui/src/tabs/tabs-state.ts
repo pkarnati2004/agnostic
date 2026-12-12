@@ -8,8 +8,8 @@ export type TabsAction =
   | { type: "open"; taskId: string }
   | { type: "close"; taskId: string }
   | { type: "activate"; taskId: string }
-  /** The tasks still worth a tab; every other open tab closes as an ordinary close would. */
-  | { type: "prune"; keep: ReadonlySet<string> }
+  /** Whether a tab is still worth keeping; every other open tab closes as an ordinary close would. */
+  | { type: "prune"; keep: (tabId: string) => boolean }
   /** The tab after the active one in strip order, wrapping; nothing to do with one tab or none. */
   | { type: "next" };
 
@@ -24,6 +24,14 @@ const COMPARE_TAB = "compare:";
  */
 export const NEW_TASK_TAB = "new-task";
 
+/** The other single tabs: one New bot form, one Schedules table, one Memory reader. */
+export const NEW_BOT_TAB = "new-bot";
+export const SCHEDULES_TAB = "schedules";
+export const MEMORY_TAB = "memory";
+
+/** A bot's tab is named for the bot, since its file name is its id. */
+const BOT_TAB = "bot:";
+
 export function compareTabId(compareId: string): string {
   return `${COMPARE_TAB}${compareId}`;
 }
@@ -34,6 +42,18 @@ export function compareIdOf(tabId: string | null): string | null {
   }
   const compareId = tabId.slice(COMPARE_TAB.length);
   return compareId === "" ? null : compareId;
+}
+
+export function botTabId(name: string): string {
+  return `${BOT_TAB}${name}`;
+}
+
+export function botNameOf(tabId: string | null): string | null {
+  if (tabId === null || !tabId.startsWith(BOT_TAB)) {
+    return null;
+  }
+  const name = tabId.slice(BOT_TAB.length);
+  return name === "" ? null : name;
 }
 
 export const NO_TABS: TabsState = { open: [], active: null };
@@ -49,7 +69,7 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
     case "close":
       return without(state, (id) => id !== action.taskId);
     case "prune":
-      return without(state, (id) => action.keep.has(id));
+      return without(state, action.keep);
     case "next":
       return { ...state, active: nextTab(state) };
   }
@@ -69,12 +89,14 @@ function nextTab(state: TabsState): string | null {
  * Compare view of any group those tasks still name. Removing a repo deletes its tasks' worktrees
  * (ADR 034), so their tabs have nothing left to show; closing a repo deletes nothing, so its tabs
  * stay. A repo the page was never given was removed before it loaded, since `GET /repos?all=1`
- * lists the closed ones.
+ * lists the closed ones. A bot's tab stays while `GET /bots` lists the bot; `bots` is null until
+ * that list first answers, and every bot tab stays until it does.
  */
 export function tabbableTasks(
   repos: RepoListRow[],
   tasks: Record<string, Pick<Task, "repoId" | "compareId">>,
-): ReadonlySet<string> {
+  bots: readonly string[] | null,
+): (tabId: string) => boolean {
   const drawn = new Set(repos.filter((repo) => repo.status !== "removed").map((repo) => repo.id));
   const kept = Object.entries(tasks).filter(([, task]) => drawn.has(task.repoId));
   const ids = kept.map(([id]) => id);
@@ -82,8 +104,16 @@ export function tabbableTasks(
     .map(([, task]) => task.compareId)
     .filter((compareId) => compareId !== null)
     .map(compareTabId);
-  // The composer belongs to no repo and no task, so nothing a prune reads can close it.
-  return new Set([NEW_TASK_TAB, ...ids, ...compares]);
+  // The single tabs belong to no repo and no task, so nothing a prune reads can close them.
+  const keep = new Set([NEW_TASK_TAB, NEW_BOT_TAB, SCHEDULES_TAB, MEMORY_TAB, ...ids, ...compares]);
+  const listed = bots === null ? null : new Set(bots);
+  return (tabId) => {
+    const name = botNameOf(tabId);
+    if (name === null) {
+      return keep.has(tabId);
+    }
+    return listed === null || listed.has(name);
+  };
 }
 
 /** Whatever goes, the tab to its right takes over, then the one to its left, then nothing. */

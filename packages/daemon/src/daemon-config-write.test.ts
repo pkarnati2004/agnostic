@@ -40,6 +40,7 @@ describe("writeDaemonConfig", () => {
       catalogStaleDays: 7,
       specFirst: false,
       memory: { path: null },
+      notifications: { queue: false },
     });
   });
 

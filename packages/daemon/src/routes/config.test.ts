@@ -39,6 +39,7 @@ it("answers the whole config and the path of the file it came from", async () =>
     appearance: { theme: "rosewood", mode: "system" },
     terminal: { font: null, size: 13 },
     memory: { path: null },
+    notifications: { queue: false },
   });
 });
 
@@ -143,6 +144,43 @@ it("refuses a relative memory path, and a null removes the key and keeps every o
   const file = await readFile(daemon.paths.config, "utf8");
   expect(file).not.toContain("memory");
   expect(file).toContain("editor: cursor");
+});
+
+it("writes the queue notification switch when on and removes the key when it goes off", async () => {
+  await writeFile(daemon.paths.config, "editor: cursor\n");
+  const before = (await read(await daemon.request("/config"))).config;
+  expect(before.notifications).toEqual({ queue: false });
+
+  const on = await patch('{"notifications":{"queue":true}}');
+  expect(on.status).toBe(200);
+  expect((await read(on)).config).toMatchObject({ notifications: { queue: true } });
+  expect(await readFile(daemon.paths.config, "utf8")).toContain("notifications:\n  queue: true\n");
+  expect((await read(await daemon.request("/config"))).config.notifications).toEqual({
+    queue: true,
+  });
+
+  const off = await patch('{"notifications":{"queue":false}}');
+  expect((await read(off)).config.notifications).toEqual({ queue: false });
+  const file = await readFile(daemon.paths.config, "utf8");
+  expect(file).not.toContain("notifications");
+  expect(file).toContain("editor: cursor");
+});
+
+it("leaves the file as it was for an empty notifications patch", async () => {
+  await writeFile(daemon.paths.config, "editor: cursor\nnotifications:\n  queue: true\n");
+  const first = await patch('{"notifications":{}}');
+  expect(first.status).toBe(200);
+  expect((await read(first)).config.notifications).toEqual({ queue: true });
+  const once = await readFile(daemon.paths.config, "utf8");
+  expect(once).toContain("notifications:\n  queue: true\n");
+  await patch('{"notifications":{}}');
+  expect(await readFile(daemon.paths.config, "utf8")).toBe(once);
+});
+
+it("refuses a notification key nothing reads", async () => {
+  const response = await patch('{"notifications":{"done":true}}');
+  expect(response.status).toBe(400);
+  expect(((await response.json()) as ApiErrorBody).error.code).toBe("request-invalid");
 });
 
 it("refuses the request without the token", async () => {

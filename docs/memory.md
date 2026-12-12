@@ -44,3 +44,5 @@ The folder is plain Markdown. To use it on more than one machine, make it a git 
 ## Finding the folder
 
 `agn memory path` prints the folder agn uses. When none is set it exits 1 and says to run `agn memory init`. Running `agn memory init <other path>` switches to another folder and prints the one it replaced.
+
+The workspace's Memory tab lists and reads the folder's files; see [Memory](workspace.md#memory). It lists `.md` files only, skips dot-named folders such as `.obsidian` and `.git` and any `node_modules`, does not follow a linked folder, and shows files up to 1 MiB.

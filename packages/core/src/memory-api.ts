@@ -9,3 +9,22 @@ export type MemoryInitRequest = z.infer<typeof MemoryInitRequestSchema>;
 
 /** `previous` is the path config held before this call, so the CLI can say what it replaced. */
 export type MemoryInitResponse = MemoryInitResult & { previous: string | null };
+
+/** Which part of the folder a file is in; `root` is a file at the top level. */
+export type MemoryFolder = "inbox" | "projects" | "bots" | "skills" | "root";
+
+/** `path` is relative to the folder's root, with `/` separators. */
+export type MemoryFile = { path: string; folder: MemoryFolder; size: number; modifiedAt: string };
+
+/** Every Markdown file, inbox first, then projects, bots, skills and root; by path within each. */
+export type MemoryFilesResponse = { root: string; files: MemoryFile[] };
+
+export type MemoryFileResponse = {
+  root: string;
+  path: string;
+  text: string;
+  size: number;
+  modifiedAt: string;
+};
+
+export const MemoryFileQuerySchema = z.strictObject({ path: z.string().min(1) });

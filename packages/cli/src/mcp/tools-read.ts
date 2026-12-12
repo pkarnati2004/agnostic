@@ -95,7 +95,18 @@ const profiles: McpTool<Record<string, never>> = {
   },
 };
 
-export const readTools: McpTool<unknown>[] = [status, task, recommend, usage, profiles];
+const queue: McpTool<Record<string, never>> = {
+  name: "agn_queue",
+  description:
+    "Lists what needs the user, oldest first. Each row has a `kind`: `question` is a task waiting for an answer in its own session, `blocked` is an unattended bot run that stopped on a tool it was refused (`needed` names the tools), and `result` is a finished bot run nobody has read (`failure` says how a failed one ended, `hasResult` whether it left a result.md). Takes no arguments.",
+  schema: z.strictObject({}),
+  readOnly: true,
+  async run(ctx) {
+    return await (await ctx.client()).queue();
+  },
+};
+
+export const readTools: McpTool<unknown>[] = [status, task, recommend, usage, profiles, queue];
 
 /** `repo` may be an id prefix, which the daemon resolved for the task list; this is the row it found. */
 function named(repos: RepoListRow[], repoId: string): RepoListRow[] {

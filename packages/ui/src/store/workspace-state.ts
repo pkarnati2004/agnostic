@@ -21,6 +21,12 @@ export type WorkspaceState = {
   cursor: number;
   loaded: boolean;
   usageStamp: UsageStamp;
+  /** Moves whenever the queue may have changed; `useQueue` reads `GET /queue` again when it does. */
+  queueStamp: number;
+  /** Moves whenever a bot's open runs may have changed; `useBots` reads `GET /bots` again. */
+  botsStamp: number;
+  /** Moves whenever a schedule may have changed; `useSchedules` reads `GET /schedules` again. */
+  scheduleStamp: number;
   connection: ConnectionState;
 };
 
@@ -36,6 +42,9 @@ export const EMPTY_WORKSPACE: WorkspaceState = {
   cursor: 0,
   loaded: false,
   usageStamp: { plans: 0, byTask: {} },
+  queueStamp: 0,
+  botsStamp: 0,
+  scheduleStamp: 0,
   connection: "connecting",
 };
 
@@ -44,6 +53,36 @@ export const REFETCH_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
   "task.cleaned",
   "task.adopted",
   "task.handoff",
+]);
+
+/**
+ * Kinds that can put a row in the queue or take one out: a status change, a read mark, a task
+ * made or deleted, and a repo closed or opened again, since the queue lists active repos only.
+ */
+const QUEUE_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
+  "task.created",
+  "task.status",
+  "task.read",
+  "task.deleted",
+  "repo.updated",
+]);
+
+/** Every schedule kind: each one changes a row's state, its last run or its next one. */
+const SCHEDULE_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
+  "schedule.created",
+  "schedule.paused",
+  "schedule.resumed",
+  "schedule.removed",
+  "schedule.fired",
+  "schedule.skipped",
+  "schedule.missed",
+]);
+
+/** Kinds that start or end a run, which is what a bot row's `openRuns` counts. */
+const BOTS_KINDS: ReadonlySet<EventKind> = new Set<EventKind>([
+  "task.created",
+  "task.status",
+  "task.deleted",
 ]);
 
 export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
@@ -55,13 +94,28 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
         cursor: action.cursor,
         loaded: true,
         usageStamp: { plans: 0, byTask: {} },
+        // A new snapshot may follow a gap in the feed, so the queue is read again with it.
+        queueStamp: state.queueStamp + 1,
+        botsStamp: state.botsStamp + 1,
+        scheduleStamp: state.scheduleStamp + 1,
         connection: state.connection,
       };
     case "task":
       return { ...state, tasks: { ...state.tasks, [action.task.id]: listed(state, action.task) } };
-    case "event":
+    case "event": {
+      const { event } = action;
+      // An event at or behind the cursor was applied before, so its reads have already run.
+      const fresh = event.id > state.cursor;
+      const next = applied(state, event);
       // Replay is idempotent, so the cursor advances whether or not the event changed anything.
-      return { ...applied(state, action.event), cursor: action.event.id };
+      return {
+        ...next,
+        queueStamp: next.queueStamp + (fresh && QUEUE_KINDS.has(event.kind) ? 1 : 0),
+        botsStamp: next.botsStamp + (fresh && BOTS_KINDS.has(event.kind) ? 1 : 0),
+        scheduleStamp: next.scheduleStamp + (fresh && SCHEDULE_KINDS.has(event.kind) ? 1 : 0),
+        cursor: event.id,
+      };
+    }
     case "connection":
       return { ...state, connection: action.state };
   }

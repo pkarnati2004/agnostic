@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { type Schedule, ScheduleSchema, TriggerSchema, WeekdaySchema } from "./schedule.js";
+import { AddScheduleRequestSchema } from "./schedule-api.js";
 import {
   DEFAULT_GAP_MS,
   DEFAULT_QUIET_MS,
   formatTrigger,
-  type Schedule,
-  ScheduleSchema,
   type Trigger,
-  TriggerSchema,
-  WeekdaySchema,
-} from "./schedule.js";
-import { AddScheduleRequestSchema } from "./schedule-api.js";
+} from "./schedule-trigger.js";
 
 const ALL_DAYS = [...WeekdaySchema.options];
 const daily: Trigger = { kind: "daily", time: "08:30", weekdays: ALL_DAYS };

@@ -24,6 +24,7 @@ const CONFIG: MachineConfig = {
   catalogStaleDays: 7,
   specFirst: false,
   memory: { path: null },
+  notifications: { queue: false },
 };
 
 const ANSWER: ConfigResponse = { config: CONFIG, file: "/Users/you/.agnostic/config.yaml" };
@@ -56,6 +57,11 @@ function open(patchConfig = vi.fn(() => Promise.resolve(ANSWER))) {
         health={null}
         connection="live"
         profiles={[]}
+        repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
+        section={null}
         onConfig={(config) => void announced.push(config)}
       />
     </TooltipProvider>,
@@ -136,6 +142,16 @@ it("keeps the open section while the query matches it, and opens the first match
   type("Search settings", "theme");
   expect(panel().querySelector("h3")?.textContent).toBe("Appearance");
   expect(panel().textContent).not.toContain("Shortcuts");
+  unmount();
+});
+
+it("finds Tasks and worktrees from a search for notifications, and asks for the switch", async () => {
+  const { patchConfig, unmount } = open();
+  await settled();
+  type("Search settings", "notifications");
+  expect(panel().querySelector("h3")?.textContent).toBe("Tasks and worktrees");
+  click(find(panel(), '[aria-label="Notify in the Mac app"]'));
+  expect(patchConfig).toHaveBeenCalledWith({ notifications: { queue: true } });
   unmount();
 });
 
@@ -223,6 +239,11 @@ it("shows what the daemon said under each section that asked it for a detection"
         health={null}
         connection="live"
         profiles={[]}
+        repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
+        section={null}
         onConfig={vi.fn()}
       />
     </TooltipProvider>,
@@ -233,4 +254,44 @@ it("shows what the daemon said under each section that asked it for a detection"
     expect(panel().textContent).toContain("tmux is not installed");
   }
   unmount();
+});
+
+it("opens at the section it is given, and at each new one on the next open", async () => {
+  const listConnections = vi.fn(() =>
+    Promise.resolve({ connections: [], file: "/Users/you/.agnostic/mcp.yaml" }),
+  );
+  const client = stubClient({
+    config: () => Promise.resolve(ANSWER),
+    listConnections,
+  });
+  const root = createAppearanceRoot(document.documentElement, MEDIA, localStorage);
+  const dialog = (section: "connections" | "memory" | null, isOpen: boolean) => (
+    <TooltipProvider>
+      <SettingsDialog
+        open={isOpen}
+        onOpenChange={vi.fn()}
+        section={section}
+        client={client}
+        root={root}
+        health={null}
+        connection="live"
+        profiles={[]}
+        repos={[]}
+        bots={null}
+        botsError={null}
+        onBotsChanged={vi.fn()}
+        onConfig={vi.fn()}
+      />
+    </TooltipProvider>
+  );
+  const view = render(dialog("connections", true));
+  await settled();
+  expect(panel().querySelector("h3")?.textContent).toBe("Connections");
+  expect(listConnections).toHaveBeenCalledTimes(1);
+  view.update(dialog(null, false));
+  view.update(dialog("memory", true));
+  await settled();
+  expect(panel().querySelector("h3")?.textContent).toBe("Memory");
+  expect(panel().textContent).toContain("Not set");
+  view.unmount();
 });

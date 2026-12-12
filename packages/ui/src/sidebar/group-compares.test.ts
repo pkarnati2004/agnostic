@@ -86,10 +86,9 @@ describe("a compare group", () => {
     expect(ids(group?.history)).toEqual(["cmp1"]);
   });
 
-  it("leaves a waiting sibling in Needs you on its own", () => {
+  it("keeps a waiting sibling inside its compare row", () => {
     const waiting = [sibling("sib-a", 20, { status: "waiting" }), sibling("sib-b", 30)];
     const groups = groupTasks([PETAL], waiting);
-    expect(groups.needsYou.map((one) => one.id)).toEqual(["sib-a"]);
     expect(ids(groups.repos[0]?.rows)).toEqual(["cmp1"]);
   });
 

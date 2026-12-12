@@ -1,10 +1,7 @@
 import {
-  isDirectory,
   RunTaskRequestSchema,
-  type Task,
   TaskListQuerySchema,
   type TaskListResponse,
-  type TaskListRow,
   type TaskResponse,
 } from "@agnostic/core";
 import { Hono } from "hono";
@@ -13,6 +10,8 @@ import { requestInvalid } from "../error.js";
 import { assertNotHome } from "../home-repo.js";
 import { resolveRepoId, resolveTaskId } from "../resolve-id.js";
 import { startTask } from "../start-task.js";
+import { taskListRow } from "../task-list-row.js";
+import { queueRoutes } from "./queue.js";
 import { taskActionRoutes } from "./task-actions.js";
 
 export function taskRoutes(ctx: DaemonContext): Hono {
@@ -41,7 +40,8 @@ export function taskRoutes(ctx: DaemonContext): Hono {
       const body: TaskResponse = { task: await ctx.lifecycle.reconcile(task) };
       return c.json(body);
     })
-    .route("/", taskActionRoutes(ctx));
+    .route("/", taskActionRoutes(ctx))
+    .route("/", queueRoutes(ctx));
 }
 
 /** Newest first, over one repo or all of them; the ledger's own order is what the list shows. */
@@ -64,14 +64,5 @@ async function listed(
     const cursor = ctx.ledger.events.latestId();
     return { tasks: ctx.ledger.tasks.list(filter), cursor };
   });
-  return { tasks: await Promise.all(snapshot.tasks.map(row)), cursor: snapshot.cursor };
-}
-
-/**
- * Whether the worktree the task ran in is on disk, checked outside the transaction so the stats do
- * not hold the database. A folder or adopted task never had one, so it is never present.
- */
-async function row(task: Task): Promise<TaskListRow> {
-  const worktreePresent = task.worktreePath !== null && (await isDirectory(task.worktreePath));
-  return { ...task, worktreePresent };
+  return { tasks: await Promise.all(snapshot.tasks.map(taskListRow)), cursor: snapshot.cursor };
 }

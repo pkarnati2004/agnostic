@@ -14,6 +14,8 @@ const REPO: RepoListRow = {
   pathPresent: true,
 };
 
+const BOT_ROWS = ["new-bot", "schedules", "memory", "connections"];
+
 function handlers(): PaletteHandlers {
   return {
     newTask: vi.fn(),
@@ -31,21 +33,26 @@ function handlers(): PaletteHandlers {
     settings: vi.fn(),
     addRepo: vi.fn(),
     sync: vi.fn(),
+    newBot: vi.fn(),
+    openBot: vi.fn(),
+    schedules: vi.fn(),
+    memory: vi.fn(),
+    connections: vi.fn(),
   };
 }
 
 function ids(ctx: Partial<PaletteContext>, on: PaletteHandlers = handlers()): string[] {
-  const full = { query: "", activeTask: null, repo: REPO, uncommitted: null, ...ctx };
+  const full = { query: "", activeTask: null, repo: REPO, uncommitted: null, bots: [], ...ctx };
   return paletteCommands(full, on).map((command) => command.id);
 }
 
 describe("paletteCommands", () => {
   it("offers the page's own commands when no task is in front", () => {
-    expect(ids({})).toEqual(["new-task", "cost", "settings", "add-repo", "sync"]);
+    expect(ids({})).toEqual(["new-task", "cost", "settings", ...BOT_ROWS, "add-repo", "sync"]);
   });
 
   it("drops Sync when the page knows of no repo", () => {
-    expect(ids({ repo: null })).toEqual(["new-task", "cost", "settings", "add-repo"]);
+    expect(ids({ repo: null })).toEqual(["new-task", "cost", "settings", ...BOT_ROWS, "add-repo"]);
   });
 
   it("offers Stop and not Resume for a running task", () => {
@@ -58,6 +65,7 @@ describe("paletteCommands", () => {
       "update",
       "cost",
       "settings",
+      ...BOT_ROWS,
       "add-repo",
       "sync",
     ]);
@@ -75,6 +83,7 @@ describe("paletteCommands", () => {
       "delete",
       "cost",
       "settings",
+      ...BOT_ROWS,
       "add-repo",
       "sync",
     ]);
@@ -91,6 +100,7 @@ describe("paletteCommands", () => {
       "delete",
       "cost",
       "settings",
+      ...BOT_ROWS,
       "add-repo",
       "sync",
     ]);
@@ -100,7 +110,16 @@ describe("paletteCommands", () => {
     const rows = ids({
       activeTask: taskRow({ status: "stopped", worktreePresent: false, branch: null }),
     });
-    expect(rows).toEqual(["new-task", "resume", "delete", "cost", "settings", "add-repo", "sync"]);
+    expect(rows).toEqual([
+      "new-task",
+      "resume",
+      "delete",
+      "cost",
+      "settings",
+      ...BOT_ROWS,
+      "add-repo",
+      "sync",
+    ]);
   });
 
   it("keeps Hand off for a folder task and for an adopted one, which had no worktree", () => {
@@ -111,6 +130,7 @@ describe("paletteCommands", () => {
       "handoff",
       "cost",
       "settings",
+      ...BOT_ROWS,
       "add-repo",
       "sync",
     ]);
@@ -149,7 +169,7 @@ describe("paletteCommands", () => {
     expect(ids({ query: "   " })).not.toContain("run");
     expect(ids({ query: "add invite links", repo: null })).not.toContain("run");
     const rows = paletteCommands(
-      { query: "add invite links", activeTask: null, repo: REPO, uncommitted: null },
+      { query: "add invite links", activeTask: null, repo: REPO, uncommitted: null, bots: [] },
       handlers(),
     );
     expect(rows.map((row) => row.label)).toContain("Run: add invite links");
@@ -161,7 +181,7 @@ describe("paletteCommands", () => {
     const on = handlers();
     const task = taskRow({ id: "task9", status: "waiting" });
     const rows = paletteCommands(
-      { query: "port it", activeTask: task, repo: REPO, uncommitted: 2 },
+      { query: "port it", activeTask: task, repo: REPO, uncommitted: 2, bots: [] },
       on,
     );
     for (const row of rows) {
@@ -186,7 +206,7 @@ describe("paletteCommands", () => {
   it("puts every row in a group, with the icon its own button carries", () => {
     const task = taskRow({ title: "Add the invite links", status: "running" });
     const rows = paletteCommands(
-      { query: "port the parser", activeTask: task, repo: REPO, uncommitted: 2 },
+      { query: "port the parser", activeTask: task, repo: REPO, uncommitted: 2, bots: [] },
       handlers(),
     );
     expect(rows.every((row) => row.icon !== null)).toBe(true);
@@ -205,7 +225,7 @@ describe("paletteCommands", () => {
   it("names the task in the label, which is what the filter reads", () => {
     const task = taskRow({ title: "Add the invite links", status: "running" });
     const labels = paletteCommands(
-      { query: "", activeTask: task, repo: REPO, uncommitted: 2 },
+      { query: "", activeTask: task, repo: REPO, uncommitted: 2, bots: [] },
       handlers(),
     ).map((row) => row.label);
     expect(labels).toContain("Stop Add the invite links");
@@ -219,7 +239,7 @@ describe("paletteCommands", () => {
 
 describe("the palette's Archive and Delete rows", () => {
   function row(ctx: Partial<PaletteContext>, id: string) {
-    const full = { query: "", activeTask: null, repo: REPO, uncommitted: null, ...ctx };
+    const full = { query: "", activeTask: null, repo: REPO, uncommitted: null, bots: [], ...ctx };
     return paletteCommands(full, handlers()).find((command) => command.id === id);
   }
 
@@ -253,6 +273,7 @@ describe("the palette's Archive and Delete rows", () => {
       activeTask: taskRow({ status: "done" }),
       repo: REPO,
       uncommitted: null,
+      bots: [],
     };
     const rows = paletteCommands(full, on);
     rows.find((command) => command.id === "archive")?.run();

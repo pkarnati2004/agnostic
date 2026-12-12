@@ -1,4 +1,4 @@
-import type { Trigger, Weekday } from "./schedule.js";
+import type { Trigger, Weekday } from "./schedule-trigger.js";
 
 // `Date.getDay()` order: Sunday is 0.
 const BY_DAY: readonly Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];

@@ -1,5 +1,8 @@
 import type { HandoffTaskRequest, PickCompareResponse, Task } from "@agnostic/core";
+import { useState } from "react";
+import type { NoticeHost } from "../store/task-notices";
 import type { Workspace } from "../store/use-workspace";
+import { type ResumeNotice, resumeNotice } from "../tabs/resume-notice";
 import { NEW_TASK_TAB, type TabsAction } from "../tabs/tabs-state";
 
 /** The actions the page itself makes, rather than a panel or a row: each one needs the tab strip
@@ -19,11 +22,14 @@ export function useTaskActions(
     dispatchTabs({ type: "open", taskId: child.id });
     return true;
   };
-  // The run answered with the row, so the task is in the store before its event arrives. The
-  // composer has done its job once the task exists, so its tab gives way to the task's own.
-  const started = (task: Task) => {
+  // The run answered with the row, so the task is in the store before its event arrives.
+  const ran = (task: Task) => {
     put(task);
     dispatchTabs({ type: "open", taskId: task.id });
+  };
+  // The composer has done its job once the task exists, so its tab gives way to the task's own.
+  const started = (task: Task) => {
+    ran(task);
     dispatchTabs({ type: "close", taskId: NEW_TASK_TAB });
   };
   // The Compare view holds the response: it says what was cleaned, which no row of the store carries.
@@ -40,5 +46,14 @@ export function useTaskActions(
       { taskId, action: "stop", host: "header" },
       async (api) => (await api.stopTask(taskId)).task,
     );
-  return { handoff, started, pick, stop };
+  const [resumed, setResumed] = useState<ResumeNotice | null>(null);
+  // What was said is the response's, not the row's, so the tab hears it from the call that resumed.
+  const resume = async (taskId: string, host: NoticeHost): Promise<void> => {
+    await act({ taskId, action: "resume", host }, async (api) => {
+      const response = await api.resumeTask(taskId);
+      setResumed({ taskId, notice: resumeNotice(response) });
+      return response.task;
+    });
+  };
+  return { handoff, started, ran, pick, stop, resume, resumed };
 }

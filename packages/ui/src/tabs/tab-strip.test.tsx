@@ -3,8 +3,9 @@ import type { TaskListRow, TaskStatus } from "@agnostic/core";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../components/tooltip";
 import { click, find, render } from "../test/render";
-import { type TabItem, TabStrip } from "./tab-strip";
-import { NEW_TASK_TAB } from "./tabs-state";
+import type { TabItem } from "./tab-items";
+import { TabStrip } from "./tab-strip";
+import { MEMORY_TAB, NEW_BOT_TAB, NEW_TASK_TAB, SCHEDULES_TAB } from "./tabs-state";
 
 function task(id: string, title: string, status: TaskStatus = "running"): TaskListRow {
   return {
@@ -154,6 +155,35 @@ describe("the composer's tab", () => {
     click(find(container, '[aria-label="Close New task"]'));
 
     expect(onClose).toHaveBeenCalledWith(NEW_TASK_TAB);
+    unmount();
+  });
+});
+
+describe("the bot tabs", () => {
+  it("draws a bot tab with the bot mark and its name, and the single tabs with their titles", () => {
+    const { container, unmount } = strip({
+      tabs: [
+        { kind: "bot", id: "bot:daily", name: "daily" },
+        { kind: "new-bot", id: NEW_BOT_TAB },
+        { kind: "schedules", id: SCHEDULES_TAB },
+        { kind: "memory", id: MEMORY_TAB },
+      ],
+      activeId: "bot:daily",
+    });
+    expect(tabAt(container, 0).textContent).toBe("daily");
+    expect(tabAt(container, 0).querySelector("svg")?.getAttribute("class")).toContain("lucide-bot");
+    expect(tabAt(container, 1).textContent).toBe("New bot");
+    expect(tabAt(container, 1).querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-plus",
+    );
+    expect(tabAt(container, 2).textContent).toBe("Schedules");
+    expect(tabAt(container, 2).querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-calendar-clock",
+    );
+    expect(tabAt(container, 3).textContent).toBe("Memory");
+    expect(tabAt(container, 3).querySelector("svg")?.getAttribute("class")).toContain(
+      "lucide-book-open",
+    );
     unmount();
   });
 });

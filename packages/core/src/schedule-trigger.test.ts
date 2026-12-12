@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GAP_MS, DEFAULT_QUIET_MS, WeekdaySchema } from "./schedule.js";
-import { parseDuration, parseTriggerFlags, type TriggerFlags } from "./schedule-trigger.js";
+import { WeekdaySchema } from "./schedule.js";
+import {
+  DEFAULT_GAP_MS,
+  DEFAULT_QUIET_MS,
+  parseDuration,
+  parseTriggerFlags,
+  type TriggerFlags,
+} from "./schedule-trigger.js";
 
 function refusal(flags: TriggerFlags) {
   try {

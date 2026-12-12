@@ -44,7 +44,6 @@ function task(id: string, status: TaskStatus): TaskListRow {
 }
 
 const GROUPS: SidebarGroups = {
-  needsYou: [],
   repos: [
     {
       repo: REPO,
@@ -62,6 +61,7 @@ function sidebar(onSelect: (id: string) => void = vi.fn()) {
     <TooltipProvider>
       <WithRowActions>
         <Sidebar
+          queue={[]}
           groups={GROUPS}
           repos={[REPO]}
           selectedId={null}
@@ -79,6 +79,9 @@ function sidebar(onSelect: (id: string) => void = vi.fn()) {
           repoNotices={{}}
           onToggle={vi.fn()}
           onSettings={vi.fn()}
+          bots={[]}
+          botsError={null}
+          schedules={[]}
         />
       </WithRowActions>
     </TooltipProvider>,
@@ -160,6 +163,7 @@ describe("HistorySection", () => {
       <TooltipProvider>
         <WithRowActions>
           <Sidebar
+            queue={[]}
             groups={{ ...GROUPS, repos: [...GROUPS.repos] }}
             repos={[REPO]}
             onAddRepo={vi.fn()}
@@ -177,6 +181,9 @@ describe("HistorySection", () => {
             onNewTask={vi.fn()}
             onToggle={vi.fn()}
             onSettings={vi.fn()}
+            bots={[]}
+            botsError={null}
+            schedules={[]}
           />
         </WithRowActions>
       </TooltipProvider>,
@@ -198,13 +205,13 @@ describe("HistorySection", () => {
       },
     };
     const groups: SidebarGroups = {
-      needsYou: [],
       repos: [{ repo: REPO, rows: [], history: [compareRow] }],
     };
     const { container, unmount } = render(
       <TooltipProvider>
         <WithRowActions>
           <Sidebar
+            queue={[]}
             groups={groups}
             repos={[REPO]}
             selectedId={null}
@@ -222,6 +229,9 @@ describe("HistorySection", () => {
             repoNotices={{}}
             onToggle={vi.fn()}
             onSettings={vi.fn()}
+            bots={[]}
+            botsError={null}
+            schedules={[]}
           />
         </WithRowActions>
       </TooltipProvider>,
@@ -240,6 +250,7 @@ describe("HistorySection", () => {
       <TooltipProvider>
         <WithRowActions>
           <Sidebar
+            queue={[]}
             groups={GROUPS}
             repos={[REPO]}
             onAddRepo={vi.fn()}
@@ -257,6 +268,9 @@ describe("HistorySection", () => {
             onNewTask={vi.fn()}
             onToggle={vi.fn()}
             onSettings={vi.fn()}
+            bots={[]}
+            botsError={null}
+            schedules={[]}
           />
         </WithRowActions>
       </TooltipProvider>,

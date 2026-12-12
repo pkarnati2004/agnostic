@@ -5,6 +5,13 @@ import { profileParts } from "../profile/profile-parts";
 /** The second line of a sidebar row: what it says, whether it is an id, and in what colour. */
 export type RowLine = { text: string; mono: boolean; tone: "muted" | "queued" | "failed" };
 
+/** The colour class each tone draws in, for every row that has a second line. */
+export const ROW_LINE_TONE: Record<RowLine["tone"], string> = {
+  muted: "text-muted-foreground",
+  queued: "text-[var(--status-queued)]",
+  failed: "text-[var(--status-failed)]",
+};
+
 /**
  * The row's second line. A live task shows the branch it is on; a queued one what agn is doing
  * before the agent starts; a finished one the branch and how it ended. A folder task has no branch

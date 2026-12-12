@@ -87,8 +87,24 @@ describe("serveMcp", () => {
     });
     expect(String(messages[0]?.result?.instructions)).toContain("agn_run");
     expect(messages[1]?.result).toEqual({});
-    expect(messages[2]?.result?.tools).toHaveLength(9);
+    expect(messages[2]?.result?.tools).toHaveLength(10);
     expect(mcp.out).toEqual([]);
+  });
+
+  it("lists agn_queue as read-only, refuses an argument and answers the daemon's queue", async () => {
+    const queue = { rows: [], cursor: 7 };
+    const mcp = server({ queue: () => Promise.resolve(queue) });
+    mcp.send(request(1, "tools/list"));
+    mcp.send(request(2, "tools/call", { name: "agn_queue", arguments: { kind: "x" } }));
+    mcp.send(request(3, "tools/call", { name: "agn_queue", arguments: {} }));
+    const byId = new Map((await mcp.finish()).map((message) => [message.id, message]));
+    const listed = byId.get(1)?.result?.tools as { name: string; annotations?: unknown }[];
+    expect(listed.find((tool) => tool.name === "agn_queue")?.annotations).toEqual({
+      readOnlyHint: true,
+    });
+    expect(byId.get(2)?.error?.code).toBe(-32602);
+    const content = byId.get(3)?.result?.content as { text: string }[];
+    expect(JSON.parse(content[0]?.text ?? "")).toEqual(queue);
   });
 
   it("skips a blank line and ignores a response it never asked for", async () => {

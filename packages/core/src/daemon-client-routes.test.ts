@@ -210,4 +210,13 @@ describe("createDaemonClient's routes", () => {
       JSON.stringify({ name: "linear", url: "https://mcp.linear.app/mcp" }),
     );
   });
+
+  it("reads the queue and one run's result, and posts a read mark with no body", async () => {
+    const { client, calls } = stubClient();
+    await client.queue();
+    await client.runResult("t 1");
+    await client.markRead("t1");
+    expect(lines(calls)).toEqual(["GET /queue", "GET /tasks/t%201/result", "POST /tasks/t1/read"]);
+    expect(calls[2]?.body).toBeNull();
+  });
 });
