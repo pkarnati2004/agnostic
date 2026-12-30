@@ -46,9 +46,6 @@ export function botDetail(bot: BotRow): string[] {
   const fields: [string, string][] = [
     ["profile", bot.profile],
     ["connections", connectionsCell(bot)],
-    ...(bot.connections.length === 0
-      ? []
-      : [["delivery", "not delivered until secrets land"] as [string, string]]),
     ["repos", repos(bot)],
     ["maxRunning", String(limits.maxRunning)],
     ["permissionMode", limits.permissionMode],

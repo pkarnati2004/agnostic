@@ -7,6 +7,7 @@ export type AgnosticPaths = {
   authToken: string;
   config: string;
   mcp: string;
+  secrets: string;
   worktrees: string;
   runs: string;
   logs: string;
@@ -31,6 +32,8 @@ export function agnosticPaths(home: string = agnosticHome()): AgnosticPaths {
     config: join(home, "config.yaml"),
     // The MCP servers the user added for the machine; the daemon is the only writer.
     mcp: join(home, "mcp.yaml"),
+    // The 0700 directory for file-backed secrets when not using the macOS Keychain.
+    secrets: join(home, "secrets"),
     worktrees: join(home, "worktrees"),
     // One directory per bot run: its result, its run record, and the cwd of a run with no repo.
     runs: join(home, "runs"),

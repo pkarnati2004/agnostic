@@ -2,6 +2,7 @@
 import type { HarnessId } from "@agnostic/core";
 import { claudeHeadlessRun } from "./claude-code/headless-run.js";
 import { codexHeadlessRun } from "./codex/headless-run.js";
+import { codexMcpServerArgs } from "./codex-mcp-args.js";
 import { codexWorktreeTrustArgs } from "./codex-worktree-trust.js";
 import { parseClaudePlan, parseCodexPlan } from "./detect-plan.js";
 import { RegistryError } from "./error.js";
@@ -47,6 +48,7 @@ const full: HarnessDefinition[] = [
     limitSource: "statusline",
     worktreeTrust: null,
     mcp: { file: ".mcp.json", scope: "repo", syntax: "mcp-json" },
+    mcpRun: { kind: "config-flag", flag: "--mcp-config", syntax: "mcp-json" },
     workflowFiles: { agentsDir: ".claude/agents", commandsDir: ".claude/commands" },
     headlessDetect: {
       kind: "flag",
@@ -79,6 +81,7 @@ const full: HarnessDefinition[] = [
     limitSource: "rollout",
     worktreeTrust: { args: codexWorktreeTrustArgs },
     mcp: { file: ".codex/config.toml", scope: "user", syntax: "codex-toml" },
+    mcpRun: { kind: "config-args", args: codexMcpServerArgs },
     workflowFiles: null,
     headlessDetect: { kind: "subcommand", name: "exec" },
     tier: 1,
@@ -107,6 +110,7 @@ const full: HarnessDefinition[] = [
     limitSource: null,
     worktreeTrust: null,
     mcp: null,
+    mcpRun: null,
     workflowFiles: null,
     headlessDetect: { kind: "flag", flags: ["-p", "--print"], beforeSeparator: false },
     tier: 1,
@@ -133,6 +137,7 @@ const full: HarnessDefinition[] = [
     limitSource: null,
     worktreeTrust: null,
     mcp: { file: "opencode.json", scope: "repo", syntax: "opencode-json" },
+    mcpRun: null,
     workflowFiles: null,
     headlessDetect: { kind: "subcommand", name: "run" },
     tier: 1,
@@ -203,6 +208,7 @@ function openHarness(binary: string): HarnessDefinition {
     limitSource: null,
     worktreeTrust: null,
     mcp: null,
+    mcpRun: null,
     workflowFiles: null,
     headlessDetect: null,
     tier: 2,

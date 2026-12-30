@@ -29,6 +29,7 @@ import { resultCommand } from "./commands/result.js";
 import { resumeCommand } from "./commands/resume.js";
 import { runCommand } from "./commands/run.js";
 import { scheduleCommand } from "./commands/schedule.js";
+import { secretCommand } from "./commands/secret.js";
 import { statusCommand } from "./commands/status.js";
 import { stopCommand } from "./commands/stop.js";
 import { syncCommand } from "./commands/sync.js";
@@ -96,6 +97,7 @@ export function createProgram(ctx: CliContext, version: string): Command {
     catalogCommand(ctx),
     mcpCommand(ctx, version),
     connectCommand(ctx),
+    secretCommand(ctx),
     uiCommand(ctx),
   ]) {
     program.addCommand(command);

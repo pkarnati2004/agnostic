@@ -163,9 +163,9 @@ While the service is installed:
 - The daemon writes to `~/.agnostic/logs/agnd.log`, as it does when started from a terminal.
 
 The unit file carries four variables from the shell you installed from: `PATH`, `HOME`, `LANG`
-and `AGNOSTIC_HOME`. It carries no provider key, so agents that read a key from the environment
-do not get one from the service's daemon, and `agn doctor` reports those keys as not set. Run
-`agn daemon install` again after you change `PATH`.
+and `AGNOSTIC_HOME`. It carries no provider key; store provider keys with `agn secret set NAME` so
+both a terminal daemon and the service daemon receive them (see [Connections and secrets](connections.md)).
+Run `agn daemon install` again after you change `PATH`.
 
 The unit file also records the path of the `node` binary you installed with. Version managers
 such as nvm and fnm keep each Node version at its own path, so run `agn daemon install` again
@@ -233,6 +233,7 @@ agn open <task> --editor zed     # this once, in Zed
 | `catalog_stale_days` | How many days old the benchmark catalog may be before the workspace says so above the terminal, 1 to 365. Defaults to 7. |
 | `spec_first` | What the New task tab's "Write the spec first" toggle starts as. Defaults to `false`. |
 | `notifications` | `queue`: when `true`, the Mac app posts a notification when something joins the queue (see [bots.md](bots.md#what-needs-you)). Defaults to `false`. |
+| `secrets` | `store`: `keychain` or `file`. Absent means the login Keychain on macOS and `~/.agnostic/secrets/` (mode `0600`) elsewhere; see [Connections and secrets](connections.md). |
 | `budget` | `daily_usd` and `weekly_usd`, a ceiling in dollars over what agn priced in the calendar day and the Monday-based week: API-key and credits runs, and a run whose billing agn could not determine. Subscription and local runs never count. A cost the agent wrote itself (Pi, OMP, OpenCode, fx) is kept, because the provider billed it, and it counts toward the budget. At 80% `agn run`, the New task tab and the usage bar warn; at 100% a run or handoff onto an API-key or credits profile is refused unless you pass `--ignore-budget`. Resume is never refused. |
 
 ```yaml

@@ -26,11 +26,13 @@ export type PrepareInput = {
 
 export type CleanInput = { task: Task; repo: Repo; deleteBranch: boolean };
 
-/** env is the whole child environment: the daemon merges the scrubbed parent env and its own. */
+/** env is the non-secret child environment; secretEnv reaches the pane without touching argv. */
 export type LaunchCommand = {
   command: string;
   args: string[];
   env: Record<string, string>;
+  /** Values delivered via tmux `update-environment` + client env so they never appear in `ps`. */
+  secretEnv?: Record<string, string>;
   promptAfterStart: string | null;
 };
 

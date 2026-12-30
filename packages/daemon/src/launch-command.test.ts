@@ -1,7 +1,10 @@
 import type { Profile, Task } from "@agnostic/core";
 import { RegistryError } from "@agnostic/registry";
-import { describe, expect, it } from "vitest";
-import { resumeLaunchCommand } from "./launch-command.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { addConnection } from "./connections.js";
+import { freshLaunchCommand, resumeLaunchCommand } from "./launch-command.js";
+import { fixtureCatalog, fixtureDetection } from "./test-detection.js";
+import { recommendContext } from "./test-recommend-context.js";
 
 const task: Task = {
   id: "t3n9v2wxyz",
@@ -44,72 +47,126 @@ function profile(overrides: Partial<Profile> = {}): Profile {
   };
 }
 
-const ENV = { PATH: "/opt/bin" };
+let cleanup: (() => Promise<void>) | null = null;
+
+afterEach(async () => {
+  await cleanup?.();
+  cleanup = null;
+});
+
+async function fixture(secrets: Record<string, string> = {}) {
+  const built = await recommendContext(fixtureDetection(), await fixtureCatalog());
+  cleanup = built.close;
+  const store = await built.ctx.secretStore();
+  for (const [k, v] of Object.entries(secrets)) {
+    await store.set(k, v);
+  }
+  const boundTask: Task = { ...task, repoId: built.repo.id };
+  return { ctx: built.ctx, repo: built.repo, task: boundTask };
+}
 
 describe("resumeLaunchCommand", () => {
-  it("is null when the task never captured a session id, so the caller composes a fresh prompt", () => {
-    const noSession = { ...task, session: { ...task.session, sessionId: null } } as Task;
-    expect(resumeLaunchCommand(noSession, profile(), ENV)).toBeNull();
+  it("is null when the task never captured a session id, so the caller composes a fresh prompt", async () => {
+    const { ctx, repo, task: t } = await fixture();
+    const noSession = { ...t, session: { ...t.session, sessionId: null } } as Task;
+    expect(await resumeLaunchCommand(ctx, repo, noSession, profile())).toBeNull();
   });
 
-  it("hands the session id back to a harness that supports native resume", () => {
-    const command = resumeLaunchCommand(task, profile(), ENV);
+  it("hands the session id back to a harness that supports native resume", async () => {
+    const { ctx, repo, task: t } = await fixture({ ANTHROPIC_API_KEY: "stored-secret" });
+    const command = await resumeLaunchCommand(ctx, repo, t, profile());
     expect(command).toEqual({
       command: "claude",
       args: ["--resume", "sess-42"],
-      // The resumed session reports its hooks under the same task as the launch it continues.
-      env: { ...ENV, AGN_TASK_ID: task.id },
+      env: { PATH: "/opt/bin", AGN_TASK_ID: t.id },
+      secretEnv: { ANTHROPIC_API_KEY: "stored-secret" },
       promptAfterStart: null,
     });
   });
 
-  it("falls back to fresh when the harness has no resume route at all", () => {
-    // Cursor's hooks report no resumable id, so its registry row carries `resume: null`.
-    const session = { ...task.session, harness: "cursor-agent" as const };
-    const cursor = { ...task, session } as Task;
+  it("falls back to fresh when the harness has no resume route at all", async () => {
+    const { ctx, repo, task: t } = await fixture();
+    const session = { ...t.session, harness: "cursor-agent" as const };
+    const cursor = { ...t, session } as Task;
     const cursorProfile = profile({ id: "cursor-agent:default:native", harness: "cursor-agent" });
-    expect(resumeLaunchCommand(cursor, cursorProfile, ENV)).toBe(null);
+    expect(await resumeLaunchCommand(ctx, repo, cursor, cursorProfile)).toBe(null);
   });
 
-  it("falls back to fresh when the recorded route cannot resume by id (Codex on local)", () => {
-    const codex = { ...task, session: { ...task.session, harness: "codex" as const } } as Task;
+  it("falls back to fresh when the recorded route cannot resume by id (Codex on local)", async () => {
+    const { ctx, repo, task: t } = await fixture();
+    const codex = { ...t, session: { ...t.session, harness: "codex" as const } } as Task;
     const local = profile({ id: "codex:default:local", harness: "codex", route: "local" });
-    expect(resumeLaunchCommand(codex, local, ENV)).toBeNull();
+    expect(await resumeLaunchCommand(ctx, repo, codex, local)).toBeNull();
   });
 
-  it("falls back to fresh when the recorded session id cannot be passed to a harness", () => {
-    const invalid = { ...task, session: { ...task.session, sessionId: "-not-a-real-id" } } as Task;
-    expect(resumeLaunchCommand(invalid, profile(), ENV)).toBeNull();
+  it("falls back to fresh when the recorded session id cannot be passed to a harness", async () => {
+    const { ctx, repo, task: t } = await fixture();
+    const invalid = { ...t, session: { ...t.session, sessionId: "-not-a-real-id" } } as Task;
+    expect(await resumeLaunchCommand(ctx, repo, invalid, profile())).toBeNull();
   });
 
-  it("lets a provider-key-missing failure propagate instead of falling back", () => {
+  it("lets a provider-key-missing failure propagate instead of falling back", async () => {
+    const { ctx, repo, task: t } = await fixture();
     const gateway = profile({
       id: "claude-code:default:anthropic-gateway",
       route: "anthropic-gateway",
     });
-    expect(() => resumeLaunchCommand(task, gateway, ENV)).toThrowError(
+    await expect(resumeLaunchCommand(ctx, repo, t, gateway)).rejects.toThrowError(
       expect.objectContaining({ code: "provider-key-missing" }),
     );
   });
 
-  it("lets any other registry refusal propagate too", () => {
-    // route-unsupported is not in the fallback set: a profile the daemon should never have built.
+  it("lets any other registry refusal propagate too", async () => {
+    const { ctx, repo, task: t } = await fixture();
     const unsupported = profile({ id: "claude-code:default:local", route: "local" });
-    expect(() => resumeLaunchCommand(task, unsupported, ENV)).toThrowError(
+    await expect(resumeLaunchCommand(ctx, repo, t, unsupported)).rejects.toThrowError(
       expect.objectContaining({ code: "route-unsupported" }),
     );
   });
 
-  it("is a RegistryError in every propagating case", () => {
+  it("is a RegistryError in every propagating case", async () => {
+    const { ctx, repo, task: t } = await fixture();
     const gateway = profile({
       id: "claude-code:default:anthropic-gateway",
       route: "anthropic-gateway",
     });
-    try {
-      resumeLaunchCommand(task, gateway, ENV);
-      throw new Error("expected resumeLaunchCommand to throw");
-    } catch (cause) {
-      expect(cause).toBeInstanceOf(RegistryError);
-    }
+    await expect(resumeLaunchCommand(ctx, repo, t, gateway)).rejects.toBeInstanceOf(RegistryError);
+  });
+
+  it("delivers allowed connections and their secrets on freshLaunchCommand without leaking values", async () => {
+    const {
+      ctx,
+      repo,
+      task: t,
+    } = await fixture({
+      LINEAR_API_KEY: "lin-secret-val",
+      OTHER_SECRET: "should-not-leak",
+    });
+    await addConnection(ctx, {
+      name: "linear",
+      url: "https://mcp.linear.app/mcp",
+      headers: { Authorization: "$LINEAR_API_KEY" },
+      repos: [repo.id],
+    });
+    await addConnection(ctx, {
+      name: "other",
+      url: "https://other.example/mcp",
+      headers: { Authorization: "$OTHER_SECRET" },
+      repos: [],
+    });
+
+    const claudeCmd = await freshLaunchCommand(ctx, repo, t, profile());
+    const flagIndex = claudeCmd.args.indexOf("--mcp-config");
+    expect(flagIndex).toBeGreaterThanOrEqual(0);
+    expect(claudeCmd.args[flagIndex + 1]).toContain(`agn-${t.id}.mcp.json`);
+    expect(claudeCmd.secretEnv).toEqual({ LINEAR_API_KEY: "lin-secret-val" });
+    expect(claudeCmd.env.LINEAR_API_KEY).toBeUndefined();
+    expect(claudeCmd.args.join(" ")).not.toContain("lin-secret-val");
+
+    const codexProfile = profile({ id: "codex:default:native", harness: "codex" });
+    const codexCmd = await freshLaunchCommand(ctx, repo, t, codexProfile);
+    expect(codexCmd.args.some((a) => a.includes("mcp_servers.linear.url"))).toBe(true);
+    expect(codexCmd.args.join(" ")).not.toContain("lin-secret-val");
+    expect(codexCmd.secretEnv).toEqual({ LINEAR_API_KEY: "lin-secret-val" });
   });
 });

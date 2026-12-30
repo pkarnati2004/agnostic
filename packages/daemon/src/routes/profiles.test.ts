@@ -61,11 +61,13 @@ describe("POST /doctor", () => {
     expect(doctor.keys).toContainEqual({
       name: "OPENROUTER_API_KEY",
       set: true,
+      source: "environment",
       usedBy: ["pi", "opencode"],
     });
     expect(doctor.keys).toContainEqual({
       name: "GEMINI_API_KEY",
       set: false,
+      source: null,
       usedBy: ["gemini"],
     });
     expect(JSON.stringify(doctor)).not.toContain("or-secret");

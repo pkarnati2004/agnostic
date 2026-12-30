@@ -11,6 +11,7 @@ import {
   PlansSchema,
   ProfileIdSchema,
   readYamlFile,
+  SecretStoreKindSchema,
   TerminalFontSchema,
   TerminalSizeSchema,
   ThemeIdSchema,
@@ -50,6 +51,11 @@ const NotificationsFileSchema = z.strictObject({
   queue: z.boolean().optional(),
 });
 
+// Where agn stores secrets: keychain on macOS by default, 0600 files elsewhere.
+const SecretsFileSchema = z.strictObject({
+  store: SecretStoreKindSchema.optional(),
+});
+
 // Strict: a misspelled key must be an error, not a port silently back at the default.
 const DaemonConfigFileSchema = z.strictObject({
   port: z.number().int().min(1).max(65535).optional(),
@@ -65,6 +71,7 @@ const DaemonConfigFileSchema = z.strictObject({
   spec_first: z.boolean().optional(),
   memory: MemoryFileSchema.optional(),
   notifications: NotificationsFileSchema.optional(),
+  secrets: SecretsFileSchema.optional(),
 });
 
 /** Where agn installs Claude Code's status-line command, and so which sessions it captures. */
@@ -116,5 +123,6 @@ export async function readDaemonConfig(paths: AgnosticPaths): Promise<MachineCon
     memory: { path: file?.memory?.path ?? null },
     // Absent means off: a notification is something the user turns on.
     notifications: { queue: file?.notifications?.queue ?? false },
+    secrets: { store: file?.secrets?.store ?? null },
   };
 }

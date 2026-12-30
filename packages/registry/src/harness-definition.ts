@@ -1,5 +1,7 @@
 import type {
   LimitSource,
+  McpServer,
+  McpSyntax,
   McpTargetFile,
   PermissionMode,
   Plan,
@@ -107,6 +109,11 @@ export type HeadlessRun = {
   parse: (stdout: string) => HeadlessRunOutput;
 };
 
+/** How agn delivers machine-level connections to a single run without touching the repo. */
+export type McpRunDelivery =
+  | { kind: "config-flag"; flag: string; syntax: McpSyntax }
+  | { kind: "config-args"; args: (server: McpServer) => string[] };
+
 export type HarnessDefinition = HarnessIdentity & {
   binary: string;
   /** Other executable names that mean the same harness; any of them on PATH counts as installed. */
@@ -138,6 +145,8 @@ export type HarnessDefinition = HarnessIdentity & {
   worktreeTrust: WorktreeTrust | null;
   /** The file this harness reads MCP servers from; null for one that reads none. */
   mcp: Omit<McpTargetFile, "harness"> | null;
+  /** How agn passes per-run connections from `~/.agnostic/mcp.yaml`; null when unavailable. */
+  mcpRun: McpRunDelivery | null;
   /** Where this harness reads the files a workflow compiles to; null for one that reads none. */
   workflowFiles: Omit<WorkflowTarget, "harness"> | null;
   headlessDetect: HeadlessDetect | null;

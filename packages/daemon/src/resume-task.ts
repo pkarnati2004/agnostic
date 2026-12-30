@@ -67,7 +67,7 @@ export async function resumeTask(
   // its hook config from this directory as it starts. A live session never gets here.
   await ensureSynced(ctx, repo, cwd);
   await ensureHooks(ctx, profile.harness, cwd);
-  const native = await nativeResume(ctx, task, profile);
+  const native = await nativeResume(ctx, repo, task, profile);
   const branch = prepared?.branch ?? task.branch;
   const turn = opts.turn ?? null;
   const command =
@@ -100,6 +100,7 @@ export async function resumeTask(
  */
 async function nativeResume(
   ctx: DaemonContext,
+  repo: Repo,
   task: Task,
   profile: Profile,
 ): Promise<LaunchCommand | null> {
@@ -115,7 +116,7 @@ async function nativeResume(
     });
     return null;
   }
-  return resumeLaunchCommand(task, profile, ctx.env);
+  return await resumeLaunchCommand(ctx, repo, task, profile);
 }
 
 /** A live session that the ledger had already written off; nothing about it is re-recorded. */

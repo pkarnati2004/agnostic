@@ -16,6 +16,8 @@ import type { CatalogStore } from "./catalog-store.js";
 import { readDaemonConfig } from "./daemon-config.js";
 import type { Detection } from "./detection-cache.js";
 import { limitCapture } from "./limit-capture.js";
+import { providerEnv } from "./provider-env.js";
+import type { SecretStore } from "./secret-store.js";
 
 /**
  * The real thing, in the environment `agnd` was started from: `detectHarnesses` already asks each
@@ -28,14 +30,17 @@ export function realDetect(
   home: string,
   paths: AgnosticPaths,
   store: CatalogStore,
+  secretStore?: () => Promise<SecretStore>,
 ): () => Promise<Detection> {
   return async () => {
     const { plans, hooks } = await readDaemonConfig(paths);
     // Read per run rather than captured: an update lands in the middle of a daemon's life.
     const { catalog } = store.current();
-    const statuses = await detectHarnesses({ env, home, models: catalog.models });
+    const effectiveEnv =
+      secretStore === undefined ? env : await providerEnv(env, await secretStore());
+    const statuses = await detectHarnesses({ env: effectiveEnv, home, models: catalog.models });
     const servers = await detectLocalServers();
-    const scope = { home: env.HOME ?? home, env, paths, config: hooks };
+    const scope = { home: effectiveEnv.HOME ?? home, env: effectiveEnv, paths, config: hooks };
     return {
       harnesses: await Promise.all(
         statuses.map(async (status) => ({
@@ -45,17 +50,17 @@ export function realDetect(
       ),
       profiles: enumerateProfiles({
         statuses,
-        env,
+        env: effectiveEnv,
         servers,
         models: catalog.models,
         entitlements: catalog.entitlements,
         catalogPlans: catalog.plans,
         configPlans: plans,
       }),
-      tools: await detectTools({ env, home }),
+      tools: await detectTools({ env: effectiveEnv, home }),
       servers,
       detectedAt: new Date().toISOString(),
-      pathVar: env.PATH ?? "",
+      pathVar: effectiveEnv.PATH ?? "",
     };
   };
 }

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LaunchCommand, LaunchRequest, RunResult } from "@agnostic/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { launchSession, newSessionArgs, paneDiedHook } from "./launch.js";
+import { ensureUpdateEnvironment, launchSession, newSessionArgs, paneDiedHook } from "./launch.js";
 import { createTestTmux, type TestTmux, waitFor } from "./test-tmux.js";
 import { hasSession, paneDead, panePid, type TmuxClient } from "./tmux-client.js";
 
@@ -91,10 +91,30 @@ describe("newSessionArgs", () => {
     ]);
   });
 
-  it("passes one -e per environment entry", async () => {
-    const req = await request({ env: { PATH: "/usr/bin", AGN_TEST: "1" } });
-    expect(newSessionArgs("agn-x", req)).toContain("PATH=/usr/bin");
-    expect(newSessionArgs("agn-x", req)).toContain("AGN_TEST=1");
+  it("passes one -e per environment entry and never puts secretEnv on argv", async () => {
+    const req = await request({
+      env: { PATH: "/usr/bin", AGN_TEST: "1" },
+      secretEnv: { LINEAR_API_KEY: "secret-never-on-argv" },
+    });
+    const args = newSessionArgs("agn-x", req);
+    expect(args).toContain("PATH=/usr/bin");
+    expect(args).toContain("AGN_TEST=1");
+    expect(args.join(" ")).not.toContain("secret-never-on-argv");
+    expect(args.join(" ")).not.toContain("LINEAR_API_KEY");
+  });
+
+  it("starts the tmux server and adds only missing variable names to update-environment", async () => {
+    const { client, calls } = recordingClient();
+    await ensureUpdateEnvironment(client, ["LINEAR_API_KEY", "OPENROUTER_API_KEY"]);
+    expect(calls[0]?.args).toEqual(["start-server", ";", "set-option", "-s", "exit-empty", "off"]);
+    expect(calls[1]?.args).toEqual(["show-options", "-gv", "update-environment"]);
+    expect(calls[2]?.args).toEqual(["set-option", "-ga", "update-environment", "LINEAR_API_KEY"]);
+    expect(calls[3]?.args).toEqual([
+      "set-option",
+      "-ga",
+      "update-environment",
+      "OPENROUTER_API_KEY",
+    ]);
   });
 });
 

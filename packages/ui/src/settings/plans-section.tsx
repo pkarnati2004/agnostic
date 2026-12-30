@@ -41,12 +41,13 @@ export function PlansSection({ doctor }: { doctor: DoctorState }) {
       </div>
       <SettingsGroupHeading
         title="API keys"
-        description="Read from the environment agnd was started in. agnostic shows whether a key is set, never its value."
+        description="Read from the secret store or the environment agnd was started in. agnostic shows whether a key is set, never its value."
       />
       <KeysBox keys={report?.keys ?? null} />
       <p className="mt-2.5 text-[12px] text-muted-foreground">
-        Export the variable where agnd starts, then restart it (
-        <span className="type-mono">agn daemon restart</span> from a terminal).
+        Store a key with <span className="type-mono">agn secret set NAME</span>, or export the
+        variable where agnd starts and restart it (
+        <span className="type-mono">agn daemon restart</span>).
       </p>
     </>
   );
@@ -102,7 +103,9 @@ function KeysBox({ keys }: { keys: ApiKeyReport[] | null }) {
             <span className="text-muted-foreground type-meta">{`Used by ${key.usedBy.join(", ")}`}</span>
           </span>
           {key.set ? (
-            <SettingsStatus tone="running">Set in environment</SettingsStatus>
+            <SettingsStatus tone="running">
+              {key.source === "secret" ? "Set (secret)" : "Set in environment"}
+            </SettingsStatus>
           ) : (
             <SettingsStatus tone="absent">Not set</SettingsStatus>
           )}

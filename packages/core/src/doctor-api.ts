@@ -1,9 +1,11 @@
 import { z } from "zod";
+import type { ConnectionRow } from "./connection-api.js";
 import type { ServicePlatform } from "./daemon-service-manager.js";
 import { type Plan, type Plans, PlansSchema, type PlanVendor } from "./plans.js";
 import type { Billing, Profile } from "./profile.js";
 import type { HarnessId } from "./profile-id.js";
 import type { ScheduleRow } from "./schedule-api.js";
+import type { SecretSource, SecretStoreKind } from "./secret.js";
 import type { LimitSource } from "./usage.js";
 
 export type ModelSource = "probe" | "seed" | "none";
@@ -76,7 +78,13 @@ export type ToolReport = {
  * One environment variable a harness row or a gateway row names. `set` is presence and nothing
  * else: the value never leaves the daemon, so no client can print or log a key by accident.
  */
-export type ApiKeyReport = { name: string; set: boolean; usedBy: HarnessId[] };
+export type ApiKeyReport = {
+  name: string;
+  set: boolean;
+  /** Where the value came from: the secret store wins over the environment. */
+  source: SecretSource;
+  usedBy: HarnessId[];
+};
 
 /** `version` is null when `tmux -V` fails; `ok` is 3.3 or newer, or a `next`/`master` build. */
 export type TmuxReport = { version: string | null; ok: boolean };
@@ -150,4 +158,8 @@ export type DoctorResponse = {
   host: HostReport;
   /** Where the memory folder is, and whether it is there. */
   memory: MemoryReport;
+  /** Which secret store the daemon uses on this machine. */
+  secretStore: SecretStoreKind;
+  /** Machine-level MCP connections with secret presence and per-harness delivery support. */
+  connections: ConnectionRow[];
 };

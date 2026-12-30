@@ -4,6 +4,7 @@ import { type Appearance, COLOR_MODES, type TerminalConfig, THEME_IDS } from "./
 import { type EditorId, EditorIdSchema } from "./editor.js";
 import type { Plans } from "./plans.js";
 import { ProfileIdSchema } from "./profile.js";
+import { type SecretStoreKind, SecretStoreKindSchema } from "./secret.js";
 
 export const ThemeIdSchema = z.enum(THEME_IDS);
 export const ColorModeSchema = z.enum(COLOR_MODES);
@@ -42,6 +43,8 @@ export type MachineConfig = {
   memory: { path: string | null };
   /** Whether the Mac app posts a notification when something joins the queue. */
   notifications: { queue: boolean };
+  /** Where secrets are kept; null means keychain on macOS and file elsewhere. */
+  secrets: { store: SecretStoreKind | null };
 };
 
 export type ConfigResponse = { config: MachineConfig; file: string };
@@ -74,6 +77,7 @@ export const ConfigPatchRequestSchema = z.strictObject({
   specFirst: z.boolean().optional(),
   memory: z.strictObject({ path: MemoryPathSchema.nullable().optional() }).optional(),
   notifications: z.strictObject({ queue: z.boolean().optional() }).optional(),
+  secrets: z.strictObject({ store: SecretStoreKindSchema.nullable().optional() }).optional(),
 });
 
 export type ConfigPatchRequest = z.infer<typeof ConfigPatchRequestSchema>;

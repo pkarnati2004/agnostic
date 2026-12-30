@@ -21,6 +21,8 @@ export type Detection = Omit<
   | "service"
   | "host"
   | "memory"
+  | "secretStore"
+  | "connections"
 > & {
   servers: LocalServer[];
 };

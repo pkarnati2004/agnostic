@@ -1,23 +1,32 @@
 import {
   COMMIT_PROMPT_FILE,
+  type Connection,
   commitPrompt,
   composeLaunchPrompt,
+  connectionsFor,
   type LaunchCommand,
   type LaunchPromptInput,
   type Profile,
   type Repo,
   type RepoStateInput,
   readAgText,
+  readConnections,
+  readMcpConfig,
   readTaskNote,
+  referencedSecrets,
   type Task,
   type TaskNoteHandoff,
 } from "@agnostic/core";
 import { AGN_TASK_ID } from "@agnostic/hooks";
-import { launchSpec, RegistryError, resumeSpec } from "@agnostic/registry";
+import { harnessDefinition, launchSpec, RegistryError, resumeSpec } from "@agnostic/registry";
 import type { DaemonContext } from "./app.js";
 import { botPromptInput } from "./bot-prompt.js";
+import { readBot } from "./bots.js";
 import { initialTaskNote } from "./initial-task-note.js";
+import { splitLaunchEnv } from "./launch-secrets.js";
+import { mcpRunConfig } from "./mcp-run-config.js";
 import { memoryPromptInput } from "./memory-prompt.js";
+import { providerEnv } from "./provider-env.js";
 
 const OPEN: Task["status"][] = ["queued", "running", "waiting"];
 const DONE_SHOWN = 5;
@@ -39,20 +48,17 @@ export async function freshLaunchCommand(
   const context = await launchPrompt(ctx, repo, task);
   const prompt = extra === null ? context : `${context}\n## ${extra.heading}\n\n${extra.body}\n`;
   // A profile on the local route is launched against whichever server detection found serving it.
-  const { servers } = await ctx.detection.current();
+  const [{ servers }, effectiveEnv] = await Promise.all([
+    ctx.detection.current(),
+    providerEnv(ctx.env, await ctx.secretStore()),
+  ]);
   const spec = launchSpec(profile, {
     prompt,
-    env: ctx.env,
+    env: effectiveEnv,
     servers,
     worktreePath: agnWorktree(task),
   });
-  return {
-    command: spec.command,
-    args: spec.args,
-    // The task id every hook this session fires carries back.
-    env: { ...ctx.env, ...spec.env, [AGN_TASK_ID]: task.id },
-    promptAfterStart: spec.promptAfterStart,
-  };
+  return await finalizeLaunch(ctx, repo, task, profile, spec);
 }
 
 /**
@@ -60,30 +66,96 @@ export async function freshLaunchCommand(
  * returns with nothing re-prompted. Null means this task has no such route, so the caller composes
  * the context prompt instead.
  */
-export function resumeLaunchCommand(
+export async function resumeLaunchCommand(
+  ctx: DaemonContext,
+  repo: Repo,
   task: Task,
   profile: Profile,
-  env: Record<string, string>,
-): LaunchCommand | null {
+): Promise<LaunchCommand | null> {
   const sessionId = task.session?.sessionId ?? null;
   if (sessionId === null) {
     return null;
   }
+  const effectiveEnv = await providerEnv(ctx.env, await ctx.secretStore());
   try {
-    const spec = resumeSpec(profile, sessionId, env, agnWorktree(task));
-    return {
-      command: spec.command,
-      args: spec.args,
-      // The task id every hook this session fires carries back.
-      env: { ...env, ...spec.env, [AGN_TASK_ID]: task.id },
-      promptAfterStart: null,
-    };
+    const spec = resumeSpec(profile, sessionId, effectiveEnv, agnWorktree(task));
+    return await finalizeLaunch(ctx, repo, task, profile, { ...spec, promptAfterStart: null });
   } catch (cause) {
     if (cause instanceof RegistryError && FALLS_BACK_TO_FRESH.has(cause.code)) {
       return null;
     }
     throw cause;
   }
+}
+
+async function finalizeLaunch(
+  ctx: DaemonContext,
+  repo: Repo,
+  task: Task,
+  profile: Profile,
+  spec: {
+    command: string;
+    args: string[];
+    env: Record<string, string>;
+    promptAfterStart: string | null;
+  },
+): Promise<LaunchCommand> {
+  const allowed = await runConnections(ctx, repo, task);
+  const mcpRun = await mcpRunConfig(ctx, task.id, profile, allowed);
+  const names = await runSecretNames(repo, profile, allowed);
+  const { env, secretEnv } = await splitLaunchEnv(
+    ctx,
+    { ...ctx.env, [AGN_TASK_ID]: task.id },
+    { ...spec.env, ...mcpRun.env },
+    names,
+  );
+  return {
+    command: spec.command,
+    args: [...spec.args, ...mcpRun.args],
+    env,
+    secretEnv,
+    promptAfterStart: spec.promptAfterStart,
+  };
+}
+
+/** Machine-level connections this run may use: repo connections plus the bot's named connections. */
+export async function runConnections(
+  ctx: DaemonContext,
+  repo: Repo,
+  task: Task,
+  botConnections?: string[],
+): Promise<Connection[]> {
+  const all = await readConnections(ctx.paths.mcp);
+  if (all.length === 0) {
+    return [];
+  }
+  const names =
+    botConnections ??
+    (task.origin === "bot" && task.bot !== null ? await botConnectionNames(ctx, task.bot) : []);
+  return connectionsFor(all, { repoId: repo.kind === "home" ? null : repo.id, names });
+}
+
+async function botConnectionNames(ctx: DaemonContext, name: string): Promise<string[]> {
+  try {
+    return (await readBot(ctx, name)).connections;
+  } catch {
+    return [];
+  }
+}
+
+/** `$NAME` references from `.ag/mcp.yaml` and allowed per-run connections for this harness. */
+export async function runSecretNames(
+  repo: Repo,
+  profile: Profile,
+  allowed: Connection[],
+): Promise<string[]> {
+  const def = harnessDefinition(profile.harness);
+  const repoServers =
+    repo.kind === "home" || def.mcp === null
+      ? []
+      : ((await readMcpConfig(repo.path).catch(() => null))?.servers ?? []);
+  const runServers = def.mcpRun === null ? [] : allowed;
+  return referencedSecrets([...repoServers, ...runServers]);
 }
 
 /**

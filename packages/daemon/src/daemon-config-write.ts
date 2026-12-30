@@ -56,6 +56,7 @@ function merge(current: MachineConfig, patch: ConfigPatch): MachineConfig {
     specFirst: patch.specFirst ?? current.specFirst,
     memory: { path: kept(patch.memory?.path, current.memory.path) },
     notifications: { queue: patch.notifications?.queue ?? current.notifications.queue },
+    secrets: { store: kept(patch.secrets?.store, current.secrets.store) },
   };
 }
 
@@ -108,6 +109,9 @@ function serialize(config: MachineConfig): Record<string, unknown> {
   }
   if (config.notifications.queue) {
     file.notifications = { queue: true };
+  }
+  if (config.secrets.store !== null) {
+    file.secrets = { store: config.secrets.store };
   }
   return file;
 }

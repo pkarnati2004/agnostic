@@ -167,7 +167,6 @@ describe("agn bot show", () => {
     expect(test.out).toEqual([
       "profile:           claude-code",
       "connections:       linear (set), github (unknown)",
-      "delivery:          not delivered until secrets land",
       "repos:             all",
       "maxRunning:        2",
       "permissionMode:    default",

@@ -18,6 +18,7 @@ import type { Detection } from "./detection-cache.js";
 import type { EventFeed } from "./event-feed.js";
 import type { Logger } from "./log.js";
 import { createNativeResumeWatch } from "./native-resume-watch.js";
+import { fakeSecretStore } from "./secret-store-fake.js";
 import type { TaskLifecycle } from "./task-lifecycle.js";
 import { fixtureCatalogStore, NO_HOST, NO_SERVICE } from "./test-detection.js";
 import { createWorkspace } from "./test-workspace.js";
@@ -50,6 +51,7 @@ export async function recommendContext(
     status: "active",
   };
   ledger.repos.insert(repo);
+  const secrets = fakeSecretStore();
   const ctx: DaemonContext = {
     ledger,
     paths,
@@ -63,6 +65,7 @@ export async function recommendContext(
     tmuxVersion: () => Promise.resolve({ version: "3.4", ok: true }),
     service: () => Promise.resolve(NO_SERVICE),
     host: () => Promise.resolve(NO_HOST),
+    secretStore: () => Promise.resolve(secrets),
     detectEditors: () => Promise.resolve([]),
     catalog: fixtureCatalogStore(catalog),
     catalogSource: {

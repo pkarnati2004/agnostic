@@ -3,15 +3,18 @@ import {
   type Connection,
   type ConnectionRow,
   ConnectionsFileSchema,
+  type HarnessId,
   looksLikeSecret,
   type McpValue,
   readConnections,
   referencedSecrets,
   writeYamlFile,
 } from "@agnostic/core";
+import { mcpRunTargets } from "@agnostic/registry";
 import { z } from "zod";
 import type { DaemonContext } from "./app.js";
 import { DaemonError, requestInvalid } from "./error.js";
+import type { SecretStore } from "./secret-store.js";
 
 const HEADER =
   "agn connections. Values are literal or $NAME; agn secret set NAME stores the value.";
@@ -20,16 +23,56 @@ const HEADER =
 const OWNER_ONLY = 0o600;
 
 export async function connectionRows(ctx: DaemonContext): Promise<ConnectionRow[]> {
-  return (await readConnections(ctx.paths.mcp)).map(connectionRow);
+  const [connections, store, delivery] = await Promise.all([
+    readConnections(ctx.paths.mcp),
+    ctx.secretStore(),
+    deliveryRows(ctx),
+  ]);
+  return await Promise.all(
+    connections.map((connection) => toConnectionRow(connection, store, ctx.env, delivery)),
+  );
 }
 
-/** No secret store exists yet and no harness takes a per-run server yet, so both lists are bare. */
-export function connectionRow(connection: Connection): ConnectionRow {
-  return {
-    ...connection,
-    secrets: referencedSecrets([connection]).map((name) => ({ name, set: false })),
-    delivery: [],
-  };
+/** Resolves secret presence (store or env) and per-harness delivery support for one connection. */
+export async function connectionRow(
+  ctx: DaemonContext,
+  connection: Connection,
+): Promise<ConnectionRow> {
+  const [store, delivery] = await Promise.all([ctx.secretStore(), deliveryRows(ctx)]);
+  return await toConnectionRow(connection, store, ctx.env, delivery);
+}
+
+async function toConnectionRow(
+  connection: Connection,
+  store: SecretStore,
+  env: Record<string, string>,
+  delivery: ConnectionRow["delivery"],
+): Promise<ConnectionRow> {
+  const secrets = await Promise.all(
+    referencedSecrets([connection]).map(async (name) => ({
+      name,
+      set: (await store.get(name)) !== null || Boolean(env[name]),
+    })),
+  );
+  return { ...connection, secrets, delivery };
+}
+
+async function deliveryRows(ctx: DaemonContext): Promise<ConnectionRow["delivery"]> {
+  const supported = new Set<HarnessId>(mcpRunTargets().map((row) => row.harness));
+  const { harnesses } = await ctx.detection.current();
+  const rows: ConnectionRow["delivery"] = [];
+  const seen = new Set<HarnessId>();
+  for (const harness of supported) {
+    rows.push({ harness, available: true });
+    seen.add(harness);
+  }
+  for (const report of harnesses) {
+    if (report.path !== null && !seen.has(report.harness)) {
+      rows.push({ harness: report.harness, available: false });
+      seen.add(report.harness);
+    }
+  }
+  return rows;
 }
 
 /** Rewrites the whole file, owner-only. */

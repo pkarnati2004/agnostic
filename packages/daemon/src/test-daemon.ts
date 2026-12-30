@@ -22,6 +22,8 @@ import type { Detection } from "./detection-cache.js";
 import { createEventFeed } from "./event-feed.js";
 import { createLogger } from "./log.js";
 import type { WatchFn } from "./schedule-watch.js";
+import type { SecretStore } from "./secret-store.js";
+import { fakeSecretStore } from "./secret-store-fake.js";
 import {
   fixtureCatalog,
   fixtureCatalogPath,
@@ -120,6 +122,8 @@ type TestDaemonOptions = {
   watch?: WatchFn;
   /** Stands in for the awake probe; NO_HOST unless a test counts or shapes the calls. */
   host?: () => Promise<HostReport>;
+  /** In-memory secret store by default so no test touches the real Keychain. */
+  secretStore?: SecretStore;
   /** An existing state directory to open, for a restart test; the test removes it, not close(). */
   stateDir?: string;
 };
@@ -165,6 +169,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
   const { home, userHome, paths, logFile, ledger, launch, log, feed, executor, verdicts, detect } =
     await createParts(opts);
   const repoDirs: string[] = [];
+  const store = opts.secretStore ?? fakeSecretStore();
   let calls = 0;
   let port = 0;
 
@@ -188,6 +193,7 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
       launch === null ? Promise.resolve({ version: "3.4", ok: true }) : readTmuxVersion(launch.env),
     service: () => Promise.resolve(NO_SERVICE),
     host: opts.host ?? (() => Promise.resolve(NO_HOST)),
+    secretStore: () => Promise.resolve(store),
     verdicts,
     home: userHome,
     catalog: createCatalogStore({

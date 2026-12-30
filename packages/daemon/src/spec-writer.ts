@@ -17,6 +17,7 @@ import type { DaemonContext } from "./app.js";
 import { readDaemonConfig } from "./daemon-config.js";
 import { DaemonError } from "./error.js";
 import { repoStateInput } from "./launch-command.js";
+import { providerEnv } from "./provider-env.js";
 import { parseSpecAnswer } from "./spec-parse.js";
 import { titleFromPrompt } from "./task-title.js";
 
@@ -160,16 +161,17 @@ export async function runSpecWriter(
       hint: WRITE_IT_YOURSELF,
     });
   }
+  const env = await providerEnv(ctx.env, await ctx.secretStore());
   const spec = headlessSpec(profile, {
     prompt: composeSpecPrompt({
       prompt: req.prompt,
       intent: req.intent ?? null,
       repoState: await repoStateInput(ctx, repo, null),
     }),
-    env: ctx.env,
+    env,
   });
   const startedAt = Date.now();
-  const parsed = parseSpecAnswer(await ask(ctx, repo, profile, spec, command));
+  const parsed = parseSpecAnswer(await ask(ctx, repo, profile, spec, command, env));
   if (parsed === null) {
     throw failed(repo, spec, `${nameOf(profile)} answered with no spec`);
   }
@@ -193,6 +195,7 @@ async function ask(
   profile: Profile,
   spec: HeadlessSpec,
   command: string,
+  env: Record<string, string>,
 ): Promise<string> {
   const timeoutMs = ctx.specTimeoutMs ?? SPEC_TIMEOUT_MS;
   let result: RunResult;
@@ -200,7 +203,7 @@ async function ask(
     result = await run(command, spec.args, {
       cwd: repo.path,
       // The sentinel task id, so a hook this run fires cannot land on the folder's live task.
-      env: { ...ctx.env, ...spec.env, [AGN_TASK_ID]: SPEC_WRITER_TASK_HEADER },
+      env: { ...env, ...spec.env, [AGN_TASK_ID]: SPEC_WRITER_TASK_HEADER },
       input: spec.input,
       timeoutMs,
     });

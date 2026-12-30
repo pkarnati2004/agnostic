@@ -36,12 +36,12 @@ export function connectionRoutes(ctx: DaemonContext): Hono {
         throw requestInvalid(parsed.error);
       }
       const added = await serial(() => addConnection(ctx, parsed.data));
-      const body: ConnectionResponse = { connection: connectionRow(added) };
+      const body: ConnectionResponse = { connection: await connectionRow(ctx, added) };
       return c.json(body, 201);
     })
     .delete("/connections/:name", async (c) => {
       const removed = await serial(() => removeConnection(ctx, c.req.param("name")));
-      const body: ConnectionResponse = { connection: connectionRow(removed) };
+      const body: ConnectionResponse = { connection: await connectionRow(ctx, removed) };
       return c.json(body);
     });
 }

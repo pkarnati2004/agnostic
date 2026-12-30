@@ -56,6 +56,8 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn catalog show <profile>` / `agn catalog update` | Print the benchmark rows behind a recommendation, or fetch the latest catalog |
 | `agn connect add <name>` | Add an MCP server for the machine's agents: `--url <url>` with `--header KEY=VALUE`, or `--command <cmd>` with `--arg <a>` and `--env KEY=VALUE` (each repeatable). `--repo <r>` (repeatable) or `--all-repos` picks whose tasks get it. Write a credential as `$NAME` in `--env` or `--header`, never as the value and never in the URL |
 | `agn connect list` / `agn connect remove <name>` | List the MCP servers added with `agn connect add`, with their repos and the secrets they reference, or remove one |
+| `agn secret set <NAME>` | Store a single-line secret from stdin (piped, or typed with echo off on a terminal) in the macOS Keychain or `~/.agnostic/secrets/`; see [Connections and secrets](connections.md) |
+| `agn secret list` / `agn secret remove <NAME>` | List known secret names, whether each is set in the store or environment, and where it is used, or remove a stored secret |
 | `agn mcp` | Serve agn's commands to an agent over MCP on stdin and stdout; see [docs/mcp.md](docs/mcp.md) |
 | `agn ui` | Open the workspace in your browser. `--no-open` prints the address instead |
 

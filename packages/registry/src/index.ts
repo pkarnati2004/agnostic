@@ -16,6 +16,7 @@ export type {
   HeadlessRunOutput,
   HookMechanism,
   LoginState,
+  McpRunDelivery,
   ModelProbe,
   PlanSource,
   PromptDelivery,
@@ -47,7 +48,7 @@ export {
   launchSpec,
   resumeSpec,
 } from "./launch.js";
-export { mcpTargets } from "./mcp-targets.js";
+export { mcpRunTargets, mcpTargets } from "./mcp-targets.js";
 export {
   parseClaudeModelList,
   parseCodexModelList,

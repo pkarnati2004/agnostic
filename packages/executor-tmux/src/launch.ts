@@ -37,7 +37,24 @@ export async function launchSession(
   await clearExitFiles(sessionsDir, name);
   const launchId = newId();
   const exitFile = join(sessionsDir, exitFileName(name, launchId));
-  await runMutation(client, newSessionArgs(name, req));
+  const secretEnv = req.command.secretEnv ?? {};
+  const secretNames = Object.keys(secretEnv);
+  if (secretNames.length > 0) {
+    // Start the server with a clean env (no secrets) and hold it open with exit-empty off until
+    // new-session attaches, then copy only this session's secret names via update-environment.
+    await ensureUpdateEnvironment(client, secretNames);
+  }
+  try {
+    await runMutation(
+      client,
+      newSessionArgs(name, req),
+      secretNames.length === 0 ? {} : { env: secretEnv },
+    );
+  } finally {
+    if (secretNames.length > 0) {
+      await client.run(["set-option", "-s", "exit-empty", "on"], { allowFailure: true });
+    }
+  }
   // The pane must survive its process so the hook can read the exit status off it.
   await runMutation(client, ["set-option", "-w", "-t", name, "remain-on-exit", "on"]);
   await runMutation(client, ["set-hook", "-t", name, "pane-died", paneDiedHook(exitFile)]);
@@ -69,6 +86,27 @@ export async function launchSession(
     launchId,
     cwd: req.cwd,
   };
+}
+
+/**
+ * Ensures the tmux server exists (seeded from the clean client env) and lists every secret name in
+ * `update-environment` so `new-session` copies each value from its client env into the session.
+ */
+export async function ensureUpdateEnvironment(client: TmuxClient, names: string[]): Promise<void> {
+  if (names.length === 0) {
+    return;
+  }
+  await runMutation(client, ["start-server", ";", "set-option", "-s", "exit-empty", "off"]);
+  const shown = await client.run(["show-options", "-gv", "update-environment"], {
+    allowFailure: true,
+  });
+  const present = new Set(shown.stdout.trim().split(/\s+/).filter(Boolean));
+  for (const name of names) {
+    if (!present.has(name)) {
+      await runMutation(client, ["set-option", "-ga", "update-environment", name]);
+      present.add(name);
+    }
+  }
 }
 
 /** The command is separate argv tokens: a single string would be wrapped in `$SHELL -c`, and a

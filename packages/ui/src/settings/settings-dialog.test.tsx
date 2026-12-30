@@ -24,6 +24,7 @@ const CONFIG: MachineConfig = {
   catalogStaleDays: 7,
   specFirst: false,
   memory: { path: null },
+  secrets: { store: null },
   notifications: { queue: false },
 };
 

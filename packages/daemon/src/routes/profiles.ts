@@ -1,18 +1,19 @@
 import {
-  type ApiKeyReport,
   DoctorRequestSchema,
   type DoctorResponse,
   type HarnessId,
   type ProfilesResponse,
   parseProfileId,
 } from "@agnostic/core";
-import { apiKeyVars, headlessRunTargets } from "@agnostic/registry";
+import { headlessRunTargets } from "@agnostic/registry";
 import { Hono } from "hono";
 import type { DaemonContext } from "../app.js";
+import { connectionRows } from "../connections.js";
 import { readDaemonConfig } from "../daemon-config.js";
 import { writeDaemonConfig } from "../daemon-config-write.js";
 import { requestInvalid } from "../error.js";
 import { memoryReport } from "../memory-report.js";
+import { apiKeyReports } from "../provider-env.js";
 import { planOptions } from "../real-detect.js";
 import { scheduleRows } from "../schedules.js";
 
@@ -46,6 +47,7 @@ export function profileRoutes(ctx: DaemonContext): Hono {
       // The detection also carries the local servers, which are the daemon's business and not
       // part of the doctor response; the plans are the daemon's own state, not detection's.
       const { servers: _servers, ...detection } = await ctx.detection.refresh();
+      const store = await ctx.secretStore();
       const body: DoctorResponse = {
         ...detection,
         plans,
@@ -53,28 +55,17 @@ export function profileRoutes(ctx: DaemonContext): Hono {
         unattended: headlessRunTargets(),
         named: namedHarnesses(ctx, config.specWriter),
         tmuxConfigStale: await ctx.tmuxConfigStale(),
-        keys: keyReports(ctx.env),
+        keys: await apiKeyReports(ctx.env, store),
         tmux: await ctx.tmuxVersion(),
         schedules: await scheduleRows(ctx),
         service: await ctx.service(),
         host: await ctx.host(),
         memory: await memoryReport(ctx),
+        secretStore: store.kind,
+        connections: await connectionRows(ctx),
       };
       return c.json(body);
     });
-}
-
-/**
- * Presence, never a value: the daemon reads the variable and answers with a boolean, so a key
- * cannot reach a log line, a browser's network tab or a client's state. Which variables there are
- * is registry data, so a harness added next month gets its row by naming its key there.
- */
-function keyReports(env: Record<string, string>): ApiKeyReport[] {
-  return apiKeyVars().map((variable) => ({
-    name: variable.name,
-    set: Boolean(env[variable.name]),
-    usedBy: variable.usedBy,
-  }));
 }
 
 /**

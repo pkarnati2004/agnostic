@@ -1306,6 +1306,31 @@ kill "$CATALOG_PID" 2> /dev/null || true
 # Reaped here so the shell does not announce the kill in the middle of the smoke's output.
 wait "$CATALOG_PID" 2> /dev/null || true
 
+echo "smoke: secrets file store and machine-level connections never leak values"
+SEC_PORT="$("$NODE" -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>process.stdout.write(String(p)))})")"
+SEC_HOME="$(mktemp -d)"
+printf 'port: %s\ncatalog_check: false\nsecrets:\n  store: file\n' "$SEC_PORT" > "$SEC_HOME/config.yaml"
+SEC_STORE_VAL="smoke-store-secret-${RANDOM}${RANDOM}"
+SEC_ENV_VAL="smoke-env-secret-${RANDOM}${RANDOM}"
+agsec() {
+  AGNOSTIC_HOME="$SEC_HOME" HOME="$EARLY_HOME" PATH="$(dirname "$NODE")" OPENROUTER_API_KEY="$SEC_ENV_VAL" \
+    "$NODE" --import tsx --conditions development packages/cli/src/main.ts "$@"
+}
+printf '%s' "$SEC_STORE_VAL" | agsec secret set OPENROUTER_API_KEY | grep -q "^set OPENROUTER_API_KEY (file "
+agsec secret list | grep -q "^OPENROUTER_API_KEY *set "
+test "$(stat -f '%Lp' "$SEC_HOME/secrets/OPENROUTER_API_KEY" 2>/dev/null || stat -c '%a' "$SEC_HOME/secrets/OPENROUTER_API_KEY")" = "600"
+agsec doctor --json > "$WORK/sec-doctor.json"
+grep -q '"name": "OPENROUTER_API_KEY"' "$WORK/sec-doctor.json"
+grep -q '"source": "secret"' "$WORK/sec-doctor.json"
+if grep -qF "$SEC_STORE_VAL" "$WORK/sec-doctor.json"; then echo "smoke: secret leaked into doctor JSON" >&2; exit 1; fi
+agsec connect add smokeconn --command "$NODE" --arg -e --arg 'process.exit(0)' --env TOKEN='$SMOKE_TOKEN' | grep -q "^added smokeconn "
+agsec connect list | grep -q "smokeconn"
+if grep -rnF "$SEC_STORE_VAL" "$SEC_HOME" --exclude-dir=secrets; then echo "smoke: secret leaked under AGNOSTIC_HOME" >&2; exit 1; fi
+agsec secret remove OPENROUTER_API_KEY | grep -q "^removed OPENROUTER_API_KEY$"
+agsec doctor | grep -q 'OPENROUTER_API_KEY .*set (environment)'
+agsec daemon stop > /dev/null
+rm -rf "$SEC_HOME"
+
 echo "smoke: the workspace is built and served at /ui"
 pnpm --filter @agnostic/ui build
 agx daemon start > /dev/null

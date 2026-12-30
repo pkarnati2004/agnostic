@@ -37,6 +37,7 @@ const statusByCode: Record<string, number> = {
   // Nothing was built to serve: the route exists, the files do not.
   "ui-not-built": 404,
   "connection-not-found": 404,
+  "secret-not-found": 404,
   // No `<memory>/bots/<name>.md`: `agn bot add <name>` writes one.
   "bot-not-found": 404,
   "memory-file-not-found": 404,
@@ -76,6 +77,8 @@ const statusByCode: Record<string, number> = {
   "mcp-codex-unwritable": 409,
   // A connection name is the key in mcp.yaml and in each agent's config, so it names one server.
   "connection-exists": 409,
+  // macOS Keychain is locked (e.g. over SSH with no GUI login).
+  "secret-store-locked": 409,
   // A bot file of that name is already there: the user edits it or removes it first.
   "bot-exists": 409,
   "init-source-generated": 409,
@@ -122,6 +125,8 @@ const statusByCode: Record<string, number> = {
   "headless-output-invalid": 502,
   // gh ran and refused: GitHub, not agn, decided. The compare page is still open to the user.
   "gh-failed": 502,
+  // `/usr/bin/security` failed with something other than not-found or locked.
+  "secret-store-failed": 502,
   // git could not be asked - a lock, a timeout, a git that would not run. Nothing was decided and
   // nothing is wrong with the request, so the caller retries.
   "git-unavailable": 503,
@@ -174,6 +179,9 @@ const statusByCode: Record<string, number> = {
   "mcp-target-unreadable": 400,
   // A credential written as a literal would sit in mcp.yaml; it belongs in the store as $NAME.
   "connection-literal-secret": 400,
+  "secret-name-invalid": 400,
+  "secret-name-reserved": 400,
+  "secret-value-invalid": 400,
   "hook-payload-too-large": 413,
   // The workspace shows a memory file whole, up to 1 MiB.
   "memory-file-too-large": 413,

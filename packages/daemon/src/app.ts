@@ -40,6 +40,7 @@ import { profileRoutes } from "./routes/profiles.js";
 import { recommendRoutes } from "./routes/recommend.js";
 import { repoRoutes } from "./routes/repos.js";
 import { scheduleRoutes } from "./routes/schedules.js";
+import { secretRoutes } from "./routes/secrets.js";
 import { specRoutes } from "./routes/spec.js";
 import { syncRoutes } from "./routes/sync.js";
 import { taskRoutes } from "./routes/tasks.js";
@@ -47,6 +48,7 @@ import { uiRoutes } from "./routes/ui.js";
 import { usageRoutes } from "./routes/usage.js";
 import type { WatchFn } from "./schedule-watch.js";
 import type { Scheduler } from "./scheduler.js";
+import type { SecretStore } from "./secret-store.js";
 import type { TaskLifecycle } from "./task-lifecycle.js";
 import { createTerminalSocket, type UpgradeHandler } from "./terminal-socket.js";
 import type { UsageScanner } from "./usage-scan.js";
@@ -81,6 +83,8 @@ export type DaemonDeps = {
   service: () => Promise<ServiceReport>;
   /** Whether the machine can sleep and whether agnd is in a container; read per doctor call. */
   host: () => Promise<HostReport>;
+  /** The active secret store (keychain or 0600 files), read per call so config changes apply. */
+  secretStore: () => Promise<SecretStore>;
   /** The base environment every harness is launched with: the daemon's own, scrubbed. */
   env: Record<string, string>;
   /** The user's home, where the harnesses keep their auth files. */
@@ -150,6 +154,7 @@ export function createApp(deps: DaemonDeps): {
   app.route("/", catalogRoutes(ctx));
   app.route("/", configRoutes(ctx));
   app.route("/", connectionRoutes(ctx));
+  app.route("/", secretRoutes(ctx));
   app.route("/", memoryRoutes(ctx));
   app.route("/", botRoutes(ctx));
   app.route("/", scheduleRoutes(ctx));

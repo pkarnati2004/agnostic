@@ -16,6 +16,8 @@ const PASTE_SETTLE_MS = 100;
 export type TmuxRunOptions = {
   timeoutMs?: number;
   input?: string;
+  /** Laid over the client env for this one tmux invocation (e.g. `secretEnv` into `new-session`). */
+  env?: Record<string, string>;
   /** Return a non-zero exit instead of throwing; a timeout still throws, it is never "gone". */
   allowFailure?: boolean;
 };
@@ -48,6 +50,7 @@ export function createTmuxClient(opts: {
       try {
         return await run("tmux", argv, {
           ...base,
+          env: runOpts.env === undefined ? opts.env : { ...opts.env, ...runOpts.env },
           timeoutMs: runOpts.timeoutMs ?? READ_TIMEOUT_MS,
           ...(runOpts.input === undefined ? {} : { input: runOpts.input }),
         });

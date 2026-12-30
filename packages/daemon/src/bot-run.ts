@@ -14,7 +14,10 @@ import {
 import { AGN_TASK_ID } from "@agnostic/hooks";
 import { type HeadlessRunSpec, headlessRunSpec } from "@agnostic/registry";
 import type { DaemonContext } from "./app.js";
-import { launchPrompt } from "./launch-command.js";
+import { launchPrompt, runConnections, runSecretNames } from "./launch-command.js";
+import { splitLaunchEnv } from "./launch-secrets.js";
+import { mcpRunConfig } from "./mcp-run-config.js";
+import { providerEnv } from "./provider-env.js";
 import { writeRunFiles } from "./run-files.js";
 import { type LaunchOptions, prepareRun } from "./start-task.js";
 import { syncTaskNote } from "./task-note-sync.js";
@@ -62,18 +65,29 @@ async function start(
   opts: UnattendedOptions,
 ): Promise<{ task: Task; done: Promise<void> }> {
   const prepared = await prepareRun(ctx, repo, task, opts.launch);
+  const effectiveEnv = await providerEnv(ctx.env, await ctx.secretStore());
   const spec = headlessRunSpec(opts.launch.profile, {
     prompt: await launchPrompt(ctx, repo, { ...task, branch: prepared.branch }),
-    env: ctx.env,
+    env: effectiveEnv,
     permissionMode: opts.mode,
     worktreePath: prepared.branch === null ? null : task.worktreePath,
   });
+  const allowed = await runConnections(ctx, repo, task, opts.bot.connections);
+  const mcpRun = await mcpRunConfig(ctx, task.id, opts.launch.profile, allowed);
+  const names = await runSecretNames(repo, opts.launch.profile, allowed);
+  const { env, secretEnv } = await splitLaunchEnv(
+    ctx,
+    { ...ctx.env, [AGN_TASK_ID]: task.id },
+    { ...spec.env, ...mcpRun.env },
+    names,
+  );
   const record = runRecord(task, opts.bot);
   await writeRunFiles(ctx.paths, task.id, record, null);
   const spawned: { task: Task | null } = { task: null };
-  const exit = run(await binary(ctx, opts, spec), spec.args, {
+  // Unattended runs spawn directly via execve (no tmux client argv), so env + secretEnv pass via OS env.
+  const exit = run(await binary(ctx, opts, spec), [...spec.args, ...mcpRun.args], {
     cwd: prepared.cwd,
-    env: { ...ctx.env, ...spec.env, [AGN_TASK_ID]: task.id },
+    env: { ...env, ...secretEnv },
     input: spec.input,
     timeoutMs: ctx.botRunTimeoutMs ?? BOT_RUN_TIMEOUT_MS,
     // The harness's exit, the timeout and `agn stop` then end its shell commands and servers too.

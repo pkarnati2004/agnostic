@@ -62,6 +62,7 @@ export * from "./schedule.js";
 export * from "./schedule-api.js";
 export * from "./schedule-next-run.js";
 export * from "./schedule-trigger.js";
+export * from "./secret.js";
 export * from "./spec-api.js";
 export * from "./spec-prompt.js";
 export * from "./sync-api.js";

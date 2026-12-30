@@ -137,9 +137,7 @@ agn has not yet run either one-shot form against a real agent. The flags are the
 
 ## Connections
 
-`connections` names MCP servers you added with `agn connect add`. agn checks each name against `~/.agnostic/mcp.yaml` when a run starts and refuses the run when a name is not there. `agn bot show` marks each name `set` or `unknown`.
-
-agn does not pass the connections to the run yet. `agn bot show` says `delivery: not delivered until secrets land` for a bot that names any.
+`connections` names MCP servers you added with `agn connect add`. agn checks each name against `~/.agnostic/mcp.yaml` when a run starts and refuses the run when a name is not there. `agn bot show` marks each name `set` or `unknown`. See [Connections and secrets](connections.md) for how each harness receives connections and `$NAME` credentials.
 
 ## Budgets and usage
 

@@ -51,14 +51,13 @@ describe("/connections", () => {
     const repo = await daemon.addRepo();
     const remote = await add({ ...LINEAR, repos: [repo.id] });
     expect(remote.status).toBe(201);
-    expect(((await remote.json()) as ConnectionResponse).connection).toEqual({
+    expect(((await remote.json()) as ConnectionResponse).connection).toMatchObject({
       name: "linear",
       kind: "remote",
       url: "https://mcp.linear.app/mcp",
       headers: { Authorization: { kind: "env", name: "LINEAR_API_KEY" } },
       repos: [repo.id],
       secrets: [{ name: "LINEAR_API_KEY", set: false }],
-      delivery: [],
     });
     const stdio = { name: "files", command: "npx", args: ["-y", "files"], env: { T: "$FILES_T" } };
     expect((await add({ ...stdio, repos: "all" })).status).toBe(201);

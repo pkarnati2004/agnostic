@@ -28,6 +28,7 @@ import { createEventFeed, type EventFeed } from "./event-feed.js";
 import { hostReport } from "./host-report.js";
 import { createLogger, type Logger } from "./log.js";
 import { realDetect, realDetectEditors } from "./real-detect.js";
+import { createSecretStore, secretStoreKind } from "./secret-store.js";
 import { serviceDeps, serviceReport } from "./service-lifecycle.js";
 import type { UpgradeHandler } from "./terminal-socket.js";
 import { resolveUiDist } from "./ui-dist.js";
@@ -75,6 +76,14 @@ export async function runDaemon(
     downloaded: paths.catalog,
     log,
   });
+  const secretStore = async () => {
+    const current = await readDaemonConfig(paths);
+    return createSecretStore(secretStoreKind(current.secrets, process.platform), {
+      paths,
+      run,
+      log,
+    });
+  };
   let port = wanted;
   const {
     app,
@@ -93,6 +102,7 @@ export async function runDaemon(
     tmuxVersion: () => readTmuxVersion(env),
     service: () => serviceReport(serviceDeps(home), process.pid),
     host: () => hostReport({ platform: process.platform, env, run }),
+    secretStore,
     env,
     home,
     catalog,
@@ -101,7 +111,7 @@ export async function runDaemon(
     catalogSource: source,
     catalogCheck: config.catalogCheck,
     port: () => port,
-    detect: realDetect(env, home, paths, catalog),
+    detect: realDetect(env, home, paths, catalog, secretStore),
     detectEditors: realDetectEditors(env, home),
   });
 

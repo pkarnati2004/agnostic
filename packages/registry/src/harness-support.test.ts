@@ -31,6 +31,7 @@ function stub(over: Partial<HarnessDefinition>): HarnessDefinition {
     limitSource: null,
     worktreeTrust: null,
     mcp: null,
+    mcpRun: null,
     workflowFiles: null,
     headlessDetect: null,
     tier: 1,

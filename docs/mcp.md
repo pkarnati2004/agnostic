@@ -4,7 +4,7 @@
 
 The server speaks MCP revision 2025-06-18 over the stdio transport. It exposes tools only: no resources, no prompts, no sampling.
 
-The other direction - the MCP servers every agent working on a repo should have - is [`.ag/mcp.yaml`](#servers-for-a-repo-agmcpyaml).
+The other direction - the MCP servers every agent working on a repo should have - is [`.ag/mcp.yaml`](#servers-for-a-repo-agmcpyaml). For machine-level MCP servers shared across repos and bots, and how `$NAME` credentials are stored without touching config files, see [Connections and secrets](connections.md).
 
 ## The tools
 

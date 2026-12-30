@@ -85,6 +85,8 @@ agn handoff <task> --to codex      # stop, write a note, continue with another a
 agn compare "fix the flaky test"   # one prompt on several agents, then pick one
 agn usage                          # today and this week, per plan
 agn mcp                            # agnostic's commands as MCP tools for an agent
+agn connect add linear --url ...   # machine-level MCP server shared across repos and bots
+agn secret set LINEAR_API_KEY      # store a credential in Keychain or 0600 file
 agn daemon install                 # start the daemon at login and after a crash
 ```
 
@@ -107,6 +109,7 @@ Model overrides (Kimi in Claude Code, a local model in Codex, anything through O
 - [Workspace](docs/workspace.md)
 - [Models and providers: OpenRouter, Kimi, local models](docs/models.md)
 - [Project context: `.ag/` and `agn sync`](docs/project-context.md)
+- [Connections and secrets: machine MCP servers and credentials](docs/connections.md)
 - [Memory: a folder of notes every repo task reads](docs/memory.md)
 - [Bots: saved instructions an agent runs on demand](docs/bots.md)
 - [Schedules: bot runs that start on their own](docs/schedules.md)
