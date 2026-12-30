@@ -10,7 +10,7 @@ import type {
   TaskUsageResponse,
 } from "@agnostic/core";
 import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { BotsState } from "./bots/use-bots";
 import { CentreTabs } from "./centre-tabs";
 import { CENTRE_MIN_PX } from "./layout/pane-width";
@@ -25,6 +25,7 @@ import { tabItems } from "./tabs/tab-items";
 import { TabStrip } from "./tabs/tab-strip";
 import { compareIdOf, type TabsAction, type TabsState } from "./tabs/tabs-state";
 import { TaskHeader } from "./task/task-header";
+import type { TaskViewMode } from "./task/task-view-toggle";
 import { UsageBar } from "./usage/usage-bar";
 import type { UsageState } from "./usage/usage-state";
 
@@ -110,6 +111,10 @@ export function Centre(props: CentreProps) {
   // The Compare view is in front, so no terminal is: every one of them stays mounted and hidden.
   const active = compareId !== null || tabs.active === null ? undefined : tasks[tabs.active];
   const repoNames = new Map(props.repos.map((repo) => [repo.id, repo.name]));
+  const [viewModes, setViewModes] = useState<Record<string, TaskViewMode>>({});
+  const setTaskViewMode = (taskId: string, mode: TaskViewMode) => {
+    setViewModes((current) => ({ ...current, [taskId]: mode }));
+  };
 
   return (
     <main
@@ -143,10 +148,12 @@ export function Centre(props: CentreProps) {
           onHandoff={(body) => props.onHandoff(active, body)}
           handoffOpen={props.handoffFor === active.id}
           onHandoffOpenChange={(open) => props.onHandoffFor(open ? active.id : null)}
+          viewMode={viewModes[active.id] ?? "steps"}
+          onViewMode={(mode) => setTaskViewMode(active.id, mode)}
         />
       )}
       <CentreNotices {...props} />
-      <CentreTabs {...props} items={items} />
+      <CentreTabs {...props} items={items} viewModes={viewModes} onViewMode={setTaskViewMode} />
       <UsageBar
         state={props.usage}
         flash={props.flash}

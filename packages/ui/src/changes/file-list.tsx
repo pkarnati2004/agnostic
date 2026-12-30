@@ -5,11 +5,12 @@ import { FileRow } from "./file-row";
 type FileListProps = {
   files: ChangedFile[];
   selected: string | null;
+  viewed?: ReadonlySet<string>;
   onSelect: (path: string) => void;
 };
 
 /** The changed files, at most 40% of the column so the patch under them keeps the rest. */
-export function FileList({ files, selected, onSelect }: FileListProps) {
+export function FileList({ files, selected, viewed, onSelect }: FileListProps) {
   const groups = fileGroups(files);
   const headings = showGroupHeadings(groups);
   return (
@@ -31,6 +32,7 @@ export function FileList({ files, selected, onSelect }: FileListProps) {
               key={file.path}
               file={file}
               selected={file.path === selected}
+              viewed={viewed === undefined ? undefined : viewed.has(file.path)}
               onSelect={onSelect}
             />
           ))}

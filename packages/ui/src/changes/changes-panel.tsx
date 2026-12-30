@@ -8,6 +8,7 @@ import type {
   UpdateTaskResponse,
 } from "@agnostic/core";
 import type { DaemonClient } from "@agnostic/core/browser";
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DiffView } from "../diff/diff-view";
 import { PaneHandle } from "../layout/pane-handle";
@@ -69,8 +70,33 @@ export function ChangesPanel(props: ChangesPanelProps) {
   const editors = useEditors(client);
   const [busy, setBusy] = useState<TaskAction | null>(null);
   const [asked, showAsked] = useFading(ASK_SHOWN_MS);
+  const [viewed, setViewed] = useState<Set<string>>(() => new Set());
   const view = panelView(changes.state);
   const cleaned = worktreeGone(task);
+
+  useEffect(() => {
+    void task.id;
+    setViewed(new Set());
+  }, [task.id]);
+
+  const toggleViewed = (path: string) => {
+    setViewed((current) => {
+      const next = new Set(current);
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+      return next;
+    });
+  };
+
+  const commentLine = (location: string, comment: string) => {
+    void client.sendTaskMessage(task.id, { text: `Re: ${location} — ${comment}` }).then(
+      () => showAsked(`Sent comment on ${location}.`),
+      () => showAsked(`Could not send comment on ${location}.`),
+    );
+  };
   const open = (editor: EditorId | null) => {
     setBusy("open");
     void onOpen(editor).finally(() => setBusy(null));
@@ -140,12 +166,30 @@ export function ChangesPanel(props: ChangesPanelProps) {
       ) : (
         asked !== null && <p className="px-4 py-2 text-muted-foreground text-sm">{asked}</p>
       )}
-      <PanelBody view={view} changes={changes} />
+      <PanelBody
+        view={view}
+        changes={changes}
+        viewed={viewed}
+        onToggleViewed={toggleViewed}
+        onCommentLine={commentLine}
+      />
     </aside>
   );
 }
 
-function PanelBody({ view, changes }: { view: PanelView; changes: Changes }) {
+function PanelBody({
+  view,
+  changes,
+  viewed,
+  onToggleViewed,
+  onCommentLine,
+}: {
+  view: PanelView;
+  changes: Changes;
+  viewed: ReadonlySet<string>;
+  onToggleViewed: (path: string) => void;
+  onCommentLine: (location: string, comment: string) => void;
+}) {
   switch (view.kind) {
     case "loading":
       return <LoadingLine />;
@@ -154,27 +198,74 @@ function PanelBody({ view, changes }: { view: PanelView; changes: Changes }) {
     case "failed":
       return <FailedLine error={view.error} />;
     case "changes":
-      return <ChangesBody response={view.response} changes={changes} />;
+      return (
+        <ChangesBody
+          response={view.response}
+          changes={changes}
+          viewed={viewed}
+          onToggleViewed={onToggleViewed}
+          onCommentLine={onCommentLine}
+        />
+      );
   }
 }
 
 /** A merged branch with a clean worktree lists nothing; the line says why. */
-function ChangesBody({ response, changes }: { response: ChangesResponse; changes: Changes }) {
+function ChangesBody({
+  response,
+  changes,
+  viewed,
+  onToggleViewed,
+  onCommentLine,
+}: {
+  response: ChangesResponse;
+  changes: Changes;
+  viewed: ReadonlySet<string>;
+  onToggleViewed: (path: string) => void;
+  onCommentLine: (location: string, comment: string) => void;
+}) {
   if (response.files.length === 0) {
     const base = response.base.ref;
     return response.merged ? <MergedLine base={base} /> : <EmptyLine base={base} />;
   }
+  const selectedPath = changes.selected;
+  const isViewed = selectedPath !== null && viewed.has(selectedPath);
   return (
     <>
-      <FileList files={response.files} selected={changes.selected} onSelect={changes.select} />
+      <FileList
+        files={response.files}
+        selected={selectedPath}
+        viewed={viewed}
+        onSelect={changes.select}
+      />
+      {selectedPath !== null && (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-border border-b bg-background/40 px-3 py-1.5 text-xs">
+          <span className="min-w-0 truncate text-muted-foreground type-mono">{selectedPath}</span>
+          <button
+            type="button"
+            aria-pressed={isViewed}
+            onClick={() => onToggleViewed(selectedPath)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-accent"
+          >
+            <Check className="size-3" />
+            {isViewed ? "Viewed" : "Mark viewed"}
+          </button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-auto">
-        <Patch changes={changes} />
+        <Patch changes={changes} onCommentLine={onCommentLine} />
       </div>
     </>
   );
 }
 
-function Patch({ changes }: { changes: Changes }) {
+function Patch({
+  changes,
+  onCommentLine,
+}: {
+  changes: Changes;
+  onCommentLine: (location: string, comment: string) => void;
+}) {
   const { patch, selected } = changes;
   if (patch === null || patch.path !== selected) {
     return <LoadingPatch />;
@@ -182,7 +273,7 @@ function Patch({ changes }: { changes: Changes }) {
   if ("error" in patch) {
     return <FailedLine error={patch.error} />;
   }
-  return <DiffView patch={patch.patch} path={patch.path} />;
+  return <DiffView patch={patch.patch} path={patch.path} onCommentLine={onCommentLine} />;
 }
 
 /**

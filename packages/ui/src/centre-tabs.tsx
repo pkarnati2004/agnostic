@@ -9,10 +9,13 @@ import { compareNotice, siblingsOf, type TabItem } from "./tabs/tab-items";
 import { compareIdOf, MEMORY_TAB, NEW_TASK_TAB, SCHEDULES_TAB } from "./tabs/tabs-state";
 import { TaskTabs } from "./tabs/task-tabs";
 import { NewTaskTab } from "./task/new-task-tab";
+import type { TaskViewMode } from "./task/task-view-toggle";
 
 type CentreTabsProps = CentreProps & {
   /** The open tabs as the strip draws them. */
   items: TabItem[];
+  viewModes?: Record<string, TaskViewMode>;
+  onViewMode?: (taskId: string, mode: TaskViewMode) => void;
 };
 
 /** What sits under the header: the view in front, the composer, and every terminal and bot form. */
@@ -33,6 +36,8 @@ export function CentreTabs(props: CentreTabsProps) {
         notices={props.notices}
         onResume={(taskId) => props.onResume(taskId, "overlay")}
         onHandoff={props.onHandoffFor}
+        viewModes={props.viewModes}
+        onViewMode={props.onViewMode}
       />
       <BotTabs
         items={items}

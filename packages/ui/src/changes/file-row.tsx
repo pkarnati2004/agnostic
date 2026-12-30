@@ -1,4 +1,5 @@
 import type { ChangedFile } from "@agnostic/core";
+import { Check } from "lucide-react";
 import { cn } from "../class-names";
 
 const LETTER: Record<ChangedFile["status"], string> = {
@@ -21,6 +22,7 @@ const LETTER_TOKEN: Record<ChangedFile["status"], string> = {
 type FileRowProps = {
   file: ChangedFile;
   selected: boolean;
+  viewed?: boolean;
   onSelect: (path: string) => void;
 };
 
@@ -28,7 +30,7 @@ type FileRowProps = {
  * One changed file: the status letter, the directory behind the file name, and what it gained and
  * lost. The whole path is the row's title, for the cases where the name alone is not enough.
  */
-export function FileRow({ file, selected, onSelect }: FileRowProps) {
+export function FileRow({ file, selected, viewed, onSelect }: FileRowProps) {
   const cut = file.path.lastIndexOf("/");
   return (
     <button
@@ -41,8 +43,18 @@ export function FileRow({ file, selected, onSelect }: FileRowProps) {
         "flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left type-meta",
         "hover:bg-accent",
         selected && "bg-accent",
+        viewed === true && "opacity-70",
       )}
     >
+      {viewed !== undefined && (
+        <span aria-hidden className="flex w-2.5 shrink-0 items-center justify-center">
+          {viewed ? (
+            <Check className="size-2.5 text-muted-foreground" />
+          ) : (
+            <span className="size-1.5 rounded-full bg-ring" />
+          )}
+        </span>
+      )}
       <span
         className="w-[10px] shrink-0 type-mono"
         style={{ color: `var(${LETTER_TOKEN[file.status]})` }}

@@ -23,6 +23,7 @@ import { useTick } from "../time/use-tick";
 import { ArchiveWarningCard } from "./archive-warning";
 import { HeaderActions } from "./task-header-actions";
 import { TaskNoticeLine } from "./task-notice-line";
+import { type TaskViewMode, TaskViewToggle } from "./task-view-toggle";
 
 // The elapsed time is minutes old at worst; a render every half minute keeps it honest.
 const TICK_MS = 30_000;
@@ -49,6 +50,9 @@ export type TaskHeaderProps = {
   /** Given when the command palette opened the handoff dialog rather than its button. */
   handoffOpen?: boolean;
   onHandoffOpenChange?: (open: boolean) => void;
+  /** Chat / Steps vs Terminal view switch for interactive coding tasks. */
+  viewMode?: TaskViewMode;
+  onViewMode?: (mode: TaskViewMode) => void;
 };
 
 /** What the task in front is, what it is doing, and the things you can do about it. */
@@ -72,6 +76,11 @@ export function TaskHeader(props: TaskHeaderProps) {
       <header className="flex shrink-0 flex-col gap-[7px] border-border border-b px-4 pt-3 pb-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <h1 className="min-w-0 flex-1 truncate type-heading">{task.title}</h1>
+          {!isUnattendedRun(task) &&
+            props.viewMode !== undefined &&
+            props.onViewMode !== undefined && (
+              <TaskViewToggle mode={props.viewMode} onChange={props.onViewMode} />
+            )}
           <HeaderActions {...props} busy={busy} onRun={run} />
         </div>
         <Facts {...props} now={now} />
