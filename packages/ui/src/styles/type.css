@@ -11,6 +11,11 @@
   line-height: 1.2;
 }
 
+@utility type-serif {
+  font-family: "Iowan Old Style", "New York", Georgia, Cambria, serif;
+  letter-spacing: -0.015em;
+}
+
 @utility type-title {
   font-size: 15px;
   font-weight: 600;

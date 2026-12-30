@@ -25,6 +25,15 @@ export function createWorkspaceWindow(opts: {
   appRoot: string;
   log: (line: string) => void;
 }): WorkspaceWindow {
+  const macGlass =
+    process.platform === "darwin"
+      ? {
+          vibrancy: "under-window" as const,
+          visualEffectState: "followWindow" as const,
+          titleBarStyle: "hiddenInset" as const,
+          trafficLightPosition: { x: 14, y: 14 },
+        }
+      : {};
   const window = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -32,6 +41,7 @@ export function createWorkspaceWindow(opts: {
     minHeight: 600,
     title: "agnostic",
     show: false,
+    ...macGlass,
     webPreferences: {
       preload: join(opts.appRoot, "preload-workspace.cjs"),
       contextIsolation: true,

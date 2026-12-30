@@ -12,6 +12,7 @@
 @import "./themes/paper.css";
 @import "./themes/rosewood.css";
 @import "./themes/slate.css";
+@import "./glass.css";
 @import "./type.css";
 
 html,
