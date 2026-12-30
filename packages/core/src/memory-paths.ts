@@ -31,6 +31,20 @@ export function memoryAccess(root: string): MemoryAccess {
   return { readable: root, writable: memoryPaths(root).inbox };
 }
 
+/** `<root>/projects/<repoName>`, or null when the name would leave `projects/`. */
+export function projectMemoryFolder(root: string, repoName: string): string | null {
+  if (repoName === "" || repoName === "." || repoName === ".." || /[/\\]/.test(repoName)) {
+    return null;
+  }
+  return join(memoryPaths(root).projects, repoName);
+}
+
+/** `<root>/projects/<repoName>/context.md`, or null when the name would leave `projects/`. */
+export function projectContextFile(root: string, repoName: string): string | null {
+  const folder = projectMemoryFolder(root, repoName);
+  return folder === null ? null : join(folder, "context.md");
+}
+
 /** `<root>/projects/<repoName>.md`, or null when the name would leave `projects/`. */
 export function projectMemoryFile(root: string, repoName: string): string | null {
   if (repoName === "" || repoName === "." || repoName === ".." || /[/\\]/.test(repoName)) {

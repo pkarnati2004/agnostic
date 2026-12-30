@@ -1,9 +1,10 @@
-import { access, mkdir, realpath, rename, stat } from "node:fs/promises";
+import { access, mkdir, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type {
-  MemoryFileWriteResponse,
-  MoveMemoryFileRequest,
-  WriteMemoryFileRequest,
+import {
+  errorCode,
+  type MemoryFileWriteResponse,
+  type MoveMemoryFileRequest,
+  type WriteMemoryFileRequest,
 } from "@agnostic/core";
 import type { DaemonContext } from "./app.js";
 import { DaemonError } from "./error.js";
@@ -22,8 +23,9 @@ import {
 import { replaceFile } from "./replace-file.js";
 
 /**
- * Overwrites an existing Markdown file atomically if its `modifiedAt` still matches disk. Refuses
- * stale edits with 409 `memory-file-changed` so an external edit is never silently clobbered.
+ * Overwrites an existing Markdown file atomically if its `modifiedAt` still matches disk, or
+ * creates a new Markdown file when `modifiedAt` is null (refusing with 409 `memory-file-exists`
+ * if a file already sits at that path).
  */
 export async function writeMemoryFile(
   ctx: DaemonContext,
@@ -37,6 +39,9 @@ export async function writeMemoryFile(
     });
   }
   const root = await memoryRoot(ctx);
+  if (req.modifiedAt === null) {
+    return createMemoryFile(root, req.path, req.text);
+  }
   const file = await resolveMemoryPath(root, req.path);
   const info = await unlessUnreadable(stat(file));
   if (info === null || !info.isFile() || !isListed(req.path)) {
@@ -56,6 +61,42 @@ export async function writeMemoryFile(
       folder: folderOf(req.path),
       size: updated.size,
       modifiedAt: updated.mtime.toISOString(),
+    },
+  };
+}
+
+async function createMemoryFile(
+  root: string,
+  path: string,
+  text: string,
+): Promise<MemoryFileWriteResponse> {
+  assertRelativePath(root, path);
+  if (!isListed(path)) {
+    throw new DaemonError(`path ${path} must be a Markdown (.md) path inside the memory folder`, {
+      code: "request-invalid",
+      hint: "Use a relative `.md` path without hidden segments.",
+    });
+  }
+  const target = await resolveNewTarget(root, path);
+  await mkdir(dirname(target), { recursive: true });
+  try {
+    await writeFile(target, text, { encoding: "utf8", flag: "wx" });
+  } catch (cause) {
+    if (errorCode(cause) === "EEXIST") {
+      throw new DaemonError(`${path} already exists`, {
+        code: "memory-file-exists",
+        hint: "Open the existing file to edit it, or pick a different path.",
+      });
+    }
+    throw cause;
+  }
+  const created = await stat(target);
+  return {
+    file: {
+      path,
+      folder: folderOf(path),
+      size: created.size,
+      modifiedAt: created.mtime.toISOString(),
     },
   };
 }

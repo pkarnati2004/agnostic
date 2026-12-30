@@ -29,10 +29,11 @@ export type MemoryFileResponse = {
 
 export const MemoryFileQuerySchema = z.strictObject({ path: z.string().min(1) });
 
+/** Pass `modifiedAt: null` to create a new Markdown file without overwriting an existing one. */
 export const WriteMemoryFileRequestSchema = z.strictObject({
   path: z.string().min(1),
   text: z.string(),
-  modifiedAt: z.string().min(1),
+  modifiedAt: z.string().min(1).nullable(),
 });
 export type WriteMemoryFileRequest = z.infer<typeof WriteMemoryFileRequestSchema>;
 

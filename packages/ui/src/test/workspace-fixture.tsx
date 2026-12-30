@@ -97,6 +97,8 @@ export function stubClient(overrides: Partial<DaemonClient> = {}): DaemonClient 
     writeSpec: () => new Promise(() => undefined),
     usage: () => Promise.reject(new Error("unused")),
     taskUsage: () => Promise.reject(new Error("unused")),
+    taskSteps: () => Promise.reject(new Error("unused")),
+    sendTaskMessage: () => Promise.reject(new Error("unused")),
     taskChanges: () => Promise.reject(new Error("unused")),
     taskDiff: () => Promise.reject(new Error("unused")),
     createPr: () => Promise.reject(new Error("unused")),

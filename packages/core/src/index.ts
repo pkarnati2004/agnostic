@@ -73,6 +73,8 @@ export * from "./task-class.js";
 export * from "./task-intent.js";
 export * from "./task-note.js";
 export * from "./task-status.js";
+export * from "./task-steps-api.js";
+export * from "./task-steps-schema.js";
 export * from "./terminal-frames.js";
 export * from "./usage.js";
 export * from "./usage-api.js";

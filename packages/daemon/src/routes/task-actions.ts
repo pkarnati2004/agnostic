@@ -9,11 +9,15 @@ import {
   isLive,
   type Repo,
   type ResumeTaskResponse,
+  SendTaskMessageRequestSchema,
+  type SendTaskMessageResponse,
   type Task,
   type TaskResponse,
+  type TaskStepsResponse,
 } from "@agnostic/core";
 import { Hono } from "hono";
 import type { DaemonContext } from "../app.js";
+import { askAgent } from "../ask-agent.js";
 import { deleteTask } from "../delete-task.js";
 import { DaemonError, requestInvalid } from "../error.js";
 import { handoffTask } from "../handoff-task.js";
@@ -21,6 +25,7 @@ import { requestBody } from "../request-body.js";
 import { resolveRepoId, resolveTaskId } from "../resolve-id.js";
 import { resumeTask } from "../resume-task.js";
 import { attachableHandle } from "../task-session.js";
+import { readTaskSteps } from "../task-steps.js";
 import { unsavedWork } from "../worktree-unsaved.js";
 
 /** What `agn attach`, `agn resume`, `agn handoff`, `agn stop`, `agn clean` and `agn task delete` do. */
@@ -69,6 +74,21 @@ export function taskActionRoutes(ctx: DaemonContext): Hono {
     .delete("/tasks/:id", async (c) => {
       const task = await ctx.lifecycle.reconcile(resolveTaskId(ctx.ledger, c.req.param("id")));
       const body: DeleteTaskResponse = await deleteTask(ctx, task);
+      return c.json(body);
+    })
+    .get("/tasks/:id/steps", async (c) => {
+      const task = await ctx.lifecycle.reconcile(resolveTaskId(ctx.ledger, c.req.param("id")));
+      const body: TaskStepsResponse = await readTaskSteps(ctx, task);
+      return c.json(body);
+    })
+    .post("/tasks/:id/message", async (c) => {
+      const parsed = SendTaskMessageRequestSchema.safeParse(await requestBody(c.req.raw));
+      if (!parsed.success) {
+        throw requestInvalid(parsed.error);
+      }
+      const task = await ctx.lifecycle.reconcile(resolveTaskId(ctx.ledger, c.req.param("id")));
+      const asked = await askAgent(ctx, task, { heading: "Reply", body: parsed.data.text });
+      const body: SendTaskMessageResponse = { task: asked.task, via: asked.via };
       return c.json(body);
     });
 }

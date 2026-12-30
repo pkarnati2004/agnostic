@@ -17,6 +17,11 @@ import type {
 } from "./daemon-api.js";
 import type { Json } from "./daemon-transport.js";
 import type { EditorId } from "./editor.js";
+import type {
+  SendTaskMessageRequest,
+  SendTaskMessageResponse,
+  TaskStepsResponse,
+} from "./task-steps-api.js";
 import type { TaskUsageResponse } from "./usage-api.js";
 
 export type TaskCalls = {
@@ -40,6 +45,10 @@ export type TaskCalls = {
   taskUsage(id: string): Promise<TaskUsageResponse>;
   /** What the task cost and what became of its branch; the daemon rechecks the verdict first. */
   taskOutcome(id: string): Promise<OutcomeResponse>;
+  /** Normalized chat/steps thread parsed from the harness transcript and task ledger events. */
+  taskSteps(id: string): Promise<TaskStepsResponse>;
+  /** Delivers a chat reply into the live session or resumes the task with it. */
+  sendTaskMessage(id: string, body: SendTaskMessageRequest): Promise<SendTaskMessageResponse>;
 };
 
 export function taskCalls(json: Json): TaskCalls {
@@ -65,6 +74,9 @@ export function taskCalls(json: Json): TaskCalls {
     openTask: (id, body) => json<OpenedTaskResponse>("POST", `${task(id)}/open`, body),
     taskUsage: (id) => json<TaskUsageResponse>("GET", `${task(id)}/usage`),
     taskOutcome: (id) => json<OutcomeResponse>("GET", `${task(id)}/outcome`),
+    taskSteps: (id) => json<TaskStepsResponse>("GET", `${task(id)}/steps`),
+    sendTaskMessage: (id, body) =>
+      json<SendTaskMessageResponse>("POST", `${task(id)}/message`, body),
   };
 }
 

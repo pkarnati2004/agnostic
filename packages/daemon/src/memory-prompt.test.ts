@@ -67,6 +67,19 @@ describe("memoryPromptInput", () => {
     });
   });
 
+  it("prefers projects/<repo>/context.md over flat projects/<repo>.md", async () => {
+    await setPath(root);
+    const flat = join(root, "projects", "app.md");
+    const folderContext = join(root, "projects", "app", "context.md");
+    await mkdir(join(root, "projects", "app"), { recursive: true });
+    await writeFile(flat, "legacy");
+    await writeFile(folderContext, "# app folder context\n");
+    expect((await memoryPromptInput(ctx, repo("app")))?.project).toEqual({
+      file: folderContext,
+      body: "# app folder context\n",
+    });
+  });
+
   it("reads no notes for a repo name that would leave projects/", async () => {
     await setPath(root);
     await mkdir(join(root, "projects"), { recursive: true });

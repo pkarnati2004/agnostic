@@ -90,4 +90,35 @@ describe("PUT /memory/file and POST /memory/move", () => {
     expect(outside.status).toBe(400);
     expect(((await outside.json()) as ApiErrorBody).error.code).toBe("memory-path-outside");
   });
+
+  it("creates a new nested Markdown file when modifiedAt is null and refuses overwrite", async () => {
+    const created = await daemon.request("/memory/file", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "projects/petal/board.md",
+        text: "## Backlog\n- [ ] Ship Liquid Glass\n",
+        modifiedAt: null,
+      }),
+    });
+    expect(created.status).toBe(200);
+    const body = (await created.json()) as MemoryFileWriteResponse;
+    expect(body.file.path).toBe("projects/petal/board.md");
+    expect(body.file.folder).toBe("projects");
+    expect(await readFile(join(memRoot, "projects", "petal", "board.md"), "utf8")).toContain(
+      "Ship Liquid Glass",
+    );
+
+    const dup = await daemon.request("/memory/file", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        path: "projects/petal/board.md",
+        text: "overwrite",
+        modifiedAt: null,
+      }),
+    });
+    expect(dup.status).toBe(409);
+    expect(((await dup.json()) as ApiErrorBody).error.code).toBe("memory-file-exists");
+  });
 });
