@@ -23,6 +23,7 @@ import { prCommand } from "./commands/pr.js";
 import { profilesCommand } from "./commands/profiles.js";
 import { queueCommand } from "./commands/queue.js";
 import { recommendCommand } from "./commands/recommend.js";
+import { remoteCommand } from "./commands/remote.js";
 import { repoCommand } from "./commands/repo.js";
 import { reposCommand } from "./commands/repos.js";
 import { resultCommand } from "./commands/result.js";
@@ -96,6 +97,7 @@ export function createProgram(ctx: CliContext, version: string): Command {
     commitCommand(ctx),
     catalogCommand(ctx),
     mcpCommand(ctx, version),
+    remoteCommand(ctx),
     connectCommand(ctx),
     secretCommand(ctx),
     uiCommand(ctx),

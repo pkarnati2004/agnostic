@@ -27,6 +27,10 @@ const statusByCode: Record<string, number> = {
   "bot-repo-denied": 403,
   "bot-permission-denied": 403,
   "bot-flag-denied": 403,
+  // A remote MCP client's limits refuse a tool, repo or flag.
+  "client-tool-denied": 403,
+  "client-repo-denied": 403,
+  "client-flag-denied": 403,
   "not-found": 404,
   "repo-not-found": 404,
   "hook-unsupported": 404,
@@ -42,6 +46,7 @@ const statusByCode: Record<string, number> = {
   "bot-not-found": 404,
   "memory-file-not-found": 404,
   "schedule-not-found": 404,
+  "client-not-found": 404,
   "repo-exists": 409,
   "repo-id-registered": 409,
   // A task or a workspace is busy: the request was right, the moment was not.
@@ -96,6 +101,11 @@ const statusByCode: Record<string, number> = {
   "memory-not-set": 409,
   // The bot has as many runs open as its maxRunning allows: the moment, not the request.
   "bot-max-running": 409,
+  "client-exists": 409,
+  "client-max-running": 409,
+  "remote-tailscale-missing": 409,
+  "remote-tailscale-signed-out": 409,
+  "remote-https-disabled": 409,
   // A schedule fire found the bot at work: a fire never runs beside another run of its bot.
   "bot-run-open": 409,
   // An unattended run is still at work: a resume would start a second harness in its directory.
@@ -127,6 +137,8 @@ const statusByCode: Record<string, number> = {
   "gh-failed": 502,
   // `/usr/bin/security` failed with something other than not-found or locked.
   "secret-store-failed": 502,
+  // `tailscale serve` failed.
+  "remote-serve-failed": 502,
   // git could not be asked - a lock, a timeout, a git that would not run. Nothing was decided and
   // nothing is wrong with the request, so the caller retries.
   "git-unavailable": 503,
@@ -182,6 +194,7 @@ const statusByCode: Record<string, number> = {
   "secret-name-invalid": 400,
   "secret-name-reserved": 400,
   "secret-value-invalid": 400,
+  "repo-required": 400,
   "hook-payload-too-large": 413,
   // The workspace shows a memory file whole, up to 1 MiB.
   "memory-file-too-large": 413,

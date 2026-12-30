@@ -70,6 +70,7 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
       loaded: false,
       runsThisDaemon: false,
     },
+    remote: { tailscale: "missing", enabled: false, url: null },
     host: { platform: "darwin", container: false, awake: "always", awakeDetail: "pmset sleep 0" },
     memory: { path: null, present: false },
     keys: [],
@@ -166,6 +167,7 @@ const usageTask: Task = {
   baseCommit: null,
   compareId: null,
   bot: null,
+  startedBy: null,
   createdAt: "2026-09-11T10:00:00.000Z",
   updatedAt: "2026-09-11T12:00:00.000Z",
 };

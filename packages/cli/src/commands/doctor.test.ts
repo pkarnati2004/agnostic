@@ -59,6 +59,7 @@ describe("agn doctor", () => {
       `secrets: file ${cli.ctx.paths.secrets}`,
       "connections: none (agn connect add <name> --url <url> or --command <cmd>)",
       "service: not installed (agn daemon install starts agnd at login)",
+      "remote: off (tailscale not installed)",
       "profiles: 1 available (agn profiles)",
     ]);
   });

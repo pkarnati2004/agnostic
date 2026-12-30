@@ -103,7 +103,54 @@ const queue: McpTool<Record<string, never>> = {
   },
 };
 
-export const readTools: McpTool<unknown>[] = [status, task, recommend, usage, profiles, queue];
+const WaitArgsSchema = z.strictObject({
+  task: z.string().min(1).optional(),
+  timeoutSeconds: z.number().int().min(1).max(300).default(240),
+});
+
+const DEFAULT_POLL_MS = 2000;
+
+const wait: McpTool<z.infer<typeof WaitArgsSchema>> = {
+  name: "agn_wait",
+  description:
+    "Waits until a task leaves queued and running (reaching waiting, done, failed or stopped) or until `timeoutSeconds` (1-300, default 240) elapses, then returns the task row, outcome, token usage, billing and `timedOut`. `task` takes a task id or an id prefix and defaults to the task of the worktree this server is running in.",
+  schema: WaitArgsSchema,
+  readOnly: true,
+  async run(backend, args) {
+    const id = await requireTask(backend, "agn_wait", args.task);
+    const { client } = backend;
+    const pollMs = backend.pollMs ?? DEFAULT_POLL_MS;
+    const deadline = Date.now() + args.timeoutSeconds * 1000;
+    let row = await client.getTask(id);
+    while (row.task.status === "queued" || row.task.status === "running") {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, remaining)));
+      row = await client.getTask(id);
+    }
+    const timedOut = row.task.status === "queued" || row.task.status === "running";
+    const [outcome, usage] = await Promise.all([client.taskOutcome(id), client.taskUsage(id)]);
+    return {
+      task: row.task,
+      outcome: outcome.outcome,
+      usage: usage.usage,
+      billing: usage.billing,
+      timedOut,
+    };
+  },
+};
+
+export const readTools: McpTool<unknown>[] = [
+  status,
+  task,
+  wait,
+  recommend,
+  usage,
+  profiles,
+  queue,
+];
 
 /** `repo` may be an id prefix, which the daemon resolved for the task list; this is the row it found. */
 function named(repos: RepoListRow[], repoId: string): RepoListRow[] {

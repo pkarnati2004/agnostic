@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { agnosticPaths } from "@agnostic/core";
 import DatabaseConstructor, { type Database } from "better-sqlite3";
+import { type ClientQueries, createClientQueries } from "./client-queries.js";
 import { LedgerError } from "./error.js";
 import { createEventQueries, type EventQueries } from "./event-queries.js";
 import { migrate } from "./migrate.js";
@@ -21,6 +22,7 @@ export type Ledger = {
   usage: UsageQueries;
   outcomes: OutcomeQueries;
   schedules: ScheduleQueries;
+  clients: ClientQueries;
   /** Nested calls become savepoints, so a query keeps its own atomicity inside a wider one. */
   transaction<T>(fn: () => T): T;
   close(): void;
@@ -38,6 +40,7 @@ export function openLedger(path: string = agnosticPaths().db): Ledger {
     usage: createUsageQueries(db, events),
     outcomes: createOutcomeQueries(db, events),
     schedules: createScheduleQueries(db, events),
+    clients: createClientQueries(db),
     transaction<T>(fn: () => T): T {
       return db.transaction(fn)();
     },

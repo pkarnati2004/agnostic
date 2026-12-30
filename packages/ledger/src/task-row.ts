@@ -17,6 +17,7 @@ export type TaskRow = {
   base_commit: string | null;
   compare_id: string | null;
   bot: string | null;
+  started_by: string | null;
   session_json: string | null;
   recommendation_json: string | null;
   parent_task_id: string | null;
@@ -25,7 +26,7 @@ export type TaskRow = {
 };
 
 export const COLUMNS =
-  "id, repo_id, title, prompt, profile_id, worktree_path, branch, status, origin, base_commit, compare_id, bot, session_json, recommendation_json, parent_task_id, created_at, updated_at";
+  "id, repo_id, title, prompt, profile_id, worktree_path, branch, status, origin, base_commit, compare_id, bot, started_by, session_json, recommendation_json, parent_task_id, created_at, updated_at";
 
 export function filterSql(filter: TaskFilter): { where: string; values: (string | number)[] } {
   const clauses: string[] = [];
@@ -46,6 +47,10 @@ export function filterSql(filter: TaskFilter): { where: string; values: (string 
   if (filter.bot !== undefined) {
     clauses.push("bot = ?");
     values.push(filter.bot);
+  }
+  if (filter.startedBy !== undefined) {
+    clauses.push("started_by = ?");
+    values.push(filter.startedBy);
   }
   if (filter.origin !== undefined) {
     clauses.push("origin = ?");
@@ -76,6 +81,7 @@ export function toTask(row: TaskRow): Task {
     baseCommit: row.base_commit,
     compareId: row.compare_id,
     bot: row.bot,
+    startedBy: row.started_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     ...(row.session_json === null ? {} : { session: JSON.parse(row.session_json) as unknown }),

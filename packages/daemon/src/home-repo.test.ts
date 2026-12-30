@@ -46,6 +46,7 @@ function botRun(repoId: string): Task {
     baseCommit: null,
     compareId: null,
     bot: "daily",
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

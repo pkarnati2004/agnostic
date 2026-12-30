@@ -53,6 +53,7 @@ function seedTask(repoId: string, status: TaskStatus): string {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

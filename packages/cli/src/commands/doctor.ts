@@ -8,7 +8,12 @@ import {
 } from "@agnostic/core";
 import { Command, Option } from "commander";
 import { type CliContext, writeJson } from "../context.js";
-import { connectionLines, keyLines, secretStoreLine } from "../doctor-connections.js";
+import {
+  connectionLines,
+  keyLines,
+  remoteDoctorLine,
+  secretStoreLine,
+} from "../doctor-connections.js";
 import { remoteChecks, remoteLines, remoteReady } from "../doctor-remote.js";
 import { doctorScheduleLine } from "../schedule-lines.js";
 import { type Column, renderTable } from "../table.js";
@@ -96,6 +101,7 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
     ctx.io.out(line);
   }
   ctx.io.out(serviceLine(response.service));
+  ctx.io.out(remoteDoctorLine(response.remote));
   ctx.io.out(`profiles: ${response.profiles.length} available (agn profiles)`);
   if (verbose || pathExplainsAGap(response)) {
     ctx.io.out(`PATH: ${response.pathVar}`);

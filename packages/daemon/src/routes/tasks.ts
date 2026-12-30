@@ -45,7 +45,7 @@ export function taskRoutes(ctx: DaemonContext): Hono {
 }
 
 /** Newest first, over one repo or all of them; the ledger's own order is what the list shows. */
-async function listed(
+export async function listed(
   ctx: DaemonContext,
   query: Record<string, string>,
   repoId: string | null,

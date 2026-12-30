@@ -10,6 +10,7 @@ import {
   type HostReport,
   type RegisterRepoResponse,
   type Repo,
+  run as realRun,
 } from "@agnostic/core";
 import { createTmuxExecutor, readTmuxVersion, tmuxConfigStale } from "@agnostic/executor-tmux";
 import { type Ledger, openLedger } from "@agnostic/ledger";
@@ -31,6 +32,7 @@ import {
   fixtureEditors,
   launchDetection,
   NO_HOST,
+  NO_REMOTE,
   NO_SERVICE,
 } from "./test-detection.js";
 import { idleExecutor } from "./test-idle-executor.js";
@@ -102,10 +104,7 @@ type TestDaemonOptions = {
   catalogUrl?: string;
   /** Off by default: no test reaches off this machine on a timer. */
   catalogCheck?: boolean;
-  /**
-   * The home the daemon reads harness auth files and transcripts under; the state directory by
-   * default. A usage test points it at a tree holding `.claude/projects` and `.codex/sessions`.
-   */
+  /** Home for harness auth/transcripts (defaults to state dir). */
   userHome?: string;
   /** The editors the stub detection reports; `[]` is a machine with none installed. */
   editors?: Editor[];
@@ -124,6 +123,10 @@ type TestDaemonOptions = {
   host?: () => Promise<HostReport>;
   /** In-memory secret store by default so no test touches the real Keychain. */
   secretStore?: SecretStore;
+  /** Fake process runner for Tailscale tests; defaults to realRun (unused unless /remote called). */
+  runProcess?: typeof realRun;
+  /** Fast poll interval for `agn_wait` tests over `/mcp`. */
+  mcpPollMs?: number;
   /** An existing state directory to open, for a restart test; the test removes it, not close(). */
   stateDir?: string;
 };
@@ -182,18 +185,19 @@ export async function createTestDaemon(opts: TestDaemonOptions = {}): Promise<Te
     paths,
     feed,
     executor,
-    // Never the default socket: a test that has no tmux of its own has no server to report on.
+    // Never the default socket; report a usable tmux version unless a test launches real tmux.
     tmuxConfigStale: () =>
       launch === null
         ? Promise.resolve(false)
         : tmuxConfigStale({ paths, socketName: launch.socketName, env: launch.env }),
-    // A test without a tmux of its own gets the answer a current machine would give, so no route
-    // test depends on what `tmux -V` says on the machine running the suite.
     tmuxVersion: () =>
       launch === null ? Promise.resolve({ version: "3.4", ok: true }) : readTmuxVersion(launch.env),
     service: () => Promise.resolve(NO_SERVICE),
+    remote: () => Promise.resolve(NO_REMOTE),
     host: opts.host ?? (() => Promise.resolve(NO_HOST)),
     secretStore: () => Promise.resolve(store),
+    runProcess: opts.runProcess ?? realRun,
+    ...(opts.mcpPollMs === undefined ? {} : { mcpPollMs: opts.mcpPollMs }),
     verdicts,
     home: userHome,
     catalog: createCatalogStore({

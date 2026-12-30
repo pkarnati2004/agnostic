@@ -38,6 +38,7 @@ beforeEach(() => {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });
@@ -171,6 +172,7 @@ describe("the belt behind a native resume", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });

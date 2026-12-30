@@ -13,10 +13,7 @@ let repoId = "";
 
 const WORKTREE = "/tmp/agn-usage-route";
 
-/**
- * `GET /usage` bounds its windows at `[midnight, the instant the request arrived)`, so a turn
- * written in the same millisecond as the request would fall outside them.
- */
+/** Bounds `[midnight, requestTime)`, so a turn written in the same ms would fall outside. */
 function aMomentAgo(): string {
   return new Date(Date.now() - 1_000).toISOString();
 }
@@ -56,6 +53,7 @@ function seedTask(profileId = "claude-code:default:native", sessionId = "s-aaaa"
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     updatedAt: now,
     session: {

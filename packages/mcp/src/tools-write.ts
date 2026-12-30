@@ -57,4 +57,25 @@ const resume: McpTool<z.infer<typeof TaskArgumentSchema>> = {
   },
 };
 
-export const writeTools: McpTool<unknown>[] = [run, handoff, stop, resume];
+const BotRunArgsSchema = z.strictObject({
+  bot: z.string().min(1),
+  prompt: z.string().min(1).optional(),
+  repo: z.string().min(1).optional(),
+});
+
+const botRun: McpTool<z.infer<typeof BotRunArgsSchema>> = {
+  name: "agn_bot_run",
+  description:
+    "Starts one unattended run of a saved bot as a task and answers as soon as it starts. `bot` is the bot's name from `agn bot list`. `prompt` is optional extra text appended to the bot's instructions. `repo` is an optional repo id, prefix or path when the bot should run in a repo worktree instead of the home runs folder.",
+  schema: BotRunArgsSchema,
+  readOnly: false,
+  async run(backend, args) {
+    const repo = args.repo === undefined ? undefined : await backend.resolveRepo(args.repo);
+    return await backend.client.runBot(args.bot, {
+      ...(args.prompt === undefined ? {} : { prompt: args.prompt }),
+      ...(repo === undefined ? {} : { repo }),
+    });
+  },
+};
+
+export const writeTools: McpTool<unknown>[] = [run, handoff, stop, resume, botRun];

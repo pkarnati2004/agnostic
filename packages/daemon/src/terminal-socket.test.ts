@@ -142,6 +142,7 @@ function seededTask(id: string): string {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });
@@ -165,6 +166,7 @@ function adoptedTask(): string {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

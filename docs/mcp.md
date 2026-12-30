@@ -8,18 +8,19 @@ The other direction - the MCP servers every agent working on a repo should have 
 
 ## The tools
 
-Six read the state:
+Seven read the state:
 
 | Tool | What it answers |
 |---|---|
 | `agn_status` | The repos agn knows and the tasks in them. `repo` narrows it to one repo, `status` to some statuses |
 | `agn_task` | One task: its row, its outcome, its tokens and how they are billed |
+| `agn_wait` | Polls until a task leaves `queued`/`running` (or `timeoutSeconds`, 1-300, default 240, elapses) and returns the task, outcome, usage, billing and `timedOut` |
 | `agn_recommend` | Which profile agn would run a prompt on, and why. Starts nothing |
 | `agn_usage` | Today's and this week's tokens and cost per plan, or one task's |
 | `agn_profiles` | The agent and model combinations you can run right now |
 | `agn_queue` | What needs you: tasks waiting for an answer, bot runs blocked on a refused tool, and finished runs you have not read |
 
-Four change something:
+Five change something:
 
 | Tool | What it does |
 |---|---|
@@ -27,6 +28,7 @@ Four change something:
 | `agn_handoff` | Stops a task and starts another agent on its work, with a note |
 | `agn_stop` | Stops a task's session; the worktree and the branch stay |
 | `agn_resume` | Brings a session back and answers with the command that attaches to it. Attaches nothing |
+| `agn_bot_run` | Starts an unattended run of a saved bot (for remote clients, off by default unless `--allow-bot-run` is set) |
 
 Each tool answers with the JSON body the daemon returned, the same bytes `--json` prints. A failure agn has a code for - a task that does not exist, a budget that is spent - comes back as a tool result marked `isError`, carrying the code, the message and the hint. The agent can read it and act on it.
 
@@ -132,3 +134,38 @@ A literal that looks like a credential - a known key prefix, a long high-entropy
 Each word of a value is judged on its own, so `Bearer ghp_…` written as a header literal is caught by the token in it. A short secret with no known prefix, and a password inside a connection string such as `postgres://app:hunter2@db/app`, both pass the rule; write those as `$NAME` too.
 
 The value is in a committed file either way, so the message is the fix, not the protection: rotate anything you have already committed.
+
+## Remote clients (`POST /mcp`)
+
+External MCP clients can call agn over Streamable HTTP on `POST /mcp` using a scoped client bearer token (`agnc_*`). The main daemon token is never accepted on `/mcp`, and client tokens are refused on every other route.
+
+```bash
+agn mcp clients add rakazo --repos api --max-running 2
+agn mcp clients list
+agn mcp clients revoke rakazo
+```
+
+`add` prints the raw token once on stdout; the ledger stores only its SHA-256 digest.
+
+### Client limits
+
+| Flag | Default | Effect |
+|---|---|---|
+| `--read-only` | off | Exposes read tools only; write tools return `client-tool-denied` |
+| `--repos <a,b>` | all repos | Restricts reads and writes to the listed repos (`client-repo-denied` outside) |
+| `--max-running <n>` | `2` | Maximum concurrent open tasks (`queued`, `running`, `waiting`) for this client (`client-max-running`) |
+| `--allow-ignore-budget` | off | Permits `ignoreBudget` on `agn_run` and `agn_handoff` (`client-flag-denied` when off) |
+| `--allow-skip-tests` | off | Permits `skipTests` on `agn_run` (`client-flag-denied` when off) |
+| `--allow-bot-run` | off | Enables `agn_bot_run` for this client (`client-tool-denied` when off) |
+
+### Testing with curl
+
+```bash
+curl -sS -X POST http://127.0.0.1:7431/mcp \
+  -H "Authorization: Bearer $CLIENT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "MCP-Protocol-Version: 2025-06-18" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+```
+
+To expose `/mcp` to another device on your tailnet (such as a remote assistant or orchestrator), run `agn remote enable` and paste the printed `https://<machine>/mcp` URL and client token into the client's MCP server settings. See [Remote access](remote.md).

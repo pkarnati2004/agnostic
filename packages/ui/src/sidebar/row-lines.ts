@@ -43,8 +43,15 @@ export function rowSecondLine(
 }
 
 /** Who started a task when the user did not start it through agn; the row and the header show it. */
-export function startedBy(task: Pick<TaskListRow, "bot">): string | null {
-  return task.bot === null ? null : `bot ${task.bot}`;
+export function startedBy(task: Pick<TaskListRow, "bot" | "startedBy">): string | null {
+  const parts: string[] = [];
+  if (task.bot !== null) {
+    parts.push(`bot ${task.bot}`);
+  }
+  if (task.startedBy !== null && task.startedBy !== undefined) {
+    parts.push(`from ${task.startedBy}`);
+  }
+  return parts.length === 0 ? null : parts.join(" · ");
 }
 
 /** A task that came out of a handoff says where it came from, not what it is on: its parent's row

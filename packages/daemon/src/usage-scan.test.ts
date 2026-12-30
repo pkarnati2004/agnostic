@@ -72,6 +72,7 @@ function seedTask(opts: {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: opts.startedAt ?? new Date(Date.now() - 60_000).toISOString(),
     updatedAt: opts.updatedAt ?? now,
     session: {

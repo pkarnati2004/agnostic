@@ -4,6 +4,7 @@ import type { ServicePlatform } from "./daemon-service-manager.js";
 import { type Plan, type Plans, PlansSchema, type PlanVendor } from "./plans.js";
 import type { Billing, Profile } from "./profile.js";
 import type { HarnessId } from "./profile-id.js";
+import type { RemoteReport } from "./remote-api.js";
 import type { ScheduleRow } from "./schedule-api.js";
 import type { SecretSource, SecretStoreKind } from "./secret.js";
 import type { LimitSource } from "./usage.js";
@@ -154,6 +155,8 @@ export type DoctorResponse = {
   schedules: ScheduleRow[];
   /** Whether launchd or systemd starts agnd at login, from the daemon's own user. */
   service: ServiceReport;
+  /** Whether Tailscale Serve is forwarding `/mcp` to this daemon. */
+  remote: RemoteReport;
   /** Whether the machine can sleep, and whether agnd runs in the container image. */
   host: HostReport;
   /** Where the memory folder is, and whether it is there. */

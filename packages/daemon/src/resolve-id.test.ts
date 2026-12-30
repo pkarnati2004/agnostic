@@ -40,6 +40,7 @@ function addTask(id: string, repoId: string, compareId: string | null = null): T
     baseCommit: null,
     compareId,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

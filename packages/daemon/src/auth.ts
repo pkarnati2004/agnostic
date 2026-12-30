@@ -49,6 +49,14 @@ export function isUiRead(method: string, path: string): boolean {
 }
 
 /**
+ * `/mcp` is the one route authenticated by client tokens (`clientAuth`) instead of the main daemon
+ * token. Main tokens are refused there, and client tokens are refused everywhere else.
+ */
+export function isClientRoute(path: string): boolean {
+  return path === "/mcp";
+}
+
+/**
  * `/health` is the only API route without a token: it carries nothing secret, and `agn daemon
  * status` needs it to tell a stale daemon from one whose token this user cannot read (Q4). The
  * Origin check keeps `/health`; only `/ui` is exempt from that one.
@@ -56,7 +64,11 @@ export function isUiRead(method: string, path: string): boolean {
 export function bearerAuth(token: string): MiddlewareHandler {
   const expected = tokenDigest(token);
   return async (c, next) => {
-    if (c.req.path === "/health" || isUiRead(c.req.method, c.req.path)) {
+    if (
+      c.req.path === "/health" ||
+      isUiRead(c.req.method, c.req.path) ||
+      isClientRoute(c.req.path)
+    ) {
       return next();
     }
     const header = c.req.header("authorization") ?? "";

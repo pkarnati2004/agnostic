@@ -70,6 +70,9 @@ function columns(repos: Repo[]): Column<Task>[] {
 
 /** Who started the task, when it was not the user through agn. */
 function from(task: Task): string {
+  if (task.startedBy !== null && task.startedBy !== undefined) {
+    return task.startedBy;
+  }
   switch (task.origin) {
     case "agn":
       return "-";
@@ -77,6 +80,8 @@ function from(task: Task): string {
       return "adopted";
     case "bot":
       return `bot ${task.bot ?? "-"}`;
+    case "client":
+      return "client";
   }
 }
 
@@ -103,6 +108,9 @@ function fields(task: Task, result: string | null): [string, string][] {
     ["parent", task.parentTaskId ?? "-"],
     ["compare", task.compareId ?? "-"],
     ["origin", task.origin],
+    ...(task.startedBy === null || task.startedBy === undefined
+      ? []
+      : [["client", task.startedBy] as [string, string]]),
     ["bot", task.bot ?? "-"],
     ...(result === null ? [] : [["result", result] as [string, string]]),
     ["created", task.createdAt],

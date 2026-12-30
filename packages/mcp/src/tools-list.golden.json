@@ -43,6 +43,30 @@
       }
     },
     {
+      "name": "agn_wait",
+      "description": "Waits until a task leaves queued and running (reaching waiting, done, failed or stopped) or until `timeoutSeconds` (1-300, default 240) elapses, then returns the task row, outcome, token usage, billing and `timedOut`. `task` takes a task id or an id prefix and defaults to the task of the worktree this server is running in.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timeoutSeconds": {
+            "default": 240,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300
+          }
+        },
+        "required": ["timeoutSeconds"],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
       "name": "agn_recommend",
       "description": "Says which profile agn would run a prompt on and why, without starting anything. `prompt` is the task as the agent would be given it. `repo` takes a repo id, an id prefix or a path and defaults to the repo the working directory is in. `intent` replaces the class read out of the prompt and takes implement, debug, refactor, review, research, ui or general. `subscriptionsOnly` keeps the answer to profiles the user's plans already cover. `dryRun` answers without recording the recommendation.",
       "inputSchema": {
@@ -219,6 +243,29 @@
             "minLength": 1
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "agn_bot_run",
+      "description": "Starts one unattended run of a saved bot as a task and answers as soon as it starts. `bot` is the bot's name from `agn bot list`. `prompt` is optional extra text appended to the bot's instructions. `repo` is an optional repo id, prefix or path when the bot should run in a repo worktree instead of the home runs folder.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bot": {
+            "type": "string",
+            "minLength": 1
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "repo": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["bot"],
         "additionalProperties": false
       }
     }

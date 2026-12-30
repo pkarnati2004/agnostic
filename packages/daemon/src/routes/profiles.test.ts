@@ -145,6 +145,7 @@ describe("POST /doctor", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -170,6 +171,7 @@ describe("POST /doctor", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });

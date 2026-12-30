@@ -9,6 +9,7 @@ import {
   type Outcome,
   type Recommendation,
   type Repo,
+  run as realRun,
   type Task,
 } from "@agnostic/core";
 import { type Ledger, openLedger } from "@agnostic/ledger";
@@ -20,7 +21,7 @@ import type { Logger } from "./log.js";
 import { createNativeResumeWatch } from "./native-resume-watch.js";
 import { fakeSecretStore } from "./secret-store-fake.js";
 import type { TaskLifecycle } from "./task-lifecycle.js";
-import { fixtureCatalogStore, NO_HOST, NO_SERVICE } from "./test-detection.js";
+import { fixtureCatalogStore, NO_HOST, NO_REMOTE, NO_SERVICE } from "./test-detection.js";
 import { createWorkspace } from "./test-workspace.js";
 
 interface RecommendContext {
@@ -64,8 +65,10 @@ export async function recommendContext(
     tmuxConfigStale: () => Promise.resolve(false),
     tmuxVersion: () => Promise.resolve({ version: "3.4", ok: true }),
     service: () => Promise.resolve(NO_SERVICE),
+    remote: () => Promise.resolve(NO_REMOTE),
     host: () => Promise.resolve(NO_HOST),
     secretStore: () => Promise.resolve(secrets),
+    runProcess: realRun,
     detectEditors: () => Promise.resolve([]),
     catalog: fixtureCatalogStore(catalog),
     catalogSource: {
@@ -172,6 +175,7 @@ export function fixtureTask(over: Partial<Task> & Pick<Task, "repoId">): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
     ...over,

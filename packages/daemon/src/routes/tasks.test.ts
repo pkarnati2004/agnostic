@@ -44,6 +44,7 @@ function seedTask(id: string, status: TaskStatus, worktreePath: string | null = 
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

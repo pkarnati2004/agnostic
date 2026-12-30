@@ -39,6 +39,7 @@ export function testTask(repo: Repo, overrides: Partial<Task> = {}): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,

@@ -125,6 +125,7 @@ describe("DELETE /tasks/:id", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });

@@ -25,6 +25,7 @@ const TASK: Task = {
   baseCommit: null,
   compareId: null,
   bot: null,
+  startedBy: null,
   createdAt: "2026-09-11T10:00:00.000Z",
   updatedAt: "2026-09-11T10:00:00.000Z",
 };
@@ -87,7 +88,7 @@ describe("serveMcp", () => {
     });
     expect(String(messages[0]?.result?.instructions)).toContain("agn_run");
     expect(messages[1]?.result).toEqual({});
-    expect(messages[2]?.result?.tools).toHaveLength(10);
+    expect(messages[2]?.result?.tools).toHaveLength(12);
     expect(mcp.out).toEqual([]);
   });
 

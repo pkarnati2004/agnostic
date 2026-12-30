@@ -123,6 +123,7 @@ describe("close work that fails", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
       session: {

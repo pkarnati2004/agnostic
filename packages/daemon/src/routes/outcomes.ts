@@ -11,16 +11,16 @@ import { refreshVerdict } from "../verdict-sweep.js";
  * outcome: "not yet" is an answer, not an error (ADR 022).
  */
 export function outcomeRoutes(ctx: DaemonContext): Hono {
-  return new Hono().get("/tasks/:id/outcome", async (c) => {
-    const task = await ctx.lifecycle.reconcile(resolveTaskId(ctx.ledger, c.req.param("id")));
-    // `agn stop` returns as soon as the task is stopped, so the row this reads may still be being
-    // written: this is the one request that waits for the usage scan and the outcome behind it.
-    await ctx.lifecycle.settled(task.id);
-    // A git read that fails leaves the stored row as it was; it never fails the request.
-    await refreshVerdict(ctx, task).catch((cause: unknown) => {
-      ctx.log.error("outcome not recorded", { taskId: task.id, message: errorMessage(cause) });
-    });
-    const body: OutcomeResponse = { task, outcome: ctx.ledger.outcomes.get(task.id) };
-    return c.json(body);
+  return new Hono().get("/tasks/:id/outcome", async (c) =>
+    c.json(await readTaskOutcome(ctx, c.req.param("id"))),
+  );
+}
+
+export async function readTaskOutcome(ctx: DaemonContext, id: string): Promise<OutcomeResponse> {
+  const task = await ctx.lifecycle.reconcile(resolveTaskId(ctx.ledger, id));
+  await ctx.lifecycle.settled(task.id);
+  await refreshVerdict(ctx, task).catch((cause: unknown) => {
+    ctx.log.error("outcome not recorded", { taskId: task.id, message: errorMessage(cause) });
   });
+  return { task, outcome: ctx.ledger.outcomes.get(task.id) };
 }

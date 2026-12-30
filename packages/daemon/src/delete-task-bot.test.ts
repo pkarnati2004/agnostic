@@ -116,6 +116,7 @@ describe("deleting a task that is not a bot run", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });

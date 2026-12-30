@@ -30,6 +30,7 @@ import { createLogger, type Logger } from "./log.js";
 import { realDetect, realDetectEditors } from "./real-detect.js";
 import { createSecretStore, secretStoreKind } from "./secret-store.js";
 import { serviceDeps, serviceReport } from "./service-lifecycle.js";
+import { readRemoteReport } from "./tailscale.js";
 import type { UpgradeHandler } from "./terminal-socket.js";
 import { resolveUiDist } from "./ui-dist.js";
 import { createVerdictSweep, type VerdictSweep } from "./verdict-sweep.js";
@@ -101,8 +102,10 @@ export async function runDaemon(
     tmuxConfigStale: () => tmuxConfigStale({ paths }),
     tmuxVersion: () => readTmuxVersion(env),
     service: () => serviceReport(serviceDeps(home), process.pid),
+    remote: () => readRemoteReport(port, env, run),
     host: () => hostReport({ platform: process.platform, env, run }),
     secretStore,
+    runProcess: run,
     env,
     home,
     catalog,

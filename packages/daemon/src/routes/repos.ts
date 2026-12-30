@@ -26,20 +26,7 @@ export function repoRoutes(ctx: DaemonContext): Hono {
       if (!query.success) {
         throw requestInvalid(query.error);
       }
-      // A removed repo is in no list: `--all` means the closed ones too, not the hidden ones.
-      const filter = query.data.all
-        ? { status: ["active", "archived"] as const }
-        : { status: "active" as const };
-      // One read transaction, cursor first (ADR 030); reading each repo's config is not part of it.
-      const snapshot = ctx.ledger.transaction(() => {
-        const cursor = ctx.ledger.events.latestId();
-        return { repos: ctx.ledger.repos.list(filter), cursor };
-      });
-      const body: RepoListResponse = {
-        repos: await Promise.all(snapshot.repos.map(row)),
-        cursor: snapshot.cursor,
-      };
-      return c.json(body);
+      return c.json(await readRepoList(ctx, query.data.all));
     })
     .post("/repos", async (c) => {
       // A body that is not JSON at all is the same mistake as a body with the wrong fields.
@@ -71,6 +58,19 @@ export function repoRoutes(ctx: DaemonContext): Hono {
       const body: RemoveRepoResponse = await removeRepo(ctx, repo);
       return c.json(body);
     });
+}
+
+/** Reads the active (or active + archived) repos with cursor and config/path metadata. */
+export async function readRepoList(ctx: DaemonContext, all = false): Promise<RepoListResponse> {
+  const filter = all ? { status: ["active", "archived"] as const } : { status: "active" as const };
+  const snapshot = ctx.ledger.transaction(() => {
+    const cursor = ctx.ledger.events.latestId();
+    return { repos: ctx.ledger.repos.list(filter), cursor };
+  });
+  return {
+    repos: await Promise.all(snapshot.repos.map(row)),
+    cursor: snapshot.cursor,
+  };
 }
 
 /**

@@ -7,8 +7,9 @@ import { TASK_STATUSES } from "./task-status.js";
 export const TaskStatusSchema = z.enum(TASK_STATUSES);
 
 // A task agn started has origin "agn"; one found running in tmux and taken over is "adopted"; a
-// run of a bot (`agn bot run`) is "bot", with the bot's name in `bot`.
-export const TaskOriginSchema = z.enum(["agn", "adopted", "bot"]);
+// run of a bot (`agn bot run`) is "bot", with the bot's name in `bot`; one started over `POST /mcp`
+// by an external client token is "client", with the client's name in `startedBy`.
+export const TaskOriginSchema = z.enum(["agn", "adopted", "bot", "client"]);
 export type TaskOrigin = z.infer<typeof TaskOriginSchema>;
 
 export const TaskSessionSchema = z.object({
@@ -48,6 +49,8 @@ export const TaskSchema = z.object({
   compareId: IdSchema.nullable().default(null),
   // The bot a run belongs to, by name; null for every task a bot did not start.
   bot: z.string().min(1).nullable().default(null),
+  // The MCP client that started the task over POST /mcp, by name; null for local starts.
+  startedBy: z.string().min(1).nullable().default(null),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   recommendation: RecommendationSchema.optional(),

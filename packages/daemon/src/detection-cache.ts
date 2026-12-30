@@ -19,6 +19,7 @@ export type Detection = Omit<
   | "unattended"
   | "schedules"
   | "service"
+  | "remote"
   | "host"
   | "memory"
   | "secretStore"

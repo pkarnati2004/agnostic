@@ -26,6 +26,7 @@ function lazyClient(ctx: CliContext): McpClient {
     profiles: async () => (await client()).profiles(),
     queue: async () => (await client()).queue(),
     runTask: async (repoId, body) => (await client()).runTask(repoId, body),
+    runBot: async (name, body) => (await client()).runBot(name, body),
     handoffTask: async (id, body) => (await client()).handoffTask(id, body),
     stopTask: async (id) => (await client()).stopTask(id),
     resumeTask: async (id) => (await client()).resumeTask(id),

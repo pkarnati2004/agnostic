@@ -30,8 +30,8 @@ import { syncTaskNote } from "./task-note-sync.js";
 import { launchedSession } from "./task-session.js";
 import { runTestCommand } from "./test-command.js";
 
-/** What `agn compare` adds to a run: the group its siblings share, stamped on the queued row. */
-export type StartOptions = { compareId?: string };
+/** Extra options for `startTask`: compare group id and/or remote MCP client name. */
+export type StartOptions = { compareId?: string; startedBy?: string };
 
 /**
  * One run, from the queued row to the live session. The row and its note exist before the worktree
@@ -68,8 +68,9 @@ export async function startTask(
     profileId: profile.id,
     recommendation,
     compareId: opts.compareId ?? null,
-    origin: "agn",
+    origin: opts.startedBy === undefined ? "agn" : "client",
     bot: null,
+    startedBy: opts.startedBy ?? null,
     exclusive: false,
   });
   return await launchQueued(ctx, repo, task, {

@@ -52,6 +52,7 @@ export function doctorResponse(over: Partial<DoctorResponse> = {}): DoctorRespon
       loaded: false,
       runsThisDaemon: false,
     },
+    remote: { tailscale: "missing", enabled: false, url: null },
     host: { platform: "darwin", container: false, awake: "always", awakeDetail: "pmset sleep 0" },
     memory: { path: null, present: false },
     keys: [],

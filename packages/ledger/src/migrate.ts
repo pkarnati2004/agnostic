@@ -8,6 +8,7 @@ import { harnessIds } from "./migrations/005-harness-ids.js";
 import { taskCompareId } from "./migrations/006-task-compare-id.js";
 import { homeRepoAndTaskBot } from "./migrations/007-home-repo-and-task-bot.js";
 import { schedules } from "./migrations/008-schedules.js";
+import { clientsAndTaskOrigin } from "./migrations/009-clients-and-task-origin.js";
 
 export type Migration = { version: number; name: string; sql: string };
 
@@ -20,6 +21,7 @@ const migrations: readonly Migration[] = [
   taskCompareId,
   homeRepoAndTaskBot,
   schedules,
+  clientsAndTaskOrigin,
 ];
 
 // migrate owns this table: it has to read the applied versions before any migration can run.

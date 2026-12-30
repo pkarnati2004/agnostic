@@ -56,7 +56,7 @@ describe("handleRequest", () => {
   it("lists only the tools the server was given", async () => {
     const readOnly = tools.filter((tool) => tool.readOnly);
     const frame = await send(server({ tools: readOnly }), "tools/list");
-    expect(frame.result?.tools).toHaveLength(6);
+    expect(frame.result?.tools).toHaveLength(7);
   });
 
   it("runs a tool against the backend it was handed", async () => {

@@ -43,7 +43,7 @@ export async function startBotRun(
   ctx: DaemonContext,
   name: string,
   req: RunBotRequest,
-  opts: { exclusive: boolean },
+  opts: { exclusive: boolean; startedBy?: string },
 ): Promise<RunBotResponse> {
   assertModeUnattended(req);
   const bot = await readBot(ctx, name);
@@ -73,6 +73,7 @@ export async function startBotRun(
       compareId: null,
       origin: "bot",
       bot,
+      startedBy: opts.startedBy ?? null,
       exclusive: opts.exclusive,
     },
   );

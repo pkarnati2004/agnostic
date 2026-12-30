@@ -15,6 +15,8 @@ export type TaskFilter = {
   compareId?: string;
   /** Exact: the runs of one bot, by name. */
   bot?: string;
+  /** Exact: tasks started by one remote MCP client, by name. */
+  startedBy?: string;
   origin?: TaskOrigin;
   /** No `task.read` newer than the row's latest `task.status` (`UNREAD_CLAUSE`). */
   unread?: true;
@@ -46,6 +48,8 @@ export type TaskQueries = {
   markRead(id: string): Task;
   get(id: string): Task | null;
   list(filter?: TaskFilter): Task[];
+  /** Number of open (queued, running, waiting) tasks started by the given client name. */
+  countOpen(startedBy: string): number;
   /** Distinct compare ids starting with `prefix`, for the daemon's prefix resolution (ADR 004). */
   compareIds(prefix: string): string[];
 };
@@ -69,6 +73,9 @@ export function createTaskQueries(db: Database, events: EventQueries): TaskQueri
   const selectCompareIds = db.prepare(
     "SELECT DISTINCT compare_id FROM tasks WHERE compare_id LIKE ? ORDER BY compare_id",
   );
+  const selectOpenByClient = db.prepare(
+    "SELECT COUNT(*) AS total FROM tasks WHERE started_by = ? AND status IN ('queued', 'running', 'waiting')",
+  );
 
   return {
     insert: insertTask(db, events, get),
@@ -88,6 +95,10 @@ export function createTaskQueries(db: Database, events: EventQueries): TaskQueri
       const sql = `SELECT * FROM tasks${where} ORDER BY created_at DESC, id DESC${limit}`;
       return (db.prepare(sql).all(...values) as TaskRow[]).map(toTask);
     },
+    countOpen(startedBy: string): number {
+      const row = selectOpenByClient.get(startedBy) as { total: number } | undefined;
+      return row?.total ?? 0;
+    },
     compareIds(prefix: string): string[] {
       // The id alphabet has no LIKE wildcards, so a prefix needs no escaping.
       const rows = selectCompareIds.all(`${prefix}%`) as { compare_id: string }[];
@@ -102,7 +113,7 @@ function insertTask(
   get: (id: string) => Task | null,
 ): TaskQueries["insert"] {
   const insertRow = db.prepare(
-    `INSERT INTO tasks (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO tasks (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   return db.transaction((task: Task): Task => {
     // Checked here so a missing parent is not reported as a missing repo: both are the same
@@ -124,6 +135,7 @@ function insertTask(
         task.baseCommit,
         task.compareId,
         task.bot,
+        task.startedBy ?? null,
         task.session === undefined ? null : JSON.stringify(task.session),
         task.recommendation === undefined ? null : JSON.stringify(task.recommendation),
         task.parentTaskId ?? null,

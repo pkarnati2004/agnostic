@@ -93,6 +93,7 @@ export async function adoptTask(ctx: DaemonContext, repo: Repo, req: AdoptReques
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });

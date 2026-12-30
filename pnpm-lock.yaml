@@ -193,6 +193,9 @@ importers:
       '@agnostic/ledger':
         specifier: workspace:*
         version: link:../ledger
+      '@agnostic/mcp':
+        specifier: workspace:*
+        version: link:../mcp
       '@agnostic/recommender':
         specifier: workspace:*
         version: link:../recommender

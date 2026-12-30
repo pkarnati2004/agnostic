@@ -17,22 +17,34 @@ export function recommendRoutes(ctx: DaemonContext): Hono {
     if (!parsed.success) {
       throw requestInvalid(parsed.error);
     }
-    const { repoId, prompt, intent, subscriptionsOnly, dryRun } = parsed.data;
-    const repo = resolveRepoId(ctx.ledger, repoId);
-    const input = await buildRecommendInput(ctx, repo, prompt, {
-      ...(intent === undefined ? {} : { intent }),
-      ...(subscriptionsOnly === undefined ? {} : { subscriptionsOnly }),
-    });
-    const recommendation = recommend(input);
-    if (dryRun !== true) {
-      ctx.ledger.events.append({
-        ts: new Date().toISOString(),
-        repoId: repo.id,
-        kind: "recommendation.made",
-        payload: { recommendation, chosenProfileId: recommendation.recommended.profileId },
-      });
-    }
-    const body: RecommendResponse = { recommendation };
-    return c.json(body);
+    return c.json(await computeRecommend(ctx, parsed.data));
   });
+}
+
+export async function computeRecommend(
+  ctx: DaemonContext,
+  data: {
+    repoId: string;
+    prompt: string;
+    intent?: "implement" | "debug" | "refactor" | "review" | "research" | "ui" | "general";
+    subscriptionsOnly?: boolean;
+    dryRun?: boolean;
+  },
+): Promise<RecommendResponse> {
+  const { repoId, prompt, intent, subscriptionsOnly, dryRun } = data;
+  const repo = resolveRepoId(ctx.ledger, repoId);
+  const input = await buildRecommendInput(ctx, repo, prompt, {
+    ...(intent === undefined ? {} : { intent }),
+    ...(subscriptionsOnly === undefined ? {} : { subscriptionsOnly }),
+  });
+  const recommendation = recommend(input);
+  if (dryRun !== true) {
+    ctx.ledger.events.append({
+      ts: new Date().toISOString(),
+      repoId: repo.id,
+      kind: "recommendation.made",
+      payload: { recommendation, chosenProfileId: recommendation.recommended.profileId },
+    });
+  }
+  return { recommendation };
 }

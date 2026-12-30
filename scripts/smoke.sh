@@ -1306,6 +1306,38 @@ kill "$CATALOG_PID" 2> /dev/null || true
 # Reaped here so the shell does not announce the kill in the middle of the smoke's output.
 wait "$CATALOG_PID" 2> /dev/null || true
 
+echo "smoke: remote MCP clients on POST /mcp and agn remote"
+MCP_PORT="$("$NODE" -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>process.stdout.write(String(p)))})")"
+MCP_HOME="$(mktemp -d)"
+printf 'port: %s\ncatalog_check: false\n' "$MCP_PORT" > "$MCP_HOME/config.yaml"
+agmcp() {
+  AGNOSTIC_HOME="$MCP_HOME" HOME="$EARLY_HOME" PATH="$EMPTY" \
+    "$NODE" --import tsx --conditions development packages/cli/src/main.ts "$@"
+}
+agmcp remote status | grep -q "^remote: off (tailscale not installed)"
+if agmcp remote enable 2> "$WORK/remote-err.txt"; then echo "smoke: remote enable succeeded without tailscale" >&2; exit 1; fi
+grep -q "tailscale" "$WORK/remote-err.txt"
+agmcp remote disable | grep -q "^remote: off"
+agmcp doctor | grep -q "^remote: off"
+CLIENT_JSON="$(agmcp mcp clients add smokeclient --read-only --json)"
+CLIENT_TOK="$("$NODE" -e "process.stdout.write(JSON.parse(process.argv[1]).token)" "$CLIENT_JSON")"
+test -n "$CLIENT_TOK"
+# Main token is refused on /mcp; client token is refused on /tasks and /remote/enable.
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $(cat "$MCP_HOME/auth-token")" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"ping"}' "http://127.0.0.1:$MCP_PORT/mcp")" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLIENT_TOK" "http://127.0.0.1:$MCP_PORT/tasks")" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $CLIENT_TOK" "http://127.0.0.1:$MCP_PORT/remote/enable")" = "401"
+curl -fsS -X POST -H "Authorization: Bearer $CLIENT_TOK" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
+  "http://127.0.0.1:$MCP_PORT/mcp" | grep -q '"protocolVersion":"2025-06-18"'
+curl -fsS -X POST -H "Authorization: Bearer $CLIENT_TOK" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"agn_run","arguments":{"prompt":"hi"}}}' \
+  "http://127.0.0.1:$MCP_PORT/mcp" | grep -q 'client-tool-denied'
+agmcp mcp clients revoke smokeclient | grep -q "^revoked smokeclient;"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $CLIENT_TOK" -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":3,"method":"ping"}' "http://127.0.0.1:$MCP_PORT/mcp")" = "401"
+if grep -qF "$CLIENT_TOK" "$MCP_HOME/logs/agnd.log"; then echo "smoke: client token leaked to agnd.log" >&2; exit 1; fi
+agmcp daemon stop > /dev/null
+rm -rf "$MCP_HOME"
+
 echo "smoke: secrets file store and machine-level connections never leak values"
 SEC_PORT="$("$NODE" -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>process.stdout.write(String(p)))})")"
 SEC_HOME="$(mktemp -d)"

@@ -20,6 +20,8 @@ export type QueuedRow = {
   /** `bot` for a bot run, whose limits the insert checks; `task.created` carries its name. */
   origin: TaskOrigin;
   bot: BotDefinition | null;
+  /** Name of the remote MCP client that started the task, or null for local starts. */
+  startedBy?: string | null;
   /** A schedule fire's: any open run of the bot refuses the insert, whatever its maxRunning. */
   exclusive: boolean;
 };
@@ -56,6 +58,7 @@ export function insertQueued(
       baseCommit: null,
       compareId: of.compareId,
       bot: of.bot?.name ?? null,
+      startedBy: of.startedBy ?? null,
       createdAt: now,
       updatedAt: now,
       ...(recommendation === null ? {} : { recommendation }),

@@ -59,6 +59,8 @@ workspace open. `agn --help` and `agn <command> --help` print the same informati
 | `agn secret set <NAME>` | Store a single-line secret from stdin (piped, or typed with echo off on a terminal) in the macOS Keychain or `~/.agnostic/secrets/`; see [Connections and secrets](connections.md) |
 | `agn secret list` / `agn secret remove <NAME>` | List known secret names, whether each is set in the store or environment, and where it is used, or remove a stored secret |
 | `agn mcp` | Serve agn's commands to an agent over MCP on stdin and stdout; see [docs/mcp.md](docs/mcp.md) |
+| `agn mcp clients add\|list\|revoke` | Issue, list or revoke scoped bearer tokens (`agnc_*`) for remote MCP clients calling `POST /mcp`. Flags on `add`: `--read-only`, `--repos <a,b>`, `--max-running <n>`, `--allow-ignore-budget`, `--allow-skip-tests`, `--allow-bot-run` |
+| `agn remote enable\|status\|disable` | Forward `/mcp` alone over your tailnet through Tailscale Serve (`https://<machine>/mcp`), check status, or remove the `/mcp` forward; see [Remote access](remote.md) |
 | `agn ui` | Open the workspace in your browser. `--no-open` prints the address instead |
 
 Every command prints plain text: one aligned table for a list, `key: value` lines for a single

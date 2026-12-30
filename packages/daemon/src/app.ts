@@ -4,6 +4,8 @@ import type {
   Editor,
   ExecutorProvider,
   HostReport,
+  RemoteReport,
+  run as runProcess,
   ServiceReport,
   TmuxReport,
 } from "@agnostic/core";
@@ -27,6 +29,7 @@ import { botRoutes } from "./routes/bots.js";
 import { branchRoutes } from "./routes/branch.js";
 import { catalogRoutes } from "./routes/catalog.js";
 import { changesRoutes } from "./routes/changes.js";
+import { clientRoutes } from "./routes/clients.js";
 import { compareRoutes } from "./routes/compares.js";
 import { configRoutes } from "./routes/config.js";
 import { connectionRoutes } from "./routes/connections.js";
@@ -34,10 +37,12 @@ import { editorRoutes } from "./routes/editors.js";
 import { eventRoutes } from "./routes/events.js";
 import { healthRoutes } from "./routes/health.js";
 import { hookRoutes } from "./routes/hooks.js";
+import { mcpRoutes } from "./routes/mcp.js";
 import { memoryRoutes } from "./routes/memory.js";
 import { outcomeRoutes } from "./routes/outcomes.js";
 import { profileRoutes } from "./routes/profiles.js";
 import { recommendRoutes } from "./routes/recommend.js";
+import { remoteRoutes } from "./routes/remote.js";
 import { repoRoutes } from "./routes/repos.js";
 import { scheduleRoutes } from "./routes/schedules.js";
 import { secretRoutes } from "./routes/secrets.js";
@@ -81,10 +86,16 @@ export type DaemonDeps = {
   tmuxVersion: () => Promise<TmuxReport>;
   /** Whether a login service runs agnd; read per doctor call from the daemon's own user. */
   service: () => Promise<ServiceReport>;
+  /** Whether Tailscale Serve is forwarding `/mcp`; read per doctor call. */
+  remote: () => Promise<RemoteReport>;
   /** Whether the machine can sleep and whether agnd is in a container; read per doctor call. */
   host: () => Promise<HostReport>;
   /** The active secret store (keychain or 0600 files), read per call so config changes apply. */
   secretStore: () => Promise<SecretStore>;
+  /** Process runner used for `tailscale` commands; injected so tests never touch real Tailscale. */
+  runProcess: typeof runProcess;
+  /** Poll interval for `agn_wait` over `/mcp`, overridden in tests. */
+  mcpPollMs?: number;
   /** The base environment every harness is launched with: the daemon's own, scrubbed. */
   env: Record<string, string>;
   /** The user's home, where the harnesses keep their auth files. */
@@ -155,6 +166,9 @@ export function createApp(deps: DaemonDeps): {
   app.route("/", configRoutes(ctx));
   app.route("/", connectionRoutes(ctx));
   app.route("/", secretRoutes(ctx));
+  app.route("/", clientRoutes(ctx));
+  app.route("/", mcpRoutes(ctx));
+  app.route("/", remoteRoutes(ctx));
   app.route("/", memoryRoutes(ctx));
   app.route("/", botRoutes(ctx));
   app.route("/", scheduleRoutes(ctx));

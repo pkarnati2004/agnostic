@@ -29,6 +29,7 @@ function task(over: Partial<Task> = {}): Task {
     baseCommit: "c0ffee1",
     compareId: "cmp1",
     bot: null,
+    startedBy: null,
     createdAt: "2026-09-22T11:56:00.000Z",
     updatedAt: "2026-09-22T11:56:00.000Z",
     ...over,

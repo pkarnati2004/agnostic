@@ -37,6 +37,7 @@ export async function handoffTask(
   ctx: DaemonContext,
   parent: Task,
   req: HandoffTaskRequest,
+  opts: { startedBy?: string } = {},
 ): Promise<HandoffTaskResponse> {
   // A parent stopped a moment ago may still be closing, and that work reads its worktree and
   // writes its outcome row; the changes this hands to the child are read after it (ADR 021).
@@ -61,6 +62,7 @@ export async function handoffTask(
     spec: note.spec,
     at: new Date().toISOString(),
     body,
+    startedBy: opts.startedBy ?? null,
   });
   // The section is found by the timestamp the child row carries, so the row is what dates it.
   await appendHandoff(ctx, repo, from, note, {
@@ -133,7 +135,14 @@ async function appendHandoff(
   }
 }
 
-type ChildInput = { from: Task; profileId: string; spec: string; at: string; body: string };
+type ChildInput = {
+  from: Task;
+  profileId: string;
+  spec: string;
+  at: string;
+  body: string;
+  startedBy: string | null;
+};
 
 /**
  * The child row and the event that explains it are one transaction, and the event belongs to the
@@ -150,10 +159,11 @@ function insertChild(ctx: DaemonContext, repo: Repo, input: ChildInput): Task {
     worktreePath: repo.kind === "git" ? worktreePath(ctx.paths, repo.id, id) : null,
     branch: null,
     status: "queued",
-    origin: "agn",
+    origin: input.startedBy === null ? "agn" : "client",
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: input.startedBy,
     parentTaskId: input.from.id,
     // The prompt composer finds the section by this timestamp, so the row and the note share it.
     createdAt: input.at,

@@ -55,6 +55,7 @@ function seed(opts: { worktreePath?: string; cwd?: string } = {}): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     status: "stopped",
     origin: "agn",
     createdAt: now,

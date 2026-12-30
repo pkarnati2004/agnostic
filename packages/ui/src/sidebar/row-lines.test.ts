@@ -77,6 +77,24 @@ describe("rowSecondLine for a task no bot started", () => {
         UNTESTED,
       ).text,
     ).toBe("agn/x · bot daily");
+    expect(
+      rowSecondLine(
+        task({ status: "running", origin: "client", startedBy: "rakazo", branch: "agn/x" }),
+        UNTESTED,
+      ).text,
+    ).toBe("agn/x · from rakazo");
+    expect(
+      rowSecondLine(
+        task({
+          status: "running",
+          origin: "bot",
+          bot: "daily",
+          startedBy: "rakazo",
+          branch: null,
+        }),
+        UNTESTED,
+      ).text,
+    ).toBe("no branch · bot daily · from rakazo");
   });
 });
 

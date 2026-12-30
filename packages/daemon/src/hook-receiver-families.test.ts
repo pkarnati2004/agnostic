@@ -53,6 +53,7 @@ function seed(harness: HarnessId): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

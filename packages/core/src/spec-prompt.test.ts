@@ -36,6 +36,7 @@ function task(id: string, title: string): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: NOW,
     updatedAt: NOW,
   };

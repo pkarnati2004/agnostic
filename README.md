@@ -85,6 +85,8 @@ agn handoff <task> --to codex      # stop, write a note, continue with another a
 agn compare "fix the flaky test"   # one prompt on several agents, then pick one
 agn usage                          # today and this week, per plan
 agn mcp                            # agnostic's commands as MCP tools for an agent
+agn mcp clients add <name>         # issue a scoped token for a remote MCP client on /mcp
+agn remote enable                  # forward /mcp over your tailnet via Tailscale Serve
 agn connect add linear --url ...   # machine-level MCP server shared across repos and bots
 agn secret set LINEAR_API_KEY      # store a credential in Keychain or 0600 file
 agn daemon install                 # start the daemon at login and after a crash
@@ -119,6 +121,7 @@ Model overrides (Kimi in Claude Code, a local model in Codex, anything through O
 - [Usage and cost: what agn counts](docs/usage.md)
 - [Catalog: what it holds, how it updates](docs/catalog.md)
 - [MCP: agn's commands as tools for an agent](docs/mcp.md)
+- [Remote access: `/mcp` on your tailnet](docs/remote.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
 ## Contributing

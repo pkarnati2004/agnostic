@@ -41,6 +41,7 @@ describe("start-up sweep of queued tasks", () => {
           baseCommit: null,
           compareId: null,
           bot: null,
+          startedBy: null,
           createdAt: now,
           updatedAt: now,
         });
@@ -99,6 +100,7 @@ describe("start-up reconcile", () => {
           baseCommit: null,
           compareId: null,
           bot: null,
+          startedBy: null,
           createdAt: now,
           updatedAt: now,
         });

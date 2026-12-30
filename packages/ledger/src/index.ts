@@ -1,3 +1,4 @@
+export type { ClientQueries, StoredClient } from "./client-queries.js";
 export { LedgerError } from "./error.js";
 export type { EventQueries } from "./event-queries.js";
 export { type Ledger, openLedger } from "./ledger.js";

@@ -2,7 +2,7 @@
 
 Write the bot once with `agn bot add <bot>`. Then run `agn schedule add <bot> --daily 08:30`, and agnd starts a run of the bot every day at 08:30. `agn schedule list` shows each schedule, when it runs next, and the problem that stops it when there is one. A scheduled run is an ordinary bot run: it has the bot's limits, it shows in `agn status`, and its final message is saved as `result.md`. See [bots.md](bots.md).
 
-Schedules fire only while agnd is running on a machine that is awake. `agn daemon status` says whether it is running.
+Schedules fire only while agnd is running on a machine that is awake. `agn daemon status` says whether it is running; `agn daemon install` starts agnd at login and restarts it after a crash (see [Run it as a service](setup.md#run-it-as-a-service)).
 
 The workspace's Schedules tab lists, adds, pauses, resumes, runs and removes schedules too; see [Schedules](workspace.md#schedules).
 

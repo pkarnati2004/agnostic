@@ -1,4 +1,18 @@
-import type { ApiKeyReport, ConnectionRow, DoctorResponse } from "@agnostic/core";
+import type { ApiKeyReport, ConnectionRow, DoctorResponse, RemoteReport } from "@agnostic/core";
+
+/** Whether Tailscale Serve forwards `/mcp` to this daemon. */
+export function remoteDoctorLine(remote: RemoteReport): string {
+  if (remote.enabled && remote.url !== null) {
+    return `remote: ${remote.url}`;
+  }
+  if (remote.tailscale === "missing") {
+    return "remote: off (tailscale not installed)";
+  }
+  if (remote.tailscale === "signed-out") {
+    return "remote: off (tailscale signed out)";
+  }
+  return "remote: off";
+}
 
 /** One line per set provider key, naming whether the secret store or the daemon's env supplies it. */
 export function keyLines(keys: ApiKeyReport[]): string[] {

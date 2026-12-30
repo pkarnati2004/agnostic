@@ -47,6 +47,7 @@ export const run: Task = {
   baseCommit: null,
   compareId: null,
   bot: "daily",
+  startedBy: null,
   createdAt: "2026-12-10T10:00:00.000Z",
   updatedAt: "2026-12-10T10:00:00.000Z",
 };

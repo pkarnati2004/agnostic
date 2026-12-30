@@ -60,6 +60,7 @@ function task(over: Partial<Task> = {}): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: NOW,
     updatedAt: NOW,
     ...over,

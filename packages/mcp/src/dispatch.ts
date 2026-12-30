@@ -14,7 +14,7 @@ import { type McpTool, type ToolResult, toolDefinition, toolError, toolResult } 
 import { findTool } from "./tools.js";
 
 /** The revision agn implements. The server answers with it whatever the client asked for. */
-const PROTOCOL_VERSION = "2025-06-18";
+export const PROTOCOL_VERSION = "2025-06-18";
 
 const INSTRUCTIONS =
   "agn runs coding agents on tasks. Each task gets a git worktree and a branch of its own, its own agent session, and a record of what it changed and what it cost. agn_status and agn_task read that state, agn_recommend says which agent suits a prompt, and agn_run starts an agent on a task in its own worktree and answers at once - the agent goes on working after the call has returned. agn_stop ends a session, agn_resume brings one back, and agn_handoff passes a task's work to another agent with a note.";
@@ -32,6 +32,8 @@ export type McpServer = {
   refuse(name: string): CoreError | null;
   /** For a failure agn has no code for; the CLI writes stderr, the daemon its log. */
   reportInternal(tool: string, cause: unknown): void;
+  /** Optional poll interval for `agn_wait` in ms (overrides backend default in tests). */
+  pollMs?: number;
 };
 
 /** One request in, its one response frame out; reading and writing the frames is the host's job. */
@@ -87,7 +89,8 @@ async function call(
     const message = `invalid arguments for ${tool.name}`;
     return errorFrame(id, INVALID_PARAMS, message, describeIssues(args.error));
   }
-  return await invoke(server, backend, id, tool, args.data);
+  const bound = server.pollMs === undefined ? backend : { ...backend, pollMs: server.pollMs };
+  return await invoke(server, bound, id, tool, args.data);
 }
 
 async function invoke(

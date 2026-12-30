@@ -14,6 +14,7 @@ export type McpClient = Pick<
   | "profiles"
   | "queue"
   | "runTask"
+  | "runBot"
   | "handoffTask"
   | "stopTask"
   | "resumeTask"
@@ -26,4 +27,6 @@ export type McpBackend = {
   resolveRepo(flag: string | undefined): Promise<string>;
   /** The task a tool works on when it is given none; null when the host has no such default. */
   defaultTaskId(): Promise<string | null>;
+  /** Poll interval for `agn_wait` in ms; defaults to 2000ms. */
+  pollMs?: number;
 };

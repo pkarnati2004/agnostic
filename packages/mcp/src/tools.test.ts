@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { findTool, tools } from "./tools.js";
 
-const READ = ["agn_status", "agn_task", "agn_recommend", "agn_usage", "agn_profiles", "agn_queue"];
-const WRITE = ["agn_run", "agn_handoff", "agn_stop", "agn_resume"];
+const READ = [
+  "agn_status",
+  "agn_task",
+  "agn_wait",
+  "agn_recommend",
+  "agn_usage",
+  "agn_profiles",
+  "agn_queue",
+];
+const WRITE = ["agn_run", "agn_handoff", "agn_stop", "agn_resume", "agn_bot_run"];
 
 describe("the tool list", () => {
-  it("holds the nine tools of ADR 036 Q11 and agn_queue, the six read ones first", () => {
+  it("holds the seven read tools first, then the five write tools", () => {
     expect(tools.map((tool) => tool.name)).toEqual([...READ, ...WRITE]);
   });
 

@@ -43,6 +43,7 @@ function botRun(status: TaskStatus): Task {
     baseCommit: null,
     compareId: null,
     bot: "daily",
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });

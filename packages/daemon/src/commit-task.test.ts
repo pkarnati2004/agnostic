@@ -89,6 +89,7 @@ function seedAdopted(repo: Repo, opts: { cwd: string; branch: string }): Task {
     baseCommit: null,
     compareId: null,
     bot: null,
+    startedBy: null,
     createdAt: now,
     updatedAt: now,
   });
@@ -206,6 +207,7 @@ describe("POST /tasks/:id/commit", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });

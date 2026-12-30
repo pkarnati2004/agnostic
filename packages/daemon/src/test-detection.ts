@@ -9,6 +9,7 @@ import {
   type HarnessReport,
   type HostReport,
   type Profile,
+  type RemoteReport,
   type ServiceReport,
 } from "@agnostic/core";
 import {
@@ -158,4 +159,11 @@ export const NO_SERVICE: ServiceReport = {
   file: null,
   loaded: false,
   runsThisDaemon: false,
+};
+
+/** A machine with no Tailscale remote forward, so no route test calls `tailscale`. */
+export const NO_REMOTE: RemoteReport = {
+  tailscale: "missing",
+  enabled: false,
+  url: null,
 };

@@ -59,6 +59,7 @@ export function profileRoutes(ctx: DaemonContext): Hono {
         tmux: await ctx.tmuxVersion(),
         schedules: await scheduleRows(ctx),
         service: await ctx.service(),
+        remote: await ctx.remote(),
         host: await ctx.host(),
         memory: await memoryReport(ctx),
         secretStore: store.kind,

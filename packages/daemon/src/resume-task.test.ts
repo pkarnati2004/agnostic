@@ -178,6 +178,7 @@ describe("POST /tasks/:id/resume", () => {
       baseCommit: null,
       compareId: null,
       bot: null,
+      startedBy: null,
       createdAt: now,
       updatedAt: now,
     });
