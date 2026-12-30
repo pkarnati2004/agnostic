@@ -179,7 +179,7 @@ function WorkspaceCentre({ page, actions, token }: ColumnProps & { token: string
       flash={dialogs.flash}
       usageStamp={state.usageStamp}
       onPick={task.pick}
-      onNewTask={() => composer.openNewTask(null)}
+      onNewTask={(prompt) => composer.openNewTask(prompt ?? null)}
       defaultRepoId={page.repo?.id ?? null}
       seed={composer.seed}
       onStarted={task.started}

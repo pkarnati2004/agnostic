@@ -2,11 +2,20 @@ import type { CentreProps } from "./centre";
 import { CompareView } from "./compare/compare-view";
 import { Centred } from "./layout/centred";
 import { MemoryTab } from "./memory/memory-tab";
+import { ProjectView } from "./project/project-view";
 import { SchedulesTab } from "./schedules/schedules-tab";
 import { activeRepos } from "./sidebar/group-tasks";
 import { BotTabs } from "./tabs/bot-tabs";
 import { compareNotice, siblingsOf, type TabItem } from "./tabs/tab-items";
-import { compareIdOf, MEMORY_TAB, NEW_TASK_TAB, SCHEDULES_TAB } from "./tabs/tabs-state";
+import {
+  botTabId,
+  compareIdOf,
+  MEMORY_TAB,
+  NEW_BOT_TAB,
+  NEW_TASK_TAB,
+  projectIdOf,
+  SCHEDULES_TAB,
+} from "./tabs/tabs-state";
 import { TaskTabs } from "./tabs/task-tabs";
 import { NewTaskTab } from "./task/new-task-tab";
 import type { TaskViewMode } from "./task/task-view-toggle";
@@ -66,9 +75,12 @@ export function CentreTabs(props: CentreTabsProps) {
   );
 }
 
-/** The views mounted only while their tab is in front: a compare and Schedules. */
+/** The views mounted only while their tab is in front: a compare, Schedules, and Project view. */
 function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
   const { tabs, dispatchTabs, tasks, client, compareId } = props;
+  const projectId = projectIdOf(tabs.active);
+  const projectRepo =
+    projectId === null ? null : (props.repos.find((repo) => repo.id === projectId) ?? null);
   return (
     <>
       {compareId !== null && (
@@ -92,6 +104,20 @@ function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
           onChanged={props.schedules.refresh}
           onStarted={props.onRan}
           onAddSchedule={() => props.onAddSchedule(null)}
+        />
+      )}
+      {projectRepo !== null && (
+        <ProjectView
+          repo={projectRepo}
+          tasks={Object.values(tasks)}
+          bots={props.bots.bots ?? []}
+          now={props.now}
+          client={client}
+          onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
+          onOpenBot={(name) => dispatchTabs({ type: "open", taskId: botTabId(name) })}
+          onNewBot={() => dispatchTabs({ type: "open", taskId: NEW_BOT_TAB })}
+          onNewTask={(prompt) => props.onNewTask(prompt ?? null)}
+          onSettings={props.onSettings}
         />
       )}
     </>

@@ -1,7 +1,10 @@
 import type { MemoryFileResponse, MemoryFolder } from "@agnostic/core";
 import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
+import { Kanban } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { asDaemonApiError } from "../api/error";
+import { isBoardPath } from "../boards/board-markdown";
+import { BoardView } from "../boards/board-view";
 import { Button } from "../components/button";
 import { FailureNotice } from "../notice/failure-notice";
 import { CopyButton } from "../settings/copy-button";
@@ -42,6 +45,7 @@ export function MemoryFileView({
   const [writeError, setWriteError] = useState<DaemonApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [staleList, setStaleList] = useState(false);
+  const [boardMode, setBoardMode] = useState(false);
   const dirty = read.answer !== null && draft !== read.answer.text;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -50,6 +54,9 @@ export function MemoryFileView({
   useEffect(() => {
     const switched = lastPathRef.current !== path;
     lastPathRef.current = path;
+    if (switched) {
+      setBoardMode(false);
+    }
     if (!switched && reload > 0 && dirtyRef.current) {
       setStaleList(true);
       return;
@@ -76,8 +83,8 @@ export function MemoryFileView({
     };
   }, [client, path, reload]);
 
-  async function save() {
-    if (read.answer === null || !dirty || busy) {
+  async function saveText(nextText: string) {
+    if (read.answer === null || busy) {
       return;
     }
     setBusy(true);
@@ -85,13 +92,14 @@ export function MemoryFileView({
     try {
       const saved = await client.writeMemoryFile({
         path,
-        text: draft,
+        text: nextText,
         modifiedAt: read.answer.modifiedAt,
       });
+      setDraft(nextText);
       setRead({
         answer: {
           ...read.answer,
-          text: draft,
+          text: nextText,
           size: saved.file.size,
           modifiedAt: saved.file.modifiedAt,
         },
@@ -104,6 +112,13 @@ export function MemoryFileView({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function save() {
+    if (!dirty) {
+      return;
+    }
+    await saveText(draft);
   }
 
   function revert() {
@@ -140,6 +155,17 @@ export function MemoryFileView({
         <CopyButton text={`${root}/${path}`} label="Copy the full path" />
         {read.answer !== null && (
           <>
+            {isBoardPath(path) && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setBoardMode(!boardMode)}
+              >
+                <Kanban />
+                {boardMode ? "Markdown" : "Open as Board"}
+              </Button>
+            )}
             <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <span>Move to</span>
               <select
@@ -172,15 +198,25 @@ export function MemoryFileView({
       )}
       {read.error !== null && <FailureNotice error={read.error} />}
       {writeError !== null && <FailureNotice error={writeError} />}
-      {read.answer !== null && (
-        <textarea
-          data-file={read.answer.path}
-          aria-label={read.answer.path}
-          value={draft}
-          disabled={busy}
-          onChange={(event) => setDraft(event.target.value)}
-          className="min-h-0 flex-1 resize-none overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-4 py-4 text-[13px] leading-relaxed focus:outline-none"
+      {read.answer !== null && boardMode && isBoardPath(path) ? (
+        <BoardView
+          markdown={draft}
+          path={path}
+          saving={busy}
+          onSave={(next) => void saveText(next)}
+          onViewMarkdown={() => setBoardMode(false)}
         />
+      ) : (
+        read.answer !== null && (
+          <textarea
+            data-file={read.answer.path}
+            aria-label={read.answer.path}
+            value={draft}
+            disabled={busy}
+            onChange={(event) => setDraft(event.target.value)}
+            className="min-h-0 flex-1 resize-none overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-4 py-4 text-[13px] leading-relaxed focus:outline-none"
+          />
+        )
       )}
     </div>
   );

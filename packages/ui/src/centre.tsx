@@ -85,8 +85,8 @@ export type CentreProps = {
   /** The task whose handoff dialog the command palette opened, or null while none is open. */
   handoffFor: string | null;
   onHandoffFor: (taskId: string | null) => void;
-  /** The "+" at the end of the tab strip, which is the same New task the sidebar offers. */
-  onNewTask: () => void;
+  /** The "+" at the end of the tab strip, or a board card's Start task with an optional prompt. */
+  onNewTask: (seedPrompt?: string | null) => void;
   /** The page's `GET /bots` read: which bot tabs draw, and the writes that re-read it. */
   bots: BotsState;
   /** A run a bot tab started: unlike `onStarted`, the composer's tab stays where it is. */
@@ -129,7 +129,7 @@ export function Centre(props: CentreProps) {
           repoNames={repoNames}
           onActivate={(taskId) => dispatchTabs({ type: "activate", taskId })}
           onClose={(taskId) => dispatchTabs({ type: "close", taskId })}
-          onNewTask={props.onNewTask}
+          onNewTask={() => props.onNewTask(null)}
         />
       )}
       {active !== undefined && (
