@@ -2,6 +2,7 @@ import {
   type DoctorResponse,
   type HostReport,
   type MemoryReport,
+  type RemoteReport,
   type ScheduleRow,
   type ServiceReport,
   serviceName,
@@ -14,14 +15,21 @@ export type RemoteCheck = { name: CheckName; state: CheckState; text: string; hi
 const AWAKE_HINTS: Record<HostReport["platform"], string> = {
   darwin: "sudo pmset -c sleep 0; keep the lid open or attach a display",
   linux: "sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target",
-  other: "check it yourself: pmset -g | systemctl status sleep.target",
+  other: "check it yourself: pmset -g or systemctl status sleep.target",
 };
 
-/** What an always-on host needs, read from one doctor response; `remote` joins with `agn remote`. */
+const AWAKE_UNKNOWN_HINTS: Record<HostReport["platform"], string> = {
+  darwin: "check it yourself: pmset -g",
+  linux: "check it yourself: systemctl status sleep.target",
+  other: "check it yourself: pmset -g or systemctl status sleep.target",
+};
+
+/** What an always-on host needs, read from one doctor response. */
 export function remoteChecks(response: DoctorResponse): RemoteCheck[] {
   return [
     serviceCheck(response.service, response.host),
     awakeCheck(response.host),
+    remoteCheck(response.remote, response.host),
     agentsCheck(response),
     memoryCheck(response.memory),
     schedulesCheck(response.schedules),
@@ -95,11 +103,41 @@ function awakeCheck(host: HostReport): RemoteCheck {
         "awake",
         "warn",
         `could not read the sleep setting (${host.awakeDetail})`,
-        AWAKE_HINTS.other,
+        AWAKE_UNKNOWN_HINTS[host.platform],
       );
     case "not-applicable":
       return check("awake", "n/a", "the host decides; see docs/self-host.md");
   }
+}
+
+function remoteCheck(remote: RemoteReport, host: HostReport): RemoteCheck {
+  if (host.container) {
+    return check(
+      "remote",
+      "n/a",
+      "tailscale runs on the host: check with tailscale serve status there",
+    );
+  }
+  if (remote.enabled && remote.url !== null) {
+    return check("remote", "ok", remote.url);
+  }
+  if (remote.tailscale === "missing") {
+    return check(
+      "remote",
+      "fail",
+      "off (tailscale not installed)",
+      "install Tailscale, then agn remote enable",
+    );
+  }
+  if (remote.tailscale === "signed-out") {
+    return check(
+      "remote",
+      "fail",
+      "off (tailscale signed out)",
+      "tailscale up, then agn remote enable",
+    );
+  }
+  return check("remote", "fail", "off", "agn remote enable");
 }
 
 /** An agent a bot can run on: installed, in `unattended`, and signed in. */
@@ -135,7 +173,7 @@ function agentsHint(response: DoctorResponse, installed: DoctorResponse["harness
     return `sign in to ${ids} on this machine, then agn doctor`;
   }
   if (response.unattended.length === 0) {
-    return "no agent on this machine has a one-shot form";
+    return "no agent agn supports can run unattended";
   }
   return `install ${response.unattended.join(" or ")} on this machine and sign in, then agn doctor`;
 }

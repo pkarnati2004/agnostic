@@ -1,0 +1,12 @@
+services:
+  agn:
+    build: .
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - agn-home:/home/node
+      - ${AGN_MEMORY:-./memory}:/home/node/agnostic-memory
+      - ${AGN_REPOS:-./repos}:/home/node/repos
+volumes:
+  agn-home: {}

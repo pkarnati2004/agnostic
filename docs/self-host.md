@@ -141,9 +141,7 @@ In the container, run each command with `docker compose exec agn` in front.
 
 ## Reaching it from other devices
 
-`agn remote` and `agn mcp clients` are not in this release yet. This section describes them as they will ship.
-
-On a bare install, Tailscale forwards `/mcp` from your tailnet to the daemon:
+On a bare install, Tailscale forwards `/mcp` from your tailnet to the daemon (see [Remote access](remote.md)):
 
 ```bash
 agn remote enable                 # prints the https://<machine>.<tailnet>.ts.net/mcp address
@@ -165,19 +163,21 @@ The workspace page is not reachable through the proxy yet.
 
 ## Checking it
 
-`agn doctor --remote` prints one line per check, a `hint:` line under each that needs fixing, and a summary. It prints five check lines until `agn remote` ships, and six after. On a Mac with nothing set up:
+`agn doctor --remote` prints six check lines, a `hint:` line under each that needs fixing, and a summary. On a Mac with nothing set up:
 
 ```
 fail  service: not installed
       hint: agn daemon install
 fail  awake: this machine sleeps after 10 min on this power source
       hint: sudo pmset -c sleep 0; keep the lid open or attach a display
+fail  remote: off (tailscale not installed)
+      hint: install Tailscale, then agn remote enable
 fail  agents: no signed-in agent can run unattended
       hint: install claude-code or codex on this machine and sign in, then agn doctor
 fail  memory: not set
       hint: agn memory init
 ok    schedules: none
-ready: no (4 to fix)
+ready: no (5 to fix)
 ```
 
 Each line is one of four states:
@@ -193,7 +193,7 @@ The lines:
 
 - `service`: whether launchd or systemd runs the daemon. `ok` when the service is loaded and runs this daemon. `fail` with `agn daemon install` when no service is installed, and with `agn daemon start` when it is installed but not loaded. `warn` with `agn daemon restart` when the service is loaded but this daemon was started from a terminal. `warn` with `agn daemon status` when agn could not read the service's state. `n/a` in a container, where the container runtime restarts the daemon, and on a system with neither launchd nor systemd.
 - `awake`: whether the machine can sleep. `ok` when sleep is off. `fail` when it can sleep, with the hint `sudo pmset -c sleep 0; keep the lid open or attach a display` on a Mac and `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target` on Linux. `warn` when agn could not read the setting. `n/a` in a container, where the host decides.
-- `remote`: whether `/mcp` is forwarded to the daemon. This line arrives with `agn remote`. `ok` names the address. `fail` names what is missing: Tailscale, its sign-in, or `agn remote enable`. `n/a` in a container, where Tailscale runs on the host.
+- `remote`: whether `/mcp` is forwarded to the daemon (see [Remote access](remote.md)). `ok` names the address. `fail` names what is missing: Tailscale, its sign-in, or `agn remote enable`. `n/a` in a container, where Tailscale runs on the host.
 - `agents`: whether an agent that can run unattended is installed and signed in. `ok` reads, for example, `claude-code signed in and can run unattended`. `fail` when none is; with none installed the hint is `install claude-code or codex on this machine and sign in, then agn doctor`, and with one installed but signed out it names that agent. `warn` with `start it once by hand, then agn doctor` when agn cannot tell whether the agent is signed in.
 - `memory`: whether the memory folder is set and exists. `fail` with `agn memory init` when it reads `not set`. `fail` with `create it, or agn memory init <path>` when it reads `<path> is set but missing`.
 - `schedules`: how many schedules there are and whether any has a problem. `warn` with `agn schedule list` when one does.

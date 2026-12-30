@@ -46,7 +46,7 @@ export function doctorCommand(ctx: CliContext): Command {
     .addOption(
       new Option(
         "--remote",
-        "check this machine as an always-on host: service, sleep, agents, memory, schedules",
+        "check this machine as an always-on host: service, sleep, remote access, agents, memory, schedules",
       ).conflicts("plan"),
     )
     .action(async (flags: { plan: string[]; verbose?: boolean; remote?: boolean }) => {

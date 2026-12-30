@@ -19,6 +19,7 @@ const ready = doctorResponse({
     loaded: true,
     runsThisDaemon: true,
   },
+  remote: { tailscale: "ready", enabled: true, url: "https://mac.tail.ts.net/mcp" },
   memory: { path: "/Users/dev/agnostic-memory", present: true },
 });
 
@@ -40,7 +41,7 @@ describe("agn doctor --remote", () => {
     const cli = createTestContext({ client: daemon(notReady).client });
     expect(await runMain(argv("--remote"), cli.ctx)).toBe(1);
     expect(cli.out[0]).toBe("fail  service: not installed");
-    expect(cli.out.at(-1)).toBe("ready: no (3 to fix)");
+    expect(cli.out.at(-1)).toBe("ready: no (4 to fix)");
     expect(cli.out.some((line) => line.startsWith("harness"))).toBe(false);
   });
 
@@ -57,7 +58,7 @@ describe("agn doctor --remote", () => {
     const body = JSON.parse(cli.out.join("\n"));
     expect(Object.keys(body)).toEqual(["ready", "checks"]);
     expect(body.ready).toBe(false);
-    expect(body.checks).toHaveLength(5);
+    expect(body.checks).toHaveLength(6);
   });
 
   it("asks no plan question on a terminal, even with a plan unknown", async () => {
@@ -77,5 +78,31 @@ describe("agn doctor --remote", () => {
     expect(await runMain(argv("--remote", "--plan", "claude=max20"), cli.ctx)).toBe(2);
     expect(requests).toEqual([]);
     expect(cli.err.join("\n")).toContain("--remote");
+  });
+
+  it("reports remote check states for signed-out, ready-off, and container", async () => {
+    for (const [remote, host, expected] of [
+      [
+        { tailscale: "signed-out" as const, enabled: false, url: null },
+        undefined,
+        "off (tailscale signed out)",
+      ],
+      [{ tailscale: "ready" as const, enabled: false, url: null }, undefined, "remote: off"],
+      [
+        { tailscale: "missing" as const, enabled: false, url: null },
+        {
+          platform: "linux" as const,
+          container: true,
+          awake: "not-applicable" as const,
+          awakeDetail: null,
+        },
+        "n/a   remote:",
+      ],
+    ] as const) {
+      const res = doctorResponse({ remote, ...(host === undefined ? {} : { host }) });
+      const cli = createTestContext({ client: daemon(res).client });
+      await runMain(argv("--remote"), cli.ctx);
+      expect(cli.out.join("\n")).toContain(expected);
+    }
   });
 });

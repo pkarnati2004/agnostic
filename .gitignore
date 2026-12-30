@@ -14,5 +14,7 @@ coverage/
 .agents
 build/
 release/
+/memory/
+/repos/
 # A common global ignore lists macOS's "Icon\r" file as `Icon`, which also matches this folder.
 !/packages/desktop/icon/

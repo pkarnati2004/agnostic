@@ -46,3 +46,13 @@ With CSC_NAME missing, or with neither the keychain profile nor the full Apple I
    2. Open `https://github.com/pkarnati2004/agnostic/releases/new?tag=v<version>`.
    3. Upload the dmg and the zip, then publish.
 3. Check: open the dmg on a Mac that has never built agnostic; the app opens without a Gatekeeper warning.
+
+## Container image
+
+The repository ships a `Dockerfile` and `compose.yaml` (`build: .`) that package the tarball `pnpm pack:npm` creates on `node:22-bookworm-slim` with `tmux`, `git`, and `ca-certificates`.
+
+1. `pnpm pack:npm` writes `build/npm/agnostic-dev-<version>.tgz`.
+2. Build locally: `docker buildx build --platform linux/amd64,linux/arm64 -t agnostic-dev:<version> .` (or `docker compose build` for the host architecture).
+3. `pnpm smoke:image` packs, builds `agnostic-dev:smoke`, verifies uid `1000`, checks `docker history` carries no secrets, boots the container, and checks `agn doctor --remote`.
+
+Publishing the image to a public registry is not configured yet; users build locally from a checkout as described in [Self-host](self-host.md#the-container-image).

@@ -34,7 +34,7 @@ agnostic is a local-first workspace for the coding agents you already have. Desc
 - No telemetry, no account, no server of ours.
 - Your agents talk to their own providers with your logins or keys. agn starts them and reads the files they write on this machine. What they send is between you and that provider.
 - A connection (an MCP server you add) is called by the agent, not by agn.
-- `agn remote` is not in this release yet. When it ships, `agn remote enable` configures a proxy you run (Tailscale) in front of a daemon that still listens on `127.0.0.1`. The proxy forwards `/mcp` alone, to clients holding a token you issued.
+- `agn remote enable` configures a proxy you run (Tailscale) in front of a daemon that still listens on `127.0.0.1`. The proxy forwards `/mcp` alone, to clients holding a token you issued. See [Remote access](docs/remote.md).
 - Everything agn stores is under `~/.agnostic` and the memory folder you chose.
 
 ## Install

@@ -128,7 +128,7 @@ describe("remoteChecks: awake", () => {
     expect(checkOf("awake", { host: unread })).toMatchObject({
       state: "warn",
       text: "could not read the sleep setting (pmset is not on the daemon's PATH)",
-      hint: "check it yourself: pmset -g | systemctl status sleep.target",
+      hint: "check it yourself: pmset -g",
     });
   });
 
@@ -175,10 +175,10 @@ describe("remoteChecks: agents", () => {
     });
   });
 
-  it("says no agent has a one-shot form when unattended is empty", () => {
+  it("says no agent agn supports can run unattended when unattended is empty", () => {
     expect(checkOf("agents", { unattended: [] })).toMatchObject({
       state: "fail",
-      hint: "no agent on this machine has a one-shot form",
+      hint: "no agent agn supports can run unattended",
     });
   });
 
@@ -231,7 +231,7 @@ describe("remoteChecks: schedules", () => {
 });
 
 describe("remoteLines", () => {
-  it("prints the five checks in order, hints under fail and warn, and counts fails only", () => {
+  it("prints the six checks in order, hints under fail and warn, and counts fails only", () => {
     const host: HostReport = {
       platform: "darwin",
       container: false,
@@ -242,6 +242,7 @@ describe("remoteLines", () => {
     expect(checks.map((check) => check.name)).toEqual([
       "service",
       "awake",
+      "remote",
       "agents",
       "memory",
       "schedules",
@@ -251,12 +252,14 @@ describe("remoteLines", () => {
       "      hint: agn daemon install",
       "fail  awake: this machine sleeps after 10 min on this power source",
       "      hint: sudo pmset -c sleep 0; keep the lid open or attach a display",
+      "fail  remote: off (tailscale not installed)",
+      "      hint: install Tailscale, then agn remote enable",
       "fail  agents: no signed-in agent can run unattended",
       "      hint: install claude-code or codex on this machine and sign in, then agn doctor",
       "fail  memory: not set",
       "      hint: agn memory init",
       "ok    schedules: none",
-      "ready: no (4 to fix)",
+      "ready: no (5 to fix)",
     ]);
   });
 

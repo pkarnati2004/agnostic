@@ -231,14 +231,15 @@ if agn doctor --remote > "$WORK/remote.txt"; then echo "smoke: doctor --remote e
 grep -q '^fail  service: not installed$' "$WORK/remote.txt"
 grep -q '^      hint: agn daemon install$' "$WORK/remote.txt"
 grep -q '^warn  awake: could not read the sleep setting' "$WORK/remote.txt"
+grep -q '^fail  remote: off (tailscale not installed)$' "$WORK/remote.txt"
 grep -q '^fail  agents: no signed-in agent can run unattended$' "$WORK/remote.txt"
 grep -q '^fail  memory: not set$' "$WORK/remote.txt"
 grep -q '^ok    schedules: none$' "$WORK/remote.txt"
-grep -q '^ready: no (3 to fix)$' "$WORK/remote.txt"
+grep -q '^ready: no (4 to fix)$' "$WORK/remote.txt"
 if grep -q '^harness' "$WORK/remote.txt"; then echo "smoke: doctor --remote printed the table" >&2; exit 1; fi
 { agn doctor --remote --json || true; } | "$NODE" -e "
 const { ready, checks } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
-if (ready !== false || checks.length !== 5) { throw new Error('doctor --remote --json is not { ready: false, five checks }'); }
+if (ready !== false || checks.length !== 6) { throw new Error('doctor --remote --json is not { ready: false, six checks }'); }
 "
 
 # No harness is installed here, so the table has no rows, and there is no plan to ask about.
