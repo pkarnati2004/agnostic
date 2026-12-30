@@ -1,6 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { chmod, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { realpath, stat } from "node:fs/promises";
+import { join } from "node:path";
 import {
   type BotDefinition,
   type BotEditRequest,
@@ -12,6 +11,7 @@ import {
 import type { DaemonContext } from "./app.js";
 import { botsFolder } from "./bots.js";
 import { DaemonError } from "./error.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The file from the form's fields, every key written in the template's order with its default
@@ -71,24 +71,6 @@ async function existingBotFile(file: string, name: string): Promise<string> {
     });
   }
   return target;
-}
-
-/**
- * The temp name starts with a dot and does not end in `.md`, so `GET /bots` never lists it. The
- * random part keeps two saves of one bot from writing the same temp file.
- */
-async function replaceFile(file: string, text: string): Promise<void> {
-  const suffix = randomBytes(4).toString("hex");
-  const temporary = join(dirname(file), `.${basename(file)}.${suffix}.tmp`);
-  try {
-    await writeFile(temporary, text, { encoding: "utf8", flag: "wx" });
-    // rename does not carry the old file's permissions over, and the file is the user's.
-    await chmod(temporary, (await stat(file)).mode);
-    await rename(temporary, file);
-  } catch (cause) {
-    await rm(temporary, { force: true });
-    throw cause;
-  }
 }
 
 function botNotFound(name: string, file: string): DaemonError {

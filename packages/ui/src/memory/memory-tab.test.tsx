@@ -128,23 +128,23 @@ describe("MemoryTab", () => {
       (reads.shift() as () => Promise<MemoryFilesResponse>)(),
     );
     await settle();
-    const text = find(container, "[data-file]").textContent;
+    const text = (find(container, "[data-file]") as HTMLTextAreaElement).value;
     click(button(container, "Refresh"));
     await settle();
     expect(container.textContent).toContain("daemon unreachable");
     expect(container.querySelectorAll("[data-path]")).toHaveLength(6);
-    expect(find(container, "[data-file]").textContent).toBe(text);
+    expect((find(container, "[data-file]") as HTMLTextAreaElement).value).toBe(text);
     unmount();
   });
 
-  it("has no control that writes", async () => {
+  it("writes nothing until Save or Move is used and has no Delete button", async () => {
     const { container, client, unmount } = draw(() => Promise.resolve(SIX));
     await settle();
     click(find(container, '[data-path="README.md"]'));
     click(button(container, "Refresh"));
     await settle();
-    expect(container.querySelector("textarea, input")).toBeNull();
-    expect(container.textContent).not.toContain("Save");
+    expect(container.querySelector("textarea")).not.toBeNull();
+    expect(container.textContent).not.toContain("Delete");
     const called = Object.entries(client).filter(
       ([, method]) => vi.isMockFunction(method) && method.mock.calls.length > 0,
     );

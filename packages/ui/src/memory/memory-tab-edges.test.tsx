@@ -100,14 +100,13 @@ describe("MemoryTab edges", () => {
       (path) => (path === "inbox/a.md" ? Promise.resolve(fileAnswer(path, "FIRST TEXT")) : pending),
     );
     await settle();
-    expect(container.textContent).toContain("FIRST TEXT");
+    expect((find(container, "[data-file]") as HTMLTextAreaElement).value).toBe("FIRST TEXT");
     click(find(container, '[data-path="projects/petal.md"]'));
     await settle();
-    expect(container.textContent).not.toContain("FIRST TEXT");
     expect(container.querySelector("[data-file]")).toBeNull();
     answer(fileAnswer("projects/petal.md", "SECOND TEXT"));
     await settle();
-    expect(find(container, "[data-file]").textContent).toBe("SECOND TEXT");
+    expect((find(container, "[data-file]") as HTMLTextAreaElement).value).toBe("SECOND TEXT");
     unmount();
   });
 });

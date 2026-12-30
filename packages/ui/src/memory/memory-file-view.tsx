@@ -1,7 +1,8 @@
-import type { MemoryFileResponse } from "@agnostic/core";
+import type { MemoryFileResponse, MemoryFolder } from "@agnostic/core";
 import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { asDaemonApiError } from "../api/error";
+import { Button } from "../components/button";
 import { FailureNotice } from "../notice/failure-notice";
 import { CopyButton } from "../settings/copy-button";
 
@@ -11,21 +12,57 @@ type MemoryFileViewProps = {
   root: string;
   /** Relative to `root`, as the list sends it. */
   path: string;
+  /** Increments on list Refresh: re-reads when clean, warns while dirty. */
+  reload?: number;
+  onSaved?: () => void;
+  onMoved?: (nextPath: string) => void;
 };
 
 type Read = { answer: MemoryFileResponse | null; error: DaemonApiError | null };
 
-/** One file's text as the file reads, read once per path; read-only. */
-export function MemoryFileView({ client, root, path }: MemoryFileViewProps) {
+const MOVE_TARGETS: { folder: MemoryFolder; label: string }[] = [
+  { folder: "inbox", label: "inbox/" },
+  { folder: "projects", label: "projects/" },
+  { folder: "bots", label: "bots/" },
+  { folder: "skills", label: "skills/" },
+  { folder: "root", label: "root" },
+];
+
+/** Plain-text Markdown editor and folder mover for one memory file. No delete control. */
+export function MemoryFileView({
+  client,
+  root,
+  path,
+  reload = 0,
+  onSaved,
+  onMoved,
+}: MemoryFileViewProps) {
   const [read, setRead] = useState<Read>({ answer: null, error: null });
+  const [draft, setDraft] = useState("");
+  const [writeError, setWriteError] = useState<DaemonApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [staleList, setStaleList] = useState(false);
+  const dirty = read.answer !== null && draft !== read.answer.text;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const lastPathRef = useRef(path);
+
   useEffect(() => {
-    // A click on the next file before this answer lands must not draw this one's text under it.
+    const switched = lastPathRef.current !== path;
+    lastPathRef.current = path;
+    if (!switched && reload > 0 && dirtyRef.current) {
+      setStaleList(true);
+      return;
+    }
     let current = true;
     setRead({ answer: null, error: null });
+    setWriteError(null);
+    setStaleList(false);
     client.memoryFile(path).then(
       (answer) => {
         if (current) {
           setRead({ answer, error: null });
+          setDraft(answer.text);
         }
       },
       (cause: unknown) => {
@@ -37,27 +74,125 @@ export function MemoryFileView({ client, root, path }: MemoryFileViewProps) {
     return () => {
       current = false;
     };
-  }, [client, path]);
+  }, [client, path, reload]);
+
+  async function save() {
+    if (read.answer === null || !dirty || busy) {
+      return;
+    }
+    setBusy(true);
+    setWriteError(null);
+    try {
+      const saved = await client.writeMemoryFile({
+        path,
+        text: draft,
+        modifiedAt: read.answer.modifiedAt,
+      });
+      setRead({
+        answer: {
+          ...read.answer,
+          text: draft,
+          size: saved.file.size,
+          modifiedAt: saved.file.modifiedAt,
+        },
+        error: null,
+      });
+      setStaleList(false);
+      onSaved?.();
+    } catch (cause: unknown) {
+      setWriteError(asDaemonApiError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function revert() {
+    if (read.answer === null || busy) {
+      return;
+    }
+    setDraft(read.answer.text);
+    setWriteError(null);
+    setStaleList(false);
+  }
+
+  async function moveTo(folder: MemoryFolder) {
+    if (busy || folder === folderOfPath(path)) {
+      return;
+    }
+    const base = path.split("/").pop() ?? path;
+    const to = folder === "root" ? base : `${folder}/${base}`;
+    setBusy(true);
+    setWriteError(null);
+    try {
+      const moved = await client.moveMemoryFile({ from: path, to });
+      onMoved?.(moved.file.path);
+    } catch (cause: unknown) {
+      setWriteError(asDaemonApiError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-border border-b px-4 py-2.5">
-        <h3 className="min-w-0 truncate text-[13px] type-mono">{path}</h3>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-border border-b px-4 py-2.5">
+        <h3 className="min-w-0 flex-1 truncate text-[13px] type-mono">{path}</h3>
         <CopyButton text={`${root}/${path}`} label="Copy the full path" />
+        {read.answer !== null && (
+          <>
+            <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+              <span>Move to</span>
+              <select
+                aria-label="Move to"
+                disabled={busy || dirty}
+                value={folderOfPath(path)}
+                onChange={(event) => void moveTo(event.target.value as MemoryFolder)}
+                className="rounded border border-border bg-background px-2 py-1 text-[12px] text-foreground"
+              >
+                {MOVE_TARGETS.map((item) => (
+                  <option key={item.folder} value={item.folder}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button size="sm" variant="ghost" disabled={!dirty || busy} onClick={revert}>
+              Revert
+            </Button>
+            <Button size="sm" disabled={!dirty || busy} onClick={() => void save()}>
+              Save
+            </Button>
+          </>
+        )}
       </div>
+      {staleList && (
+        <p className="border-border border-b px-4 py-2 text-[12px] text-muted-foreground">
+          The list was refreshed. Save or revert to read the file again.
+        </p>
+      )}
       {read.error !== null && <FailureNotice error={read.error} />}
+      {writeError !== null && <FailureNotice error={writeError} />}
       {read.answer !== null && (
-        <section
+        <textarea
           data-file={read.answer.path}
           aria-label={read.answer.path}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: a long file scrolls; focus lets a keyboard scroll it.
-          tabIndex={0}
-          // Markdown drawn as the file reads: no renderer ships.
-          className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words px-4 py-4 text-[13px] leading-relaxed"
-        >
-          {read.answer.text}
-        </section>
+          value={draft}
+          disabled={busy}
+          onChange={(event) => setDraft(event.target.value)}
+          className="min-h-0 flex-1 resize-none overflow-y-auto whitespace-pre-wrap break-words bg-transparent px-4 py-4 text-[13px] leading-relaxed focus:outline-none"
+        />
       )}
     </div>
   );
+}
+
+function folderOfPath(path: string): MemoryFolder {
+  const [first, ...rest] = path.split("/");
+  if (
+    rest.length > 0 &&
+    (first === "inbox" || first === "projects" || first === "bots" || first === "skills")
+  ) {
+    return first;
+  }
+  return "root";
 }

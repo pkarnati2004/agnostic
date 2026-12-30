@@ -99,6 +99,8 @@ const statusByCode: Record<string, number> = {
   "repo-home": 409,
   // No memory folder, so no bots: `agn memory init` is the next step.
   "memory-not-set": 409,
+  "memory-file-changed": 409,
+  "memory-file-exists": 409,
   // The bot has as many runs open as its maxRunning allows: the moment, not the request.
   "bot-max-running": 409,
   "client-exists": 409,

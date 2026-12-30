@@ -29,7 +29,7 @@ describe("MemoryFileView edges", () => {
     const text = '<script>alert(1)</script>\n<img src=x onerror="alert(2)">\n<b>bold</b>';
     const { container, unmount } = draw((path) => Promise.resolve(fileAnswer(path, text)));
     await settle();
-    expect(find(container, "[data-file]").textContent).toBe(text);
+    expect((find(container, "[data-file]") as HTMLTextAreaElement).value).toBe(text);
     expect(container.querySelector("script, img, b")).toBeNull();
     unmount();
   });

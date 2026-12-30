@@ -5,6 +5,8 @@ import {
   MemoryFileQuerySchema,
   MemoryInitRequestSchema,
   type MemoryInitResponse,
+  MoveMemoryFileRequestSchema,
+  WriteMemoryFileRequestSchema,
 } from "@agnostic/core";
 import { Hono } from "hono";
 import type { DaemonContext } from "../app.js";
@@ -12,6 +14,7 @@ import { readDaemonConfig } from "../daemon-config.js";
 import { writeDaemonConfig } from "../daemon-config-write.js";
 import { requestInvalid } from "../error.js";
 import { listMemoryFiles, readMemoryFile } from "../memory-files.js";
+import { moveMemoryFile, writeMemoryFile } from "../memory-write.js";
 import { requestBody } from "../request-body.js";
 
 /**
@@ -42,5 +45,19 @@ export function memoryRoutes(ctx: DaemonContext): Hono {
         throw requestInvalid(parsed.error);
       }
       return c.json(await readMemoryFile(ctx, parsed.data.path));
+    })
+    .put("/memory/file", async (c) => {
+      const parsed = WriteMemoryFileRequestSchema.safeParse(await requestBody(c.req.raw));
+      if (!parsed.success) {
+        throw requestInvalid(parsed.error);
+      }
+      return c.json(await writeMemoryFile(ctx, parsed.data));
+    })
+    .post("/memory/move", async (c) => {
+      const parsed = MoveMemoryFileRequestSchema.safeParse(await requestBody(c.req.raw));
+      if (!parsed.success) {
+        throw requestInvalid(parsed.error);
+      }
+      return c.json(await moveMemoryFile(ctx, parsed.data));
     });
 }

@@ -28,3 +28,18 @@ export type MemoryFileResponse = {
 };
 
 export const MemoryFileQuerySchema = z.strictObject({ path: z.string().min(1) });
+
+export const WriteMemoryFileRequestSchema = z.strictObject({
+  path: z.string().min(1),
+  text: z.string(),
+  modifiedAt: z.string().min(1),
+});
+export type WriteMemoryFileRequest = z.infer<typeof WriteMemoryFileRequestSchema>;
+
+export const MoveMemoryFileRequestSchema = z.strictObject({
+  from: z.string().min(1),
+  to: z.string().min(1),
+});
+export type MoveMemoryFileRequest = z.infer<typeof MoveMemoryFileRequestSchema>;
+
+export type MemoryFileWriteResponse = { file: MemoryFile };

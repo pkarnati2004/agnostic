@@ -78,9 +78,7 @@ export async function readMemoryFile(
  * root once every link is followed, so a link out of the folder is refused like `../`.
  */
 export async function resolveMemoryPath(root: string, path: string): Promise<string> {
-  if (isAbsolute(path) || path.includes("\0") || path.split(/[/\\]/).includes("..")) {
-    throw outside(root, path);
-  }
+  assertRelativePath(root, path);
   const realRoot = await unlessUnreadable(realpath(root));
   const file = await unlessUnreadable(realpath(join(root, path)));
   if (realRoot === null || file === null) {
@@ -92,7 +90,13 @@ export async function resolveMemoryPath(root: string, path: string): Promise<str
   return file;
 }
 
-async function memoryRoot(ctx: DaemonContext): Promise<string> {
+export function assertRelativePath(root: string, path: string): void {
+  if (isAbsolute(path) || path.includes("\0") || path.split(/[/\\]/).includes("..")) {
+    throw outside(root, path);
+  }
+}
+
+export async function memoryRoot(ctx: DaemonContext): Promise<string> {
   const root = (await readDaemonConfig(ctx.paths)).memory.path;
   if (root === null) {
     throw new DaemonError("no memory folder is set, so there are no files to read", {
@@ -103,26 +107,22 @@ async function memoryRoot(ctx: DaemonContext): Promise<string> {
   return root;
 }
 
-/**
- * Relative paths with `/` separators. Linked folders are not followed; a linked `.md` file is
- * listed when its target is a regular file inside the root, the same file `readMemoryFile` reads.
- */
 async function markdownPaths(root: string, realRoot: string, prefix: string): Promise<string[]> {
   const entries = await unlessUnreadable(readdir(join(root, prefix), { withFileTypes: true }));
   const paths: string[] = [];
   for (const entry of entries ?? []) {
-    // Obsidian's `.obsidian/`, `.git/` and agn's own temp files all start with a dot.
     if (entry.name.startsWith(".") || entry.name === "node_modules") {
       continue;
     }
     const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isDirectory()) {
       paths.push(...(await markdownPaths(root, realRoot, path)));
-    } else if (!entry.name.endsWith(".md")) {
-    } else if (
-      entry.isFile() ||
-      (entry.isSymbolicLink() && (await linksInside(realRoot, root, path)))
-    ) {
+      continue;
+    }
+    if (!entry.name.endsWith(".md")) {
+      continue;
+    }
+    if (entry.isFile() || (entry.isSymbolicLink() && (await linksInside(realRoot, root, path)))) {
       paths.push(path);
     }
   }
@@ -137,12 +137,12 @@ async function linksInside(realRoot: string, root: string, path: string): Promis
   return (await unlessUnreadable(stat(target)))?.isFile() === true;
 }
 
-function isInside(realRoot: string, file: string): boolean {
+export function isInside(realRoot: string, file: string): boolean {
   return file.startsWith(realRoot + sep);
 }
 
 /** A path that is gone, unreadable, looping or too long reads as absent: null, not a 500. */
-async function unlessUnreadable<T>(read: Promise<T>): Promise<T | null> {
+export async function unlessUnreadable<T>(read: Promise<T>): Promise<T | null> {
   try {
     return await read;
   } catch (cause) {
@@ -153,14 +153,14 @@ async function unlessUnreadable<T>(read: Promise<T>): Promise<T | null> {
   }
 }
 
-function folderOf(path: string): MemoryFolder {
+export function folderOf(path: string): MemoryFolder {
   const [first, ...rest] = path.split("/");
   const folder = SUBFOLDERS.find((name) => name === first);
   return folder === undefined || rest.length === 0 ? "root" : folder;
 }
 
 /** What the listing would show: a `.md` name with no dot-named segment. */
-function isListed(path: string): boolean {
+export function isListed(path: string): boolean {
   const segments = path.split(/[/\\]/);
   return path.endsWith(".md") && segments.every((segment) => !segment.startsWith("."));
 }
@@ -169,14 +169,14 @@ function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function outside(root: string, path: string): DaemonError {
+export function outside(root: string, path: string): DaemonError {
   return new DaemonError(`${path} is not a path inside the memory folder ${root}`, {
     code: "memory-path-outside",
     hint: "Pass a path relative to the memory folder, such as inbox/notes.md.",
   });
 }
 
-function notFound(root: string, path: string): DaemonError {
+export function notFound(root: string, path: string): DaemonError {
   return new DaemonError(`no Markdown file ${path} in the memory folder ${root}`, {
     code: "memory-file-not-found",
     hint: "Refresh the file list; the file may have moved or been deleted.",

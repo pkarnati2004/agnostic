@@ -555,10 +555,13 @@ Resume and Run now ask nothing.
 The Memory tab opens from the book icon in the Bots heading or from the palette. It lists the memory
 folder's Markdown files on the left, under Inbox, Projects, Bots, Skills and Root, with a count per
 group and how long ago each file changed. The first inbox file opens with the tab, or the first file
-when the inbox has none. The right side shows the file's text as it reads, under its path and a
-button that copies the full path. **Refresh** reads the list and the open file again.
+when the inbox is empty. The right side shows the file in a plain-text editor, under its path, a
+button that copies the full path, **Move to**, **Revert**, and **Save**. **Save** writes the file
+atomically and refuses with a conflict notice if the file changed on disk since you opened it.
+**Move to** moves the file into another folder without overwriting an existing file. There is no
+delete control in the workspace. **Refresh** reads the list and the open file again (keeping an
+unsaved draft with a reminder to save or revert).
 
-The tab is read-only. The files are yours: edit them in your editor or in Obsidian, then Refresh.
 With no memory folder the tab reads "No memory folder yet" and **Open Settings** opens Settings at
 Memory. A folder with no Markdown files reads "No Markdown files yet. Agents write to inbox/." See
 [memory.md](memory.md#finding-the-folder) for the files the list leaves out.

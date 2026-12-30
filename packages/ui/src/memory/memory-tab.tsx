@@ -12,12 +12,14 @@ import { useMemoryFiles } from "./use-memory-files";
 type MemoryTabProps = {
   client: DaemonClient;
   now: number;
+  /** False hides the tab while keeping unsaved drafts mounted across tab switches. */
+  active?: boolean;
   /** Opens Settings at a section: the empty state's way to set the folder up. */
   onSettings: (section: SettingsSectionId) => void;
 };
 
-/** The memory folder's Markdown files, listed left and read right. Read-only. */
-export function MemoryTab({ client, now, onSettings }: MemoryTabProps) {
+/** The memory folder's Markdown files, listed left and edited/moved right. */
+export function MemoryTab({ client, now, active = true, onSettings }: MemoryTabProps) {
   const memory = useMemoryFiles(client);
   const [picked, setPicked] = useState<string | null>(null);
   const notSet = memory.error?.code === "memory-not-set";
@@ -25,7 +27,7 @@ export function MemoryTab({ client, now, onSettings }: MemoryTabProps) {
   const shown = files === null ? null : shownPath(files.files, picked);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={active ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
       <Heading root={files?.root ?? null} onRefresh={notSet ? null : memory.refresh} />
       {memory.error !== null && !notSet && <FailureNotice error={memory.error} />}
       {notSet && (
@@ -49,12 +51,16 @@ export function MemoryTab({ client, now, onSettings }: MemoryTabProps) {
           <div className="w-72 shrink-0 overflow-y-auto border-border border-r">
             <MemoryFileList files={files.files} selected={shown} now={now} onSelect={setPicked} />
           </div>
-          {/* Each list answer reads the open file again; a failed list read leaves its text. */}
           <MemoryFileView
-            key={`${shown}#${memory.answers}`}
             client={client}
             root={files.root}
             path={shown}
+            reload={memory.answers}
+            onSaved={memory.refresh}
+            onMoved={(nextPath) => {
+              setPicked(nextPath);
+              memory.refresh();
+            }}
           />
         </div>
       )}

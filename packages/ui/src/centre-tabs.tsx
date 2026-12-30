@@ -49,11 +49,19 @@ export function CentreTabs(props: CentreTabsProps) {
         onAddSchedule={props.onAddSchedule}
         onSchedulesChanged={props.schedules.refresh}
       />
+      {tabs.open.includes(MEMORY_TAB) && (
+        <MemoryTab
+          client={client}
+          now={props.now}
+          active={tabs.active === MEMORY_TAB}
+          onSettings={props.onSettings}
+        />
+      )}
     </>
   );
 }
 
-/** The views mounted only while their tab is in front: a compare, Schedules, Memory. */
+/** The views mounted only while their tab is in front: a compare and Schedules. */
 function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
   const { tabs, dispatchTabs, tasks, client, compareId } = props;
   return (
@@ -80,9 +88,6 @@ function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
           onStarted={props.onRan}
           onAddSchedule={() => props.onAddSchedule(null)}
         />
-      )}
-      {tabs.active === MEMORY_TAB && (
-        <MemoryTab client={client} now={props.now} onSettings={props.onSettings} />
       )}
     </>
   );
