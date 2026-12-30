@@ -131,3 +131,8 @@
   background: var(--glass-terminal-bg);
   box-shadow: var(--glass-specular);
 }
+
+.type-serif {
+  font-family: "Iowan Old Style", "New York", Georgia, Cambria, serif;
+  letter-spacing: -0.015em;
+}

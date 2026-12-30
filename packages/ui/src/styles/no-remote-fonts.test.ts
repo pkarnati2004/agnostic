@@ -62,6 +62,7 @@ describe("packages/ui/src/styles/*.css", () => {
   it("finds the stylesheets the page ships", () => {
     expect(Object.keys(SHEETS).sort()).toEqual([
       "./fonts.css",
+      "./glass.css",
       "./index.css",
       "./themes/carbon.css",
       "./themes/claudette.css",
