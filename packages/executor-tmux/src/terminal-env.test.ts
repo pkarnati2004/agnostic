@@ -69,7 +69,7 @@ describe("the pty's environment", () => {
     const script = join(dir, "tmux");
     await writeFile(
       script,
-      `#!/bin/sh\nprintf '%s|%s\\n' "\${TERM-unset}" "$(pwd)" >> "${dir}/calls"\nexit 0\n`,
+      `#!/bin/sh\ncase "$*" in\n  *attach-session*) printf '%s|%s\\n' "\${TERM-unset}" "$(pwd)" >> "${dir}/calls" ;;\nesac\nexit 0\n`,
     );
     await chmod(script, 0o755);
     const home = await mkdtemp(join(tmpdir(), "agn-terminal-home2-"));

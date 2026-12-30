@@ -38,6 +38,7 @@ describe("@agnostic/core/browser", () => {
       "./config-defaults.js",
       "./daemon-client-bots.js",
       "./daemon-client-branch.js",
+      "./daemon-client-clients.js",
       "./daemon-client-connections.js",
       "./daemon-client-machine.js",
       "./daemon-client-memory.js",

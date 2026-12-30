@@ -16,6 +16,7 @@ const warnsOnly = doctorResponse({
     loaded: true,
     runsThisDaemon: false,
   },
+  remote: { tailscale: "ready", enabled: true, url: "https://mac.tail.ts.net/mcp" },
   memory: { path: "/m", present: true },
 });
 

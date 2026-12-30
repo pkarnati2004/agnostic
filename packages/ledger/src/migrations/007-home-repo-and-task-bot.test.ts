@@ -27,7 +27,9 @@ describe("migration 007", () => {
     const { path, before } = migrated();
     const after = readAll(path);
     expect(after.repos).toEqual(before.repos);
-    expect(after.tasks).toEqual(before.tasks?.map((row) => ({ ...row, bot: null })));
+    expect(after.tasks).toEqual(
+      before.tasks?.map((row) => ({ ...row, bot: null, started_by: null })),
+    );
     expect(after.usage).toEqual(before.usage);
     expect(after.outcomes).toEqual(before.outcomes);
     expect(after.events).toEqual(before.events);

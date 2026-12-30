@@ -13,10 +13,13 @@ describe("migration 008 from a version 6 database", () => {
     expect(after.usage).toEqual(before.usage);
     expect(after.outcomes).toEqual(before.outcomes);
     expect(after.events).toEqual(before.events);
-    expect(after.tasks).toEqual(before.tasks?.map((row) => ({ ...row, bot: null })));
+    expect(after.tasks).toEqual(
+      before.tasks?.map((row) => ({ ...row, bot: null, started_by: null })),
+    );
     const db = new Database(path, { readonly: true });
     const versions = db.prepare("SELECT version FROM schema_version ORDER BY version").all();
-    expect(versions.slice(-2)).toEqual([{ version: 7 }, { version: 8 }]);
+    expect(versions).toContainEqual({ version: 7 });
+    expect(versions).toContainEqual({ version: 8 });
     expect(db.pragma("foreign_key_check")).toEqual([]);
     db.close();
   });
@@ -56,7 +59,7 @@ describe("migration 008 from a version 6 database", () => {
     openLedger(path).close();
     expect(readAll(path)).toEqual(first);
     const db = new Database(path, { readonly: true });
-    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 8 });
+    expect(db.prepare("SELECT MAX(version) AS v FROM schema_version").get()).toEqual({ v: 9 });
     db.close();
   });
 });

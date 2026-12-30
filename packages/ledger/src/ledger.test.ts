@@ -72,6 +72,7 @@ describe("openLedger", () => {
       { version: 6, name: "task-compare-id" },
       { version: 7, name: "home-repo-and-task-bot" },
       { version: 8, name: "schedules" },
+      { version: 9, name: "clients-and-task-origin" },
     ]);
     db.close();
   });

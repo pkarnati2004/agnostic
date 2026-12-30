@@ -93,6 +93,8 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
   for (const tool of response.tools) {
     ctx.io.out(toolLine(tool));
   }
+  ctx.io.out(serviceLine(response.service));
+  ctx.io.out(remoteDoctorLine(response.remote));
   for (const line of keyLines(response.keys)) {
     ctx.io.out(line);
   }
@@ -100,8 +102,6 @@ function report(ctx: CliContext, response: DoctorResponse, verbose: boolean): vo
   for (const line of connectionLines(response.connections)) {
     ctx.io.out(line);
   }
-  ctx.io.out(serviceLine(response.service));
-  ctx.io.out(remoteDoctorLine(response.remote));
   ctx.io.out(`profiles: ${response.profiles.length} available (agn profiles)`);
   if (verbose || pathExplainsAGap(response)) {
     ctx.io.out(`PATH: ${response.pathVar}`);

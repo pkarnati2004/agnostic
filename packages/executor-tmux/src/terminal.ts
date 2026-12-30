@@ -94,7 +94,8 @@ function spawnAttach(opts: OpenTerminalOptions): IPty {
     rows: size.rows,
     // Like every other tmux client agn starts, from "/" so it never holds a deleted directory open.
     cwd: "/",
-    env: opts.env,
+    // Always announce xterm-256color even when agnd itself started under a non-interactive TERM.
+    env: { ...opts.env, TERM: "xterm-256color" },
     // Windows is out of scope for v1, so node-pty's conpty path is never exercised.
   });
 }

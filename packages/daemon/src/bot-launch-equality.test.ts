@@ -5,6 +5,7 @@ import { harnessDefinition } from "@agnostic/registry";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DaemonContext } from "./app.js";
 import { freshLaunchCommand } from "./launch-command.js";
+import { fakeSecretStore } from "./secret-store-fake.js";
 import { type BotFixture, createBotDaemon } from "./test-bot.js";
 
 // A one-shot run is a launch with the interactive start swapped for the row's one-shot form, so
@@ -19,10 +20,12 @@ afterEach(() => fx.close());
 
 /** What `freshLaunchCommand` reads of a context, over the test daemon's own ledger and paths. */
 function twin(env: Record<string, string>): DaemonContext {
+  const store = fakeSecretStore();
   return {
     paths: fx.daemon.paths,
     ledger: fx.daemon.ledger,
     env,
+    secretStore: () => Promise.resolve(store),
     detection: { current: () => Promise.resolve({ servers: [] }) },
     log: { warn: () => undefined, info: () => undefined },
   } as unknown as DaemonContext;
@@ -89,12 +92,13 @@ describe.each([
         ...before.slice(trust.length),
       ]);
 
-      // Every variable the launch sets is set the same way, and the run adds none of its own.
-      for (const [name, value] of Object.entries(fresh.env)) {
+      // Every variable the launch sets (env + secretEnv) is set the same way, and the run adds none.
+      const combined = { ...fresh.env, ...fresh.secretEnv };
+      for (const [name, value] of Object.entries(combined)) {
         expect(env.get(name), name).toBe(value);
       }
       const extra = [...env.keys()].filter(
-        (name) => !(name in fresh.env) && !(name in process.env) && !SHELL_ADDED.has(name),
+        (name) => !(name in combined) && !(name in process.env) && !SHELL_ADDED.has(name),
       );
       expect(extra.filter((name) => !DAEMON_ENV.has(name))).toEqual([]);
     },

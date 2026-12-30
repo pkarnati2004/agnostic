@@ -62,7 +62,12 @@ function insertSchedule(
 describe("migration 008", () => {
   it("leaves every existing row equal and the new table empty", () => {
     const { path, before } = migrated();
-    expect(readAll(path)).toEqual(before);
+    const after = readAll(path);
+    expect(after.repos).toEqual(before.repos);
+    expect(after.usage).toEqual(before.usage);
+    expect(after.outcomes).toEqual(before.outcomes);
+    expect(after.events).toEqual(before.events);
+    expect(after.tasks).toEqual(before.tasks?.map((row) => ({ ...row, started_by: null })));
     expect(before.tasks).toHaveLength(7);
     const db = new Database(path, { readonly: true });
     expect(db.prepare("SELECT COUNT(*) AS n FROM schedules").get()).toEqual({ n: 0 });
@@ -78,7 +83,7 @@ describe("migration 008", () => {
     const { path } = migrated();
     const db = new Database(path);
     const versions = db.prepare("SELECT version, name FROM schema_version ORDER BY version").all();
-    expect(versions.at(-1)).toEqual({ version: 8, name: "schedules" });
+    expect(versions).toContainEqual({ version: 8, name: "schedules" });
     expect(migrate(db)).toEqual([]);
     db.close();
     const again = readAll(path);

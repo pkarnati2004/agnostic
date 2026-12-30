@@ -274,14 +274,18 @@ describe("Centre and a daemon that stopped answering", () => {
 });
 
 describe("Centre's Memory tab", () => {
-  it("mounts the Memory tab only while it is in front", () => {
+  it("keeps the Memory tab mounted (hidden) while open behind another tab, and unmounts when closed", () => {
     const heading = (container: HTMLElement) =>
       [...container.querySelectorAll("h2")].some((h2) => h2.textContent === "Memory");
     const front = render(centre({ open: ["memory", "task1"], active: "memory" }));
     expect(heading(front.container)).toBe(true);
     front.unmount();
     const behind = render(centre({ open: ["memory", "task1"], active: "task1" }));
-    expect(heading(behind.container)).toBe(false);
+    expect(heading(behind.container)).toBe(true);
+    expect(behind.container.querySelector(".hidden")).not.toBeNull();
     behind.unmount();
+    const closed = render(centre({ open: ["task1"], active: "task1" }));
+    expect(heading(closed.container)).toBe(false);
+    closed.unmount();
   });
 });

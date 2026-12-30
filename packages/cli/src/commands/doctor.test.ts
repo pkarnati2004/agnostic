@@ -56,10 +56,10 @@ describe("agn doctor", () => {
       "not installed: codex, gemini (2)",
       "claude-code status-line capture: all sessions",
       "unattended runs: claude-code",
-      `secrets: file ${cli.ctx.paths.secrets}`,
-      "connections: none (agn connect add <name> --url <url> or --command <cmd>)",
       "service: not installed (agn daemon install starts agnd at login)",
       "remote: off (tailscale not installed)",
+      `secrets: file ${cli.ctx.paths.secrets}`,
+      "connections: none (agn connect add <name> --url <url> or --command <cmd>)",
       "profiles: 1 available (agn profiles)",
     ]);
   });
