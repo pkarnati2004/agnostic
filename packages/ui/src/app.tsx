@@ -48,7 +48,10 @@ function Workspace({ token, root }: { token: string; root: AppearanceRoot }) {
   const { state } = workspace;
   const { rows } = actions;
   return (
-    <div className="grid h-full" style={{ gridTemplateColumns: page.columns.template }}>
+    <div
+      className="glass-shell grid h-full gap-2 p-2"
+      style={{ gridTemplateColumns: page.columns.template }}
+    >
       <TaskRowActionsProvider value={rows.actions}>
         <WorkspaceSidebar page={page} actions={actions} />
         <WorkspaceDialogs

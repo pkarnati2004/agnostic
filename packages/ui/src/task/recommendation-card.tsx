@@ -25,7 +25,7 @@ export function RecommendationCard(props: RecommendationCardProps) {
     <section
       data-evidence={state.recommendation?.recommended.evidence}
       aria-busy={state.status === "pending"}
-      className="flex min-w-0 flex-col gap-3 rounded-[10px] border border-border bg-card px-4 py-3.5 type-body"
+      className="glass-card flex min-w-0 flex-col gap-3 rounded-xl border border-border px-4 py-3.5 type-body"
     >
       <Body {...props} />
     </section>

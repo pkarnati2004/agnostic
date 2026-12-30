@@ -1,4 +1,4 @@
-import { BookOpen, Bot, CalendarClock, Columns4, Plus, X } from "lucide-react";
+import { BookOpen, Bot, CalendarClock, Columns4, FolderKanban, Plus, X } from "lucide-react";
 import { cn } from "../class-names";
 import { Badge } from "../components/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip";
@@ -38,13 +38,14 @@ export function TabStrip({
   return (
     <div
       role="tablist"
-      className="flex h-9 shrink-0 items-stretch overflow-x-auto border-sidebar-border border-b bg-sidebar"
+      className="flex h-10 shrink-0 items-stretch gap-1 overflow-x-auto border-border border-b bg-transparent px-2 pt-1.5"
     >
       {tabs.map((tab) => (
         <Tab
           key={tab.id}
           tab={tab}
           active={tab.id === activeId}
+          label={title(tab, repoNames)}
           tooltip={tooltip(tab, repoNames)}
           onActivate={() => onActivate(tab.id)}
           onClose={() => onClose(tab.id)}
@@ -68,12 +69,13 @@ export function TabStrip({
 type TabProps = {
   tab: TabItem;
   active: boolean;
+  label: string;
   tooltip: string;
   onActivate: () => void;
   onClose: () => void;
 };
 
-function Tab({ tab, active, tooltip, onActivate, onClose }: TabProps) {
+function Tab({ tab, active, label, tooltip, onActivate, onClose }: TabProps) {
   return (
     <Tooltip>
       <div
@@ -81,9 +83,11 @@ function Tab({ tab, active, tooltip, onActivate, onClose }: TabProps) {
         data-active={active}
         data-status={tab.kind === "task" ? tab.task.status : undefined}
         className={cn(
-          "flex min-w-0 max-w-[220px] items-center gap-2 border-sidebar-border border-r px-3",
-          "type-meta",
-          active ? "-mb-px bg-background text-foreground" : "text-muted-foreground",
+          "flex min-w-0 max-w-[220px] items-center gap-2 rounded-t-xl px-3",
+          "type-meta transition-colors",
+          active
+            ? "glass-card-active border border-b-0 border-border text-foreground"
+            : "text-muted-foreground hover:text-foreground",
           edge(tab, active),
         )}
       >
@@ -99,14 +103,14 @@ function Tab({ tab, active, tooltip, onActivate, onClose }: TabProps) {
             onClick={onActivate}
           >
             <Mark tab={tab} />
-            <span className="truncate">{title(tab)}</span>
+            <span className="truncate">{label}</span>
             {tab.kind === "compare" && <Badge variant="count">{tab.agents}</Badge>}
           </button>
         </TooltipTrigger>
         {active && (
           <button
             type="button"
-            aria-label={`Close ${title(tab)}`}
+            aria-label={`Close ${label}`}
             className={cn(
               "shrink-0 rounded-sm text-muted-foreground hover:text-foreground",
               "focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-ring",
@@ -138,6 +142,7 @@ const MARKS = {
   "new-bot": Plus,
   schedules: CalendarClock,
   memory: BookOpen,
+  project: FolderKanban,
 };
 
 function Mark({ tab }: { tab: TabItem }) {
@@ -148,7 +153,7 @@ function Mark({ tab }: { tab: TabItem }) {
   return <Icon className="size-3.5 shrink-0" />;
 }
 
-function title(tab: TabItem): string {
+function title(tab: TabItem, repoNames: ReadonlyMap<string, string>): string {
   switch (tab.kind) {
     case "task":
       return tab.task.title;
@@ -164,6 +169,8 @@ function title(tab: TabItem): string {
       return "Schedules";
     case "memory":
       return "Memory";
+    case "project":
+      return repoNames.get(tab.repoId) ?? "Project";
   }
 }
 
@@ -175,7 +182,9 @@ function tooltip(tab: TabItem, repoNames: ReadonlyMap<string, string>): string {
       return `${tab.task.title} · ${repoNames.get(tab.task.repoId) ?? "unknown repo"}`;
     case "bot":
       return `${tab.name} · bot`;
+    case "project":
+      return `${repoNames.get(tab.repoId) ?? "Project"} · workspace`;
     default:
-      return title(tab);
+      return title(tab, repoNames);
   }
 }

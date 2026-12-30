@@ -32,6 +32,9 @@ export const MEMORY_TAB = "memory";
 /** A bot's tab is named for the bot, since its file name is its id. */
 const BOT_TAB = "bot:";
 
+/** A focused per-project workspace tab (Threads, Board, Bots, Memory & Docs). */
+const PROJECT_TAB = "project:";
+
 export function compareTabId(compareId: string): string {
   return `${COMPARE_TAB}${compareId}`;
 }
@@ -54,6 +57,18 @@ export function botNameOf(tabId: string | null): string | null {
   }
   const name = tabId.slice(BOT_TAB.length);
   return name === "" ? null : name;
+}
+
+export function projectTabId(repoId: string): string {
+  return `${PROJECT_TAB}${repoId}`;
+}
+
+export function projectIdOf(tabId: string | null): string | null {
+  if (tabId === null || !tabId.startsWith(PROJECT_TAB)) {
+    return null;
+  }
+  const id = tabId.slice(PROJECT_TAB.length);
+  return id === "" ? null : id;
 }
 
 export const NO_TABS: TabsState = { open: [], active: null };
@@ -105,7 +120,15 @@ export function tabbableTasks(
     .filter((compareId) => compareId !== null)
     .map(compareTabId);
   // The single tabs belong to no repo and no task, so nothing a prune reads can close them.
-  const keep = new Set([NEW_TASK_TAB, NEW_BOT_TAB, SCHEDULES_TAB, MEMORY_TAB, ...ids, ...compares]);
+  const keep = new Set([
+    NEW_TASK_TAB,
+    NEW_BOT_TAB,
+    SCHEDULES_TAB,
+    MEMORY_TAB,
+    ...ids,
+    ...compares,
+    ...[...drawn].map(projectTabId),
+  ]);
   const listed = bots === null ? null : new Set(bots);
   return (tabId) => {
     const name = botNameOf(tabId);

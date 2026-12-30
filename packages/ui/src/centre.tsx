@@ -112,7 +112,10 @@ export function Centre(props: CentreProps) {
   const repoNames = new Map(props.repos.map((repo) => [repo.id, repo.name]));
 
   return (
-    <main className="flex flex-col overflow-hidden" style={{ minWidth: CENTRE_MIN_PX }}>
+    <main
+      className="glass-panel flex flex-col overflow-hidden rounded-[18px] border border-border"
+      style={{ minWidth: CENTRE_MIN_PX }}
+    >
       {/* With no repo yet there is nothing to start a task in, so the strip stays away entirely. */}
       {(items.length > 0 || activeRepos(props.repos).length > 0) && (
         <TabStrip

@@ -58,7 +58,7 @@ export function Composer(props: ComposerProps) {
   useGrowingBox(promptRef, form.prompt, props.active);
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card px-3.5 pt-3.5 pb-2.5">
+      <div className="glass-card flex flex-col gap-3 rounded-2xl border border-border px-3.5 pt-3.5 pb-2.5">
         <textarea
           id="new-task-prompt"
           ref={promptRef}

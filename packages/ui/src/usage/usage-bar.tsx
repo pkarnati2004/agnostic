@@ -111,7 +111,7 @@ function Bar({ children, lit, ref }: BarProps) {
     <footer
       ref={ref}
       className={cn(
-        "flex h-7 w-full shrink-0 items-stretch overflow-x-auto border-border border-t bg-background text-muted-foreground type-meta",
+        "flex h-7 w-full shrink-0 items-stretch overflow-x-auto border-border border-t bg-background/60 text-muted-foreground backdrop-blur-md type-meta",
         lit && "ring-2 ring-ring ring-inset",
       )}
     >

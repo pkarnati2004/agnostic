@@ -6,12 +6,13 @@ import {
   MEMORY_TAB,
   NEW_BOT_TAB,
   NEW_TASK_TAB,
+  projectIdOf,
   SCHEDULES_TAB,
 } from "./tabs-state";
 
 /**
  * What a tab stands for: a task's terminal, a compare's columns (ADR 036 Q7), the composer, a bot,
- * or one of the single tabs for a new bot, the schedules and the memory folder.
+ * a focused project workspace, or one of the single tabs for a new bot, schedules and memory.
  */
 export type TabItem =
   | { kind: "task"; id: string; task: TaskListRow }
@@ -20,7 +21,8 @@ export type TabItem =
   | { kind: "bot"; id: string; name: string }
   | { kind: "new-bot"; id: typeof NEW_BOT_TAB }
   | { kind: "schedules"; id: typeof SCHEDULES_TAB }
-  | { kind: "memory"; id: typeof MEMORY_TAB };
+  | { kind: "memory"; id: typeof MEMORY_TAB }
+  | { kind: "project"; id: string; repoId: string };
 
 /**
  * The open tabs in order, each one resolved to what it draws; an id with nothing behind it is
@@ -60,6 +62,10 @@ function itemFor(
   const name = botNameOf(id);
   if (name !== null) {
     return bots === null || bots.has(name) ? { kind: "bot", id, name } : null;
+  }
+  const projectRepoId = projectIdOf(id);
+  if (projectRepoId !== null) {
+    return { kind: "project", id, repoId: projectRepoId };
   }
   const compareId = compareIdOf(id);
   if (compareId === null) {

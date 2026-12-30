@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { asDaemonApiError } from "../api/error";
 import { cn } from "../class-names";
 import { FailureNotice } from "../notice/failure-notice";
+import { OnboardingFlow } from "../onboarding/onboarding-flow";
 import { Composer } from "./composer";
 import { contextLine } from "./context-line";
 import { DetectedLine } from "./detected-line";
@@ -42,12 +43,17 @@ export type NewTaskTabProps = {
   mode: "empty" | "tab";
   /** False while another tab is in front: the tab stays mounted, so the draft survives the switch. */
   active: boolean;
+  /** Whether a memory folder is already configured in config.yaml. */
+  memoryConfigured?: boolean;
 };
 
 /** Describe the work, see agn's pick, keep it or change it, start. Read a spec first if you ask. */
 export function NewTaskTab(props: NewTaskTabProps) {
   const task = useNewTask(props);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [memoryReady, setMemoryReady] = useState(false);
   const failure = task.error ?? task.browser.error;
+  const showOnboarding = props.mode === "empty" && props.repos.length === 0 && !onboardingDismissed;
   return (
     <div
       hidden={!props.active}
@@ -59,6 +65,16 @@ export function NewTaskTab(props: NewTaskTabProps) {
     >
       {props.mode === "empty" && <NewTaskStarter repos={props.repos} onAddRepo={props.onAddRepo} />}
       <div className="flex w-full min-w-0 max-w-[620px] flex-col gap-3">
+        {showOnboarding && (
+          <OnboardingFlow
+            client={props.client}
+            repos={props.repos}
+            memoryConfigured={(props.memoryConfigured ?? false) || memoryReady}
+            onAddRepo={props.onAddRepo}
+            onMemoryReady={() => setMemoryReady(true)}
+            onDismiss={() => setOnboardingDismissed(true)}
+          />
+        )}
         {task.step === "compose" ? (
           <ComposeStep props={props} task={task} />
         ) : (

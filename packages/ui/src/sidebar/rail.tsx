@@ -28,7 +28,7 @@ export function Rail(props: RailProps) {
   const { groups, queue, daemon, onToggle, onNewTask, onSearch, onSelect } = props;
   const oldest = queue[0];
   return (
-    <nav className="flex flex-col items-center gap-1.5 border-sidebar-border border-r bg-sidebar pt-3">
+    <nav className="glass-rail flex flex-col items-center gap-1.5 rounded-[18px] border border-sidebar-border pt-3">
       <div className="mb-2">
         <IconAction label="Show the sidebar" tooltip="Show the sidebar" onClick={onToggle}>
           <PanelLeft />

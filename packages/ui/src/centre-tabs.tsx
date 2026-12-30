@@ -117,6 +117,7 @@ function Composer(props: CentreTabsProps & { compareId: string | null }) {
           onAddRepo={props.onAddRepo}
           onReopenRepo={props.onReopenRepo}
           specFirst={props.config?.specFirst ?? false}
+          memoryConfigured={Boolean(props.config?.memory.path)}
         />
       )}
       {items.length === 0 && compareId === null && !loaded && (

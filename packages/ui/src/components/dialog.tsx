@@ -19,7 +19,7 @@ export function DialogContent({
     <DialogPrimitive.Portal data-slot="dialog-portal">
       <DialogPrimitive.Overlay
         data-slot="dialog-overlay"
-        className="fixed inset-0 z-50 bg-black/60"
+        className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm"
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"
@@ -29,7 +29,7 @@ export function DialogContent({
           // widest unwrappable child (a select value, a badge), which pushed the dialog's content
           // past 580 px and clipped its right edge.
           "grid-cols-[minmax(0,1fr)]",
-          "max-w-[580px] gap-0 overflow-hidden rounded-xl border border-border bg-popover p-0",
+          "glass-popover max-w-[580px] gap-0 overflow-hidden rounded-2xl border border-border p-0",
           "shadow-floating",
           className,
         )}

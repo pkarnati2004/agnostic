@@ -5,12 +5,20 @@ import { PaneHandle } from "../layout/pane-handle";
 import type { PaneColumn } from "../layout/workspace-columns";
 import type { RepoNotices } from "../repo/repo-notices";
 import type { SettingsSectionId } from "../settings/settings-sections";
-import { botNameOf, botTabId, MEMORY_TAB, NEW_BOT_TAB, SCHEDULES_TAB } from "../tabs/tabs-state";
+import {
+  botNameOf,
+  botTabId,
+  MEMORY_TAB,
+  NEW_BOT_TAB,
+  projectTabId,
+  SCHEDULES_TAB,
+} from "../tabs/tabs-state";
 import { BotsSection } from "./bots-section";
 import { ClosedSection } from "./closed-section";
 import { DaemonFooter, type DaemonState } from "./daemon-footer";
 import { closedRepos, type SidebarGroups } from "./group-tasks";
 import { NeedsYou } from "./needs-you";
+import { type ProjectScope, ProjectSwitcher } from "./project-switcher";
 import { Rail } from "./rail";
 import { ReposSection, useRepoExpansion } from "./repos-section";
 import { SidebarHeader } from "./sidebar-header";
@@ -58,12 +66,14 @@ export function Sidebar(props: SidebarProps) {
   const expansion = useRepoExpansion();
   // Collapsed on every load: Closed is a part the page is not asking you to read.
   const [openClosed, setOpenClosed] = useState(false);
+  const [scope, setScope] = useState<ProjectScope>("all");
   if (props.collapsed) {
     return <Rail {...props} onSettings={() => props.onSettings("appearance")} />;
   }
   const repoNames = new Map(groups.repos.map((group) => [group.repo.id, group.repo.name]));
+  const scopedGroups = filterGroupsByScope(groups, scope);
   return (
-    <aside className="relative flex min-h-0 flex-col border-sidebar-border border-r bg-sidebar">
+    <aside className="glass-rail relative flex min-h-0 flex-col rounded-[18px] border border-sidebar-border">
       {props.column !== undefined && (
         <PaneHandle edge="right" label="Resize sidebar" column={props.column} />
       )}
@@ -71,6 +81,13 @@ export function Sidebar(props: SidebarProps) {
         onNewTask={props.onNewTask}
         onSearch={props.onSearch}
         onToggle={props.onToggle}
+      />
+      <ProjectSwitcher
+        repos={props.repos}
+        scope={scope}
+        onScope={setScope}
+        onOpenProject={(repoId) => onSelect(projectTabId(repoId))}
+        onAddRepo={props.onAddRepo}
       />
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         <NeedsYou
@@ -80,7 +97,20 @@ export function Sidebar(props: SidebarProps) {
           now={props.now}
           onSelect={onSelect}
         />
-        <ReposSection {...props} expansion={expansion} />
+        {scope === "none" ? (
+          <div className="px-4 pt-5 text-center text-muted-foreground text-xs">
+            <p>Showing home and bot runs only.</p>
+            <button
+              type="button"
+              onClick={() => setScope("all")}
+              className="mt-2 rounded-full border border-border px-3 py-1 text-foreground hover:bg-sidebar-accent"
+            >
+              Show all projects
+            </button>
+          </div>
+        ) : (
+          <ReposSection {...props} groups={scopedGroups} expansion={expansion} />
+        )}
         <BotsSection
           bots={props.bots}
           error={props.botsError}
@@ -104,4 +134,12 @@ export function Sidebar(props: SidebarProps) {
       <DaemonFooter {...props.daemon} onSettings={() => props.onSettings("appearance")} />
     </aside>
   );
+}
+
+function filterGroupsByScope(groups: SidebarGroups, scope: ProjectScope): SidebarGroups {
+  if (scope === "all" || scope === "none") {
+    return groups;
+  }
+  const matched = groups.repos.filter((group) => group.repo.id === scope);
+  return matched.length === 0 ? groups : { ...groups, repos: matched };
 }
