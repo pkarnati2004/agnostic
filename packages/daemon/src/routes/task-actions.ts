@@ -87,7 +87,21 @@ export function taskActionRoutes(ctx: DaemonContext): Hono {
         throw requestInvalid(parsed.error);
       }
       const task = await ctx.lifecycle.reconcile(resolveTaskId(ctx.ledger, c.req.param("id")));
-      const asked = await askAgent(ctx, task, { heading: "Reply", body: parsed.data.text });
+      if (parsed.data.key !== undefined) {
+        const handle = await attachableHandle(ctx.executor, task);
+        if (ctx.executor.sendKey === undefined) {
+          throw new DaemonError("this executor cannot send menu keys", {
+            code: "agent-not-ready",
+          });
+        }
+        await ctx.executor.sendKey(handle, parsed.data.key);
+        const body: SendTaskMessageResponse = { task, via: "live" };
+        return c.json(body);
+      }
+      const asked = await askAgent(ctx, task, {
+        heading: "Reply",
+        body: parsed.data.text ?? "",
+      });
       const body: SendTaskMessageResponse = { task: asked.task, via: asked.via };
       return c.json(body);
     });

@@ -11,6 +11,7 @@ import { GitBranch } from "lucide-react";
 import { useState } from "react";
 import { NoticeLine } from "../notice/notice-line";
 import { ProfileChip } from "../profile/profile-chip";
+import { RepoAvatar } from "../repo/repo-avatar";
 import { isUnattendedRun } from "../run/unattended-run";
 import { startedBy } from "../sidebar/row-lines";
 import { useTaskRowActions } from "../sidebar/task-row-actions";
@@ -53,6 +54,8 @@ export type TaskHeaderProps = {
   /** Chat / Steps vs Terminal view switch for interactive coding tasks. */
   viewMode?: TaskViewMode;
   onViewMode?: (mode: TaskViewMode) => void;
+  /** Clicking the project avatar opens that project's focused workspace. */
+  onOpenProject?: (repoId: string) => void;
 };
 
 /** What the task in front is, what it is doing, and the things you can do about it. */
@@ -73,8 +76,18 @@ export function TaskHeader(props: TaskHeaderProps) {
 
   return (
     <>
-      <header className="glass-divider flex shrink-0 flex-col gap-2 border-b px-5 pt-3.5 pb-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="glass-divider mac-drag flex shrink-0 flex-col gap-2 border-b px-5 pt-4 pb-3">
+        <div className="mac-no-drag flex min-w-0 items-center gap-2.5">
+          {props.repo !== null && props.onOpenProject !== undefined && (
+            <button
+              type="button"
+              title={`Open ${props.repo.name} workspace`}
+              onClick={() => props.onOpenProject?.(props.repo?.id ?? "")}
+              className="shrink-0 rounded-lg transition-opacity hover:opacity-85"
+            >
+              <RepoAvatar name={props.repo.name} className="size-6 text-[10px]" />
+            </button>
+          )}
           <h1 className="type-serif min-w-0 flex-1 truncate text-[19px] font-semibold">
             {task.title}
           </h1>

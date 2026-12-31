@@ -50,7 +50,7 @@ export function ActionRow(props: ActionRowProps) {
   const { cleaned, busy, changes, task } = props;
   const behind = changes.behind ?? 0;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-border border-b px-3.5 pb-2.5">
+    <div className="glass-divider flex flex-wrap items-center gap-1.5 border-b px-4 py-2.5">
       <Held tip={cleaned ? RESUME_FIRST : null}>
         <OpenInEditor
           editors={props.editors}

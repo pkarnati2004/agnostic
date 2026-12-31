@@ -1,4 +1,13 @@
-import { BookOpen, Bot, CalendarClock, Columns4, FolderKanban, Plus, X } from "lucide-react";
+import {
+  BookOpen,
+  Bot,
+  CalendarClock,
+  CircleDot,
+  Columns4,
+  FolderKanban,
+  Plus,
+  X,
+} from "lucide-react";
 import { cn } from "../class-names";
 import { Badge } from "../components/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip";
@@ -138,6 +147,8 @@ function edge(tab: TabItem, active: boolean): string | false {
 const MARKS = {
   compare: Columns4,
   new: Plus,
+  queue: CircleDot,
+  bots: Bot,
   bot: Bot,
   "new-bot": Plus,
   schedules: CalendarClock,
@@ -161,6 +172,10 @@ function title(tab: TabItem, repoNames: ReadonlyMap<string, string>): string {
       return tab.title;
     case "new":
       return "New task";
+    case "queue":
+      return "Queue";
+    case "bots":
+      return "Bots";
     case "bot":
       return tab.name;
     case "new-bot":

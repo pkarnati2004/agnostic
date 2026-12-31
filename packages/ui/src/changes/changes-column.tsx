@@ -7,15 +7,17 @@ import type { useChangesActions } from "./use-changes-actions";
 import type { ChangesColumnState } from "./use-changes-column";
 
 type ChangesColumnProps = {
-  column: PaneColumn;
+  column?: PaneColumn;
   task: TaskListRow;
   client: DaemonClient;
   notices: TaskNotices;
   changes: ChangesColumnState;
   edits: ReturnType<typeof useChangesActions>;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
 };
 
-/** The Changes column for the tab in front, which records each read for the header and palette. */
+/** The Changes column for the task in front, which records each read for the header and palette. */
 export function ChangesColumn({
   column,
   task,
@@ -23,6 +25,8 @@ export function ChangesColumn({
   notices,
   changes,
   edits,
+  expanded,
+  onToggleExpand,
 }: ChangesColumnProps) {
   return (
     <ChangesPanel
@@ -30,6 +34,8 @@ export function ChangesColumn({
       task={task}
       client={client}
       notice={notices[task.id] ?? null}
+      expanded={expanded}
+      onToggleExpand={onToggleExpand}
       onOpen={(editor) => edits.openInEditor(task.id, editor)}
       onCreatePr={(body) => edits.createPr(task.id, body)}
       onUpdate={() => edits.update(task.id)}

@@ -1,12 +1,11 @@
 import type { BotRow, HealthResponse, MachineConfig, Profile, RepoListRow } from "@agnostic/core";
 import type { DaemonApiError, DaemonClient } from "@agnostic/core/browser";
 import { DEFAULT_APPEARANCE, DEFAULT_TERMINAL_SIZE } from "@agnostic/core/browser";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "../components/dialog";
 import { useEditors } from "../store/use-editors";
 import type { ConnectionState } from "../store/workspace-state";
 import type { AppearanceRoot } from "../styles/appearance-root";
-import { watchRootStyle } from "../terminal/watch-root-style";
 import { AgentsSection } from "./agents-section";
 import { AppearanceSection } from "./appearance-section";
 import { ConnectionsSection } from "./connections-section";
@@ -116,7 +115,6 @@ type SectionProps = {
 };
 
 function Section({ id, props, config, doctor, connections }: SectionProps) {
-  const scheme = usePageScheme();
   const { patch } = config;
   switch (id) {
     case "shortcuts":
@@ -125,8 +123,6 @@ function Section({ id, props, config, doctor, connections }: SectionProps) {
       return (
         <AppearanceSection
           appearance={config.config?.appearance ?? DEFAULT_APPEARANCE}
-          scheme={scheme}
-          onTheme={(theme) => void patch({ appearance: { theme } })}
           onMode={(mode) => void patch({ appearance: { mode } })}
         />
       );
@@ -232,15 +228,4 @@ function SaveLine({ file }: { file: string | null }) {
       CLI too.
     </p>
   );
-}
-
-/** Which of the two schemes the page is drawn in now: what a card's swatch has to preview. */
-function usePageScheme(): "dark" | "light" {
-  const [scheme, setScheme] = useState<"dark" | "light">(readScheme);
-  useEffect(() => watchRootStyle(document.documentElement, () => setScheme(readScheme())), []);
-  return scheme;
-}
-
-function readScheme(): "dark" | "light" {
-  return document.documentElement.classList.contains("light") ? "light" : "dark";
 }

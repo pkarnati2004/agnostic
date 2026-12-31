@@ -121,6 +121,10 @@ export interface ExecutorProvider {
   /** Types `text` into the session and submits it, the way a launch delivers its prompt-after-start.
    * Throws `session-not-running` when the session is gone or its pane is dead. */
   send(handle: SessionHandle, text: string): Promise<void>;
+  /** Captures visible text from the live pane when supported (used to surface TUI prompts). */
+  capturePane?(handle: SessionHandle): Promise<string>;
+  /** Sends a single menu choice or control key (e.g. "2" + Enter, "Escape") to a live pane. */
+  sendKey?(handle: SessionHandle, key: string): Promise<void>;
   /** Throws `session-not-running` when the session is gone; a session that dies afterwards ends
    * the stream with exit instead. */
   terminal(handle: SessionHandle, size: TerminalSize): Promise<TerminalStream>;

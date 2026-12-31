@@ -1,5 +1,5 @@
 import type { ChangesResponse, TaskListRow } from "@agnostic/core";
-import { RefreshCw, X } from "lucide-react";
+import { Maximize2, Minimize2, RefreshCw, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "../components/badge";
 import { HintText } from "../hint-text";
@@ -13,19 +13,46 @@ type ChangesHeaderProps = {
   response: ChangesResponse | null;
   cleaned: boolean;
   loading: boolean;
+  viewedCount?: number;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
   onRefresh: () => void;
   /** The same toggle the task header's Changes button calls. */
   onClose: () => void;
 };
 
 /** What the column is, and what the branch is judged against. */
-export function ChangesHeader({ task, response, cleaned, loading, ...on }: ChangesHeaderProps) {
+export function ChangesHeader({
+  task,
+  response,
+  cleaned,
+  loading,
+  viewedCount,
+  expanded,
+  onToggleExpand,
+  ...on
+}: ChangesHeaderProps) {
   return (
     <>
-      <div className="flex h-9 shrink-0 items-center gap-2 border-border border-b bg-sidebar px-3.5">
+      <div className="glass-divider mac-drag flex h-11 shrink-0 items-center gap-2 border-b px-4">
         <h2 className="type-heading">Changes</h2>
         {response !== null && <Badge variant="count">{response.files.length}</Badge>}
-        <span className="ml-auto flex items-center gap-1">
+        {response !== null && viewedCount !== undefined && response.files.length > 0 && (
+          <span className="glass-pill rounded-full px-2 py-0.5 text-[11px] text-muted-foreground type-mono">
+            {viewedCount}/{response.files.length} viewed
+          </span>
+        )}
+        <span className="mac-no-drag ml-auto flex items-center gap-1">
+          {onToggleExpand !== undefined && (
+            <IconAction
+              label={expanded ? "Dock Changes beside chat" : "Expand Changes full width"}
+              tooltip={expanded ? "Dock" : "Expand"}
+              onClick={onToggleExpand}
+              className="size-6"
+            >
+              {expanded ? <Minimize2 /> : <Maximize2 />}
+            </IconAction>
+          )}
           <IconAction
             label="Refresh the changes"
             tooltip="Refresh"
@@ -46,7 +73,7 @@ export function ChangesHeader({ task, response, cleaned, loading, ...on }: Chang
         </span>
       </div>
       {response !== null && (
-        <div className="border-border border-b px-3.5 py-2.5">
+        <div className="glass-divider border-b px-4 py-2.5">
           {task.origin === "adopted" ? (
             <p className="type-meta">
               <HintText hint={adoptedLine(response)} />

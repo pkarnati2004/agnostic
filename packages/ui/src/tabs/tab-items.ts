@@ -1,23 +1,27 @@
 import type { TaskListRow } from "@agnostic/core";
 import type { TaskNotice, TaskNotices } from "../store/task-notices";
 import {
+  BOTS_TAB,
   botNameOf,
   compareIdOf,
   MEMORY_TAB,
   NEW_BOT_TAB,
   NEW_TASK_TAB,
   projectIdOf,
+  QUEUE_TAB,
   SCHEDULES_TAB,
 } from "./tabs-state";
 
 /**
- * What a tab stands for: a task's terminal, a compare's columns (ADR 036 Q7), the composer, a bot,
- * a focused project workspace, or one of the single tabs for a new bot, schedules and memory.
+ * What a tab stands for: a task's thread/terminal, a compare's columns, the composer, Queue,
+ * Bots directory, a bot, a focused project workspace, schedules, or memory.
  */
 export type TabItem =
   | { kind: "task"; id: string; task: TaskListRow }
   | { kind: "compare"; id: string; title: string; agents: number }
   | { kind: "new"; id: typeof NEW_TASK_TAB }
+  | { kind: "queue"; id: typeof QUEUE_TAB }
+  | { kind: "bots"; id: typeof BOTS_TAB }
   | { kind: "bot"; id: string; name: string }
   | { kind: "new-bot"; id: typeof NEW_BOT_TAB }
   | { kind: "schedules"; id: typeof SCHEDULES_TAB }
@@ -52,6 +56,10 @@ function itemFor(
   switch (id) {
     case NEW_TASK_TAB:
       return { kind: "new", id };
+    case QUEUE_TAB:
+      return { kind: "queue", id };
+    case BOTS_TAB:
+      return { kind: "bots", id };
     case NEW_BOT_TAB:
       return { kind: "new-bot", id };
     case SCHEDULES_TAB:

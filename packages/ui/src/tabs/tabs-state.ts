@@ -24,7 +24,9 @@ const COMPARE_TAB = "compare:";
  */
 export const NEW_TASK_TAB = "new-task";
 
-/** The other single tabs: one New bot form, one Schedules table, one Memory reader. */
+/** The other single tabs: Queue, Bots directory, New bot, Schedules, Memory. */
+export const QUEUE_TAB = "queue";
+export const BOTS_TAB = "bots";
 export const NEW_BOT_TAB = "new-bot";
 export const SCHEDULES_TAB = "schedules";
 export const MEMORY_TAB = "memory";
@@ -122,6 +124,8 @@ export function tabbableTasks(
   // The single tabs belong to no repo and no task, so nothing a prune reads can close them.
   const keep = new Set([
     NEW_TASK_TAB,
+    QUEUE_TAB,
+    BOTS_TAB,
     NEW_BOT_TAB,
     SCHEDULES_TAB,
     MEMORY_TAB,

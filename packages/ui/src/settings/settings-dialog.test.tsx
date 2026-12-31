@@ -80,8 +80,14 @@ function panel(): HTMLElement {
   return found;
 }
 
-function card(theme: string): HTMLElement {
-  return find(panel(), `[data-theme-card="${theme}"]`);
+function radio(name: string, index: number): HTMLInputElement {
+  const found = panel().querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${name}"]`)[
+    index
+  ];
+  if (found === undefined) {
+    throw new Error(`no radio ${name}[${index}]`);
+  }
+  return found;
 }
 
 function nav(label: string): HTMLElement {
@@ -156,22 +162,17 @@ it("finds Tasks and worktrees from a search for notifications, and asks for the 
   unmount();
 });
 
-it("paints a theme before the daemon has answered, and asks for it", async () => {
+it("paints a mode before the daemon has answered, asks for it, and switches backdrops", async () => {
   const slow = vi.fn(() => new Promise<ConfigResponse>(() => undefined));
   const { unmount } = open(slow);
   await settled();
-  click(card("slate"));
-  expect(document.documentElement.getAttribute("data-theme")).toBe("slate");
-  expect(slow).toHaveBeenCalledWith({ appearance: { theme: "slate" } });
-  unmount();
-});
-
-it("asks for the mode the user picked", async () => {
-  const { patchConfig, unmount } = open();
-  await settled();
-  const light = [...panel().querySelectorAll<HTMLInputElement>('input[type="radio"]')][1];
-  act(() => light?.click());
-  expect(patchConfig).toHaveBeenCalledWith({ appearance: { mode: "light" } });
+  act(() => radio("appearance-mode", 1).click());
+  expect(document.documentElement.classList.contains("light")).toBe(true);
+  expect(slow).toHaveBeenCalledWith({ appearance: { mode: "light" } });
+  act(() => radio("appearance-backdrop", 1).click());
+  expect(document.documentElement.getAttribute("data-backdrop")).toBe("alpine");
+  act(() => radio("appearance-backdrop", 0).click());
+  expect(document.documentElement.getAttribute("data-backdrop")).toBeNull();
   unmount();
 });
 
@@ -183,9 +184,8 @@ it("leaves a refused change on screen and says what the daemon said", async () =
   );
   const { unmount } = open(refused);
   await settled();
-  click(card("ink"));
+  act(() => radio("appearance-mode", 1).click());
   await settled();
-  expect(document.documentElement.getAttribute("data-theme")).toBe("ink");
   expect(panel().textContent).toContain("config.yaml is not writable");
   unmount();
 });
@@ -216,7 +216,7 @@ it("hands the page every config answer, so its own copy follows a change", async
   const { announced, unmount } = open();
   await settled();
   expect(announced).toEqual([CONFIG]);
-  click(card("slate"));
+  act(() => radio("appearance-mode", 1).click());
   await settled();
   expect(announced).toHaveLength(2);
   unmount();

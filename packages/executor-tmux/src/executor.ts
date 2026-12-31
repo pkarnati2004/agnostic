@@ -21,9 +21,11 @@ import { stopSession } from "./stop.js";
 import { openTerminal } from "./terminal.js";
 import {
   AGN_SOCKET,
+  capturePane,
   createTmuxClient,
   hasSession,
   paneDead,
+  runMutation,
   type TmuxClient,
   tmuxClientEnv,
 } from "./tmux-client.js";
@@ -85,6 +87,21 @@ export async function createTmuxExecutor(opts: TmuxExecutorOptions): Promise<Exe
       return { kind: "tmux", argv: attachArgv(handle, configFile) };
     },
     send: (handle, text) => sendText(clientFor(handle), handle, text, opts.debug),
+    capturePane: (handle) => capturePane(clientFor(handle), handle.tmuxSession),
+    async sendKey(handle, key) {
+      const target = clientFor(handle);
+      if ((await paneDead(target, handle.tmuxSession)) !== false) {
+        throw new ExecutorError(`task ${handle.taskId} has no running session`, {
+          code: "session-not-running",
+          hint: `Run \`agn resume ${handle.taskId}\` to start one.`,
+        });
+      }
+      await runMutation(target, ["send-keys", "-t", handle.tmuxSession, key]);
+      if (key !== "Enter" && key !== "Escape") {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await runMutation(target, ["send-keys", "-t", handle.tmuxSession, "Enter"]);
+      }
+    },
     async terminal(handle, size: TerminalSize): Promise<TerminalStream> {
       if (!(await hasSession(clientFor(handle), handle.tmuxSession))) {
         throw new ExecutorError(`task ${handle.taskId} has no running session`, {

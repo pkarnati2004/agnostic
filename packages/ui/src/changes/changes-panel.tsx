@@ -8,9 +8,7 @@ import type {
   UpdateTaskResponse,
 } from "@agnostic/core";
 import type { DaemonClient } from "@agnostic/core/browser";
-import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
-import { DiffView } from "../diff/diff-view";
 import { PaneHandle } from "../layout/pane-handle";
 import type { PaneColumn } from "../layout/workspace-columns";
 import type { TaskAction, TaskNotice } from "../store/task-notices";
@@ -18,21 +16,12 @@ import { useEditors } from "../store/use-editors";
 import { TaskNoticeLine } from "../task/task-notice-line";
 import { worktreeGone } from "../task/worktree-gone";
 import { ActionRow } from "./action-row";
+import { PanelBody } from "./changes-body";
 import { ChangesHeader } from "./changes-header";
 import { commitLine } from "./commit-result";
-import { FileList } from "./file-list";
-import {
-  EmptyLine,
-  FailedLine,
-  FolderLine,
-  LoadingLine,
-  LoadingPatch,
-  MergedLine,
-  type PanelView,
-  panelView,
-} from "./panel-state";
+import { panelView } from "./panel-state";
 import { updateLine } from "./update-result";
-import { type Changes, useChanges } from "./use-changes";
+import { useChanges } from "./use-changes";
 
 /** What the page keeps of the panel's last read: the palette needs the counts, not the list. */
 export type ChangesRead = { taskId: string; uncommitted: number; files: number };
@@ -58,12 +47,14 @@ type ChangesPanelProps = {
   /** Given when the command palette opened the Create PR dialog rather than its button. */
   prOpen?: boolean;
   onPrOpenChange?: (open: boolean) => void;
+  /** True when the Changes pane is expanded across the full main canvas. */
+  expanded?: boolean;
+  onToggleExpand?: () => void;
 };
 
-// Long enough to read the line the ask answered with, short enough not to sit in the way.
 const ASK_SHOWN_MS = 8_000;
 
-/** The third column: what the task's branch has changed, and the patch of the file selected in it. */
+/** The right-hand Changes & PR Review drawer: branch diff, mark-viewed progress, and line comments. */
 export function ChangesPanel(props: ChangesPanelProps) {
   const { task, client, notice, onOpen, onCreatePr, onUpdate } = props;
   const changes = useChanges(client, task, props.onLoaded);
@@ -97,11 +88,11 @@ export function ChangesPanel(props: ChangesPanelProps) {
       () => showAsked(`Could not send comment on ${location}.`),
     );
   };
+
   const open = (editor: EditorId | null) => {
     setBusy("open");
     void onOpen(editor).finally(() => setBusy(null));
   };
-  // `pushed` and the commit counts move with the push, so the header is read again after one.
   const createPr = async (body: CreatePrRequest): Promise<CreatePrResponse | null> => {
     const response = await onCreatePr(body);
     if (response !== null) {
@@ -109,8 +100,6 @@ export function ChangesPanel(props: ChangesPanelProps) {
     }
     return response;
   };
-  // The list is not re-read here: the agent works in its own time, and the status it moves to is
-  // what makes the read stale.
   const update = () => {
     setBusy("update");
     void onUpdate().then((response) => {
@@ -130,6 +119,11 @@ export function ChangesPanel(props: ChangesPanelProps) {
     });
   };
 
+  const viewedCount =
+    view.kind === "changes"
+      ? view.response.files.filter((file) => viewed.has(file.path)).length
+      : undefined;
+
   return (
     <aside className="glass-panel relative flex min-w-0 flex-col overflow-hidden rounded-[22px]">
       {props.column !== undefined && (
@@ -140,6 +134,9 @@ export function ChangesPanel(props: ChangesPanelProps) {
         response={view.kind === "changes" ? view.response : null}
         cleaned={cleaned}
         loading={changes.state.kind === "loading"}
+        viewedCount={viewedCount}
+        expanded={props.expanded}
+        onToggleExpand={props.onToggleExpand}
         onRefresh={changes.refresh}
         onClose={props.onClose}
       />
@@ -177,109 +174,6 @@ export function ChangesPanel(props: ChangesPanelProps) {
   );
 }
 
-function PanelBody({
-  view,
-  changes,
-  viewed,
-  onToggleViewed,
-  onCommentLine,
-}: {
-  view: PanelView;
-  changes: Changes;
-  viewed: ReadonlySet<string>;
-  onToggleViewed: (path: string) => void;
-  onCommentLine: (location: string, comment: string) => void;
-}) {
-  switch (view.kind) {
-    case "loading":
-      return <LoadingLine />;
-    case "folder":
-      return <FolderLine error={view.error} />;
-    case "failed":
-      return <FailedLine error={view.error} />;
-    case "changes":
-      return (
-        <ChangesBody
-          response={view.response}
-          changes={changes}
-          viewed={viewed}
-          onToggleViewed={onToggleViewed}
-          onCommentLine={onCommentLine}
-        />
-      );
-  }
-}
-
-/** A merged branch with a clean worktree lists nothing; the line says why. */
-function ChangesBody({
-  response,
-  changes,
-  viewed,
-  onToggleViewed,
-  onCommentLine,
-}: {
-  response: ChangesResponse;
-  changes: Changes;
-  viewed: ReadonlySet<string>;
-  onToggleViewed: (path: string) => void;
-  onCommentLine: (location: string, comment: string) => void;
-}) {
-  if (response.files.length === 0) {
-    const base = response.base.ref;
-    return response.merged ? <MergedLine base={base} /> : <EmptyLine base={base} />;
-  }
-  const selectedPath = changes.selected;
-  const isViewed = selectedPath !== null && viewed.has(selectedPath);
-  return (
-    <>
-      <FileList
-        files={response.files}
-        selected={selectedPath}
-        viewed={viewed}
-        onSelect={changes.select}
-      />
-      {selectedPath !== null && (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-border border-b bg-background/40 px-3 py-1.5 text-xs">
-          <span className="min-w-0 truncate text-muted-foreground type-mono">{selectedPath}</span>
-          <button
-            type="button"
-            aria-pressed={isViewed}
-            onClick={() => onToggleViewed(selectedPath)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-accent"
-          >
-            <Check className="size-3" />
-            {isViewed ? "Viewed" : "Mark viewed"}
-          </button>
-        </div>
-      )}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <Patch changes={changes} onCommentLine={onCommentLine} />
-      </div>
-    </>
-  );
-}
-
-function Patch({
-  changes,
-  onCommentLine,
-}: {
-  changes: Changes;
-  onCommentLine: (location: string, comment: string) => void;
-}) {
-  const { patch, selected } = changes;
-  if (patch === null || patch.path !== selected) {
-    return <LoadingPatch />;
-  }
-  if ("error" in patch) {
-    return <FailedLine error={patch.error} />;
-  }
-  return <DiffView patch={patch.patch} path={patch.path} onCommentLine={onCommentLine} />;
-}
-
-/**
- * A line the panel says once and then drops. The state is an object so that showing the same line
- * twice is a new value, which is what starts its timer again.
- */
 function useFading(ms: number): [string | null, (line: string) => void] {
   const [shown, setShown] = useState<{ line: string } | null>(null);
   useEffect(() => {

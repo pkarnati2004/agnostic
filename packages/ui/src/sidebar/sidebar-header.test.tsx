@@ -22,39 +22,25 @@ function header(handlers: {
   );
 }
 
-function row(container: HTMLElement, label: string): HTMLButtonElement {
-  const found = Array.from(container.querySelectorAll("button")).find((one) =>
-    one.textContent?.startsWith(label),
-  );
-  if (found === undefined) {
-    throw new Error(`no "${label}" row`);
-  }
-  return found;
-}
-
 describe("SidebarHeader", () => {
-  it("starts a task", () => {
-    const onNewTask = vi.fn();
-    const { container, unmount } = header({ onNewTask });
-    row(container, "New task").click();
-    expect(onNewTask).toHaveBeenCalledOnce();
-    unmount();
-  });
-
-  it("opens the palette from Search, with the machine's own shortcut beside it", () => {
+  it("opens the command palette from the shortcut pill", () => {
     const onSearch = vi.fn();
     const { container, unmount } = header({ onSearch });
-    const search = row(container, "Search");
+    const search = container.querySelector('button[aria-label="Search"]') as HTMLButtonElement;
     search.click();
     expect(onSearch).toHaveBeenCalledOnce();
     expect(search.textContent).toContain(paletteHint(navigator.platform));
     unmount();
   });
 
-  // Cmd-N belongs to the browser, so agn does not claim it and does not advertise it (GAPS 9a).
-  it("advertises no shortcut for New task", () => {
-    const { container, unmount } = header({});
-    expect(row(container, "New task").querySelector("kbd")).toBeNull();
+  it("collapses the sidebar from the toggle button", () => {
+    const onToggle = vi.fn();
+    const { container, unmount } = header({ onToggle });
+    const toggle = container.querySelector(
+      'button[aria-label="Hide the sidebar"]',
+    ) as HTMLButtonElement;
+    toggle.click();
+    expect(onToggle).toHaveBeenCalledOnce();
     unmount();
   });
 });

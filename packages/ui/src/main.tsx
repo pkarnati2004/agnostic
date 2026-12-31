@@ -2,7 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
 import { createAppearanceRoot, readMirror } from "./styles/appearance-root";
-import { applyGlassMode, readGlassMode } from "./styles/glass-preference";
+import {
+  applyBackdropMode,
+  applyGlassMode,
+  readBackdropMode,
+  readGlassMode,
+} from "./styles/glass-preference";
 import "./styles/index.css";
 
 // Before React renders, so the page is drawn in the theme this browser chose last rather than
@@ -14,6 +19,7 @@ const appearance = createAppearanceRoot(
 );
 appearance.apply(readMirror(localStorage));
 applyGlassMode(document.documentElement, localStorage, readGlassMode(localStorage));
+applyBackdropMode(document.documentElement, localStorage, readBackdropMode(localStorage));
 
 const container = document.getElementById("root");
 if (container === null) {

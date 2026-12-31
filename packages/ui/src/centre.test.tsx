@@ -11,7 +11,6 @@ import type { ConnectionState } from "./store/workspace-state";
 import type { TabsState } from "./tabs/tabs-state";
 import { render } from "./test/render";
 import { setValue, stubClient, WithRowActions } from "./test/workspace-fixture";
-import { IDLE_USAGE } from "./usage/usage-state";
 
 // TerminalView owns a real xterm terminal and a tmux socket, neither of which happy-dom can run.
 // A DOM test stands a bare marker in its place and counts how many times React mounts one, which
@@ -66,15 +65,13 @@ function centre(tabs: TabsState, extra: Extra = {}) {
           dispatchTabs={vi.fn()}
           repos={extra.repos ?? []}
           tasks={TASKS}
+          queue={[]}
           config={null}
           loaded={extra.loaded ?? true}
           profiles={[]}
           token="tok"
           client={stubClient({ getCompare: () => new Promise(() => undefined) })}
-          usage={IDLE_USAGE}
           budget={null}
-          taskUsage={null}
-          refreshUsage={vi.fn()}
           files={null}
           error={extra.error ?? null}
           connection={extra.connection ?? "live"}
@@ -87,7 +84,6 @@ function centre(tabs: TabsState, extra: Extra = {}) {
           onResume={() => Promise.resolve()}
           onStop={() => Promise.resolve()}
           onHandoff={() => Promise.resolve(true)}
-          flash={0}
           handoffFor={null}
           onHandoffFor={vi.fn()}
           onNewTask={vi.fn()}

@@ -2,9 +2,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { TaskStep, TaskStepKind } from "@agnostic/core";
 
-const MAX_STEPS = 160;
+const MAX_STEPS = 240;
 const MAX_DETAIL = 320;
-const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_MESSAGE = 4000;
+const MAX_FILE_BYTES = 12 * 1024 * 1024;
 
 type RawRecord = Record<string, unknown>;
 
@@ -115,12 +116,38 @@ function extractPayloadRecord(raw: RawRecord, id: string, at: string, out: TaskS
   }
   if (payload.type === "function_call" && typeof payload.name === "string") {
     const argText = typeof payload.arguments === "string" ? payload.arguments : "";
-    const parsed = parseJson(argText);
-    out.push(toolStep(id, payload.name, summarizeInput(parsed) ?? clip(argText), at));
+    out.push(toolStep(id, payload.name, summarizeInput(parseJson(argText)) ?? clip(argText), at));
+    return;
+  }
+  if (payload.type === "custom_tool_call" && typeof payload.name === "string") {
+    const inputText = typeof payload.input === "string" ? payload.input : "";
+    out.push(toolStep(id, payload.name, clip(inputText), at));
+    return;
+  }
+  if (payload.type === "reasoning" && Array.isArray(payload.summary)) {
+    for (let j = 0; j < payload.summary.length; j += 1) {
+      const part = asRecord(payload.summary[j]);
+      if (part !== null && typeof part.text === "string") {
+        const snippet = clip(part.text);
+        if (snippet !== "") {
+          out.push({
+            id: `${id}:${j}`,
+            kind: "thought",
+            title: "Thought",
+            detail: snippet,
+            note: null,
+            at,
+          });
+        }
+      }
+    }
     return;
   }
   if (payload.type === "message" && Array.isArray(payload.content)) {
-    const role = payload.role === "user" ? "user" : "assistant";
+    if (payload.role !== "user" && payload.role !== "assistant") {
+      return;
+    }
+    const role = payload.role;
     for (let j = 0; j < payload.content.length; j += 1) {
       const part = asRecord(payload.content[j]);
       if (part !== null && typeof part.text === "string") {
@@ -138,7 +165,12 @@ function pushText(
   at: string,
 ): void {
   const clean = rawText.trim();
-  if (clean === "" || (kind === "user" && isTaskPromptWrapper(clean))) {
+  if (clean === "" || (kind === "user" && isInjectedPrompt(clean))) {
+    return;
+  }
+  // Avoid exact consecutive duplicates when a transcript emits both event_msg and response_item.
+  const prev = out.at(-1);
+  if (prev !== undefined && prev.kind === kind && prev.detail === clean.slice(0, MAX_MESSAGE)) {
     return;
   }
   const firstLine = clean.split("\n")[0] ?? clean;
@@ -146,15 +178,22 @@ function pushText(
     id,
     kind,
     title: clip(firstLine, 120),
-    detail: clean.length > 120 ? clean.slice(0, 1200) : clean,
+    detail: clean.slice(0, MAX_MESSAGE),
     note: null,
     at,
   });
 }
 
-/** Skips agn's own wrapped task prompt boilerplate (`# Task <id>: ... ## Spec ...`), which duplicates the prompt card. */
-function isTaskPromptWrapper(text: string): boolean {
-  return /^# Task [a-z0-9]+:/i.test(text) && text.includes("## Spec");
+/** Skips system/environment context blocks and agn's own `# Task <id>: ... ## Spec` wrapper. */
+function isInjectedPrompt(text: string): boolean {
+  if (/^# Task [a-z0-9]+:/i.test(text) && text.includes("## Spec")) {
+    return true;
+  }
+  return (
+    /^<(?:environment_context|permissions|collaboration_mode|INSTRUCTIONS|user_instructions)\b/i.test(
+      text,
+    ) || text.startsWith("# AGENTS.md instructions for ")
+  );
 }
 
 function toolStep(id: string, name: string, detail: string | null, at: string): TaskStep {
@@ -166,7 +205,7 @@ function classifyTool(name: string): TaskStepKind {
   if (/(read|grep|glob|find|list|view|search)/.test(lower)) {
     return "read";
   }
-  if (/(edit|write|patch|replace|create)/.test(lower)) {
+  if (/(edit|write|patch|replace|create|apply_patch)/.test(lower)) {
     return "edited";
   }
   if (/(bash|shell|exec|command|terminal|run)/.test(lower)) {

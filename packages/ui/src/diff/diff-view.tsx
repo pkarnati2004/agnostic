@@ -21,12 +21,14 @@ const GUTTER = "w-10 select-none px-2 text-right align-top text-[var(--input)] t
 type DiffViewProps = {
   patch: string;
   path: string;
+  /** Soft-wrap long diff lines so they stay readable inside a docked drawer (default true). */
+  wrap?: boolean;
   /** Optional handler to send a line-referenced comment back to the running agent. */
   onCommentLine?: (location: string, comment: string) => void;
 };
 
-/** One file's patch, unified, as git wrote it: with optional hover `+` line comments. */
-export function DiffView({ patch, path, onCommentLine }: DiffViewProps) {
+/** One file's patch, unified, as git wrote it: with line wrapping and hover `+` comments. */
+export function DiffView({ patch, path, wrap = true, onCommentLine }: DiffViewProps) {
   const parsed = useMemo(() => parseUnifiedDiff(patch), [patch]);
   const hunks = useMemo(() => hunkViews(parsed.hunks), [parsed]);
   const [commenting, setCommenting] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function DiffView({ patch, path, onCommentLine }: DiffViewProps) {
                 <DiffRow
                   key={row.key}
                   line={row.line}
+                  wrap={wrap}
                   canComment={onCommentLine !== undefined && row.line.kind !== "meta"}
                   commenting={commenting === rowKey}
                   draft={draft}
@@ -90,6 +93,7 @@ export function DiffView({ patch, path, onCommentLine }: DiffViewProps) {
 
 type DiffRowProps = {
   line: DiffLine;
+  wrap: boolean;
   canComment: boolean;
   commenting: boolean;
   draft: string;
@@ -106,7 +110,13 @@ function DiffRow(props: DiffRowProps) {
       <tr className={`group ${ROW[line.kind]}`}>
         <td className={GUTTER}>{line.oldNo}</td>
         <td className={GUTTER}>{line.newNo}</td>
-        <td className="relative w-full whitespace-pre px-2 pr-7">
+        <td
+          className={
+            props.wrap
+              ? "relative w-full whitespace-pre-wrap break-words px-2 pr-7"
+              : "relative w-full whitespace-pre px-2 pr-7"
+          }
+        >
           <span className="select-none">{MARKER[line.kind]}</span>
           {line.text}
           {props.canComment && (

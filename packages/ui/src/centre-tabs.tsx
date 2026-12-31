@@ -1,19 +1,23 @@
+import { BotsDirectoryView } from "./bots/bots-directory-view";
 import type { CentreProps } from "./centre";
 import { CompareView } from "./compare/compare-view";
 import { Centred } from "./layout/centred";
 import { MemoryTab } from "./memory/memory-tab";
 import { ProjectView } from "./project/project-view";
+import { QueueView } from "./queue/queue-view";
 import { SchedulesTab } from "./schedules/schedules-tab";
 import { activeRepos } from "./sidebar/group-tasks";
 import { BotTabs } from "./tabs/bot-tabs";
 import { compareNotice, siblingsOf, type TabItem } from "./tabs/tab-items";
 import {
+  BOTS_TAB,
   botTabId,
   compareIdOf,
   MEMORY_TAB,
   NEW_BOT_TAB,
   NEW_TASK_TAB,
   projectIdOf,
+  QUEUE_TAB,
   SCHEDULES_TAB,
 } from "./tabs/tabs-state";
 import { TaskTabs } from "./tabs/task-tabs";
@@ -21,13 +25,13 @@ import { NewTaskTab } from "./task/new-task-tab";
 import type { TaskViewMode } from "./task/task-view-toggle";
 
 type CentreTabsProps = CentreProps & {
-  /** The open tabs as the strip draws them. */
+  /** The open views resolved for mounted terminals and bots. */
   items: TabItem[];
   viewModes?: Record<string, TaskViewMode>;
   onViewMode?: (taskId: string, mode: TaskViewMode) => void;
 };
 
-/** What sits under the header: the view in front, the composer, and every terminal and bot form. */
+/** What sits inside the main frosted glass panel: active view + kept-alive terminals. */
 export function CentreTabs(props: CentreTabsProps) {
   const { tabs, tasks, client, items } = props;
   const open = items.filter((item) => item.kind === "task").map((item) => item.task);
@@ -75,7 +79,7 @@ export function CentreTabs(props: CentreTabsProps) {
   );
 }
 
-/** The views mounted only while their tab is in front: a compare, Schedules, and Project view. */
+/** Views mounted while active: Compare, Queue, Bots directory, Schedules, and Per-Project workspace. */
 function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
   const { tabs, dispatchTabs, tasks, client, compareId } = props;
   const projectId = projectIdOf(tabs.active);
@@ -92,6 +96,34 @@ function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
           usageStamp={props.usageStamp}
           onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
           onPick={props.onPick}
+        />
+      )}
+      {tabs.active === QUEUE_TAB && (
+        <QueueView
+          queue={props.queue}
+          tasks={Object.values(tasks)}
+          repos={props.repos}
+          now={props.now}
+          onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
+          onNewTask={() => props.onNewTask(null)}
+        />
+      )}
+      {tabs.active === BOTS_TAB && (
+        <BotsDirectoryView
+          client={client}
+          bots={props.bots.bots}
+          error={props.bots.error}
+          profiles={props.profiles}
+          repos={props.repos}
+          tasks={tasks}
+          now={props.now}
+          schedules={props.schedules.schedules ?? []}
+          onRefreshBots={props.bots.refresh}
+          onRefreshSchedules={props.schedules.refresh}
+          onRan={props.onRan}
+          onOpenTask={(taskId) => dispatchTabs({ type: "open", taskId })}
+          onAddSchedule={props.onAddSchedule}
+          onSettings={props.onSettings}
         />
       )}
       {tabs.active === SCHEDULES_TAB && (
@@ -124,19 +156,17 @@ function ViewInFront(props: CentreTabsProps & { compareId: string | null }) {
   );
 }
 
-/** The New task tab, which is also the empty centre once the page has loaded; before that, a line. */
+/** The Home / New task composer: shown when active or when no view is open yet. */
 function Composer(props: CentreTabsProps & { compareId: string | null }) {
   const { tabs, loaded, items, compareId } = props;
   const composing = tabs.active === NEW_TASK_TAB;
   const composerOpen = tabs.open.includes(NEW_TASK_TAB);
-  // With no tab in front the centre is the composer too, under the design's first-run heading.
   const starter = items.length === 0 && compareId === null && loaded;
   return (
     <>
-      {/* The draft outlives a tab switch, so the composer stays mounted and hidden like a terminal. */}
       {(composerOpen || starter) && (
         <NewTaskTab
-          mode={composerOpen ? "tab" : "empty"}
+          mode={composerOpen && !starter ? "tab" : "empty"}
           active={composing || starter}
           repos={activeRepos(props.repos)}
           defaultRepoId={props.defaultRepoId}

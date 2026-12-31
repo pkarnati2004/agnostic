@@ -2,7 +2,11 @@ import { join } from "node:path";
 import {
   type Event,
   isKind,
+  isLive,
+  sessionHandle,
   type Task,
+  type TaskPendingPrompt,
+  type TaskPromptChoice,
   type TaskStep,
   type TaskStepsResponse,
 } from "@agnostic/core";
@@ -11,9 +15,16 @@ import type { DaemonContext } from "./app.js";
 import { readResult } from "./run-files.js";
 import { findTranscriptFile, parseTranscriptSteps } from "./transcript-steps.js";
 
+const PROMPT_GATES = [
+  "Hooks need review",
+  "Do you trust the contents of this directory",
+  "Do you trust the files in this folder",
+  "Trust all and continue",
+] as const;
+
 /**
- * Builds the chat/steps thread for a task from its transcript file (when the harness exposes one)
- * and ledger events, plus the unattended run result when the task is a bot run.
+ * Builds the chat/steps thread for a task from its transcript file (when the harness exposes one),
+ * live tmux gate prompts when paused on a TUI menu, and ledger events.
  */
 export async function readTaskSteps(ctx: DaemonContext, task: Task): Promise<TaskStepsResponse> {
   const prompt = task.prompt;
@@ -27,7 +38,54 @@ export async function readTaskSteps(ctx: DaemonContext, task: Task): Promise<Tas
       : [];
   const steps =
     transcriptSteps.length > 0 ? transcriptSteps : eventSteps(ctx.ledger.events.forTask(task.id));
-  return { taskId: task.id, prompt, supported, steps, result };
+  const pendingPrompt = await detectPendingPrompt(ctx, task);
+  return { taskId: task.id, prompt, supported, steps, result, pendingPrompt };
+}
+
+/** Captures the live tmux pane when the task is active and extracts any blocking TUI choice menu. */
+async function detectPendingPrompt(
+  ctx: DaemonContext,
+  task: Task,
+): Promise<TaskPendingPrompt | null> {
+  if (!isLive(task.status) || ctx.executor.capturePane === undefined) {
+    return null;
+  }
+  const handle = sessionHandle(task);
+  if (handle === null) {
+    return null;
+  }
+  const screen = await ctx.executor.capturePane(handle).catch(() => "");
+  return parsePendingPrompt(screen);
+}
+
+/** Pure parser for numbered interactive terminal menus (Hooks review, trust prompts, etc.). */
+export function parsePendingPrompt(screen: string): TaskPendingPrompt | null {
+  const gate = PROMPT_GATES.find((phrase) => screen.includes(phrase));
+  if (gate === undefined) {
+    return null;
+  }
+  const lines = screen
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  const gateIdx = lines.findIndex((line) => line.includes(gate));
+  const slice = gateIdx >= 0 ? lines.slice(gateIdx, gateIdx + 14) : lines.slice(-14);
+  const choices: TaskPromptChoice[] = [];
+  const bodyLines: string[] = [];
+  for (const line of slice.slice(1)) {
+    const cleaned = line.replace(/^[❯>›*•]\s*/, "");
+    const match = /^([1-9])\.\s+(.+)$/.exec(cleaned);
+    if (match !== null && match[1] !== undefined && match[2] !== undefined) {
+      choices.push({ key: match[1], label: `${match[1]}. ${match[2].trim()}` });
+    } else if (choices.length === 0 && !/^(enter\b|esc\b)/i.test(cleaned)) {
+      bodyLines.push(cleaned);
+    }
+  }
+  return {
+    title: slice[0] ?? gate,
+    body: bodyLines.join(" ").trim() || "The terminal is waiting for a choice.",
+    choices,
+  };
 }
 
 function transcriptDirFor(home: string, task: Task): string | null {

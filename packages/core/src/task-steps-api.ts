@@ -21,6 +21,18 @@ export type TaskStep = {
   at: string;
 };
 
+export type TaskPromptChoice = {
+  key: string;
+  label: string;
+};
+
+/** Interactive terminal menu detected on the live pane (e.g. Hooks need review, Trust folder). */
+export type TaskPendingPrompt = {
+  title: string;
+  body: string;
+  choices: TaskPromptChoice[];
+};
+
 /** What `GET /tasks/:id/steps` returns for the chat/steps thread view. */
 export type TaskStepsResponse = {
   taskId: string;
@@ -29,9 +41,14 @@ export type TaskStepsResponse = {
   supported: boolean;
   steps: TaskStep[];
   result: string | null;
+  /** Present when the live terminal is paused on an interactive menu awaiting a keypress. */
+  pendingPrompt?: TaskPendingPrompt | null;
 };
 
-export type SendTaskMessageRequest = { text: string };
+export type SendTaskMessageRequest = {
+  text?: string;
+  key?: string;
+};
 
 export type SendTaskMessageResponse = {
   task: Task;
