@@ -4,6 +4,7 @@ import {
   ChevronRight,
   FileCode2,
   FileText,
+  Loader2,
   MessageSquare,
   Send,
   Sparkles,
@@ -16,10 +17,12 @@ import { Button } from "../components/button";
 export function StepsCard({
   steps,
   open,
+  live = false,
   onToggle,
 }: {
   steps: TaskStep[];
   open: boolean;
+  live?: boolean;
   onToggle: () => void;
 }) {
   return (
@@ -33,7 +36,7 @@ export function StepsCard({
         <span className="flex items-center gap-2">
           {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
           <span>
-            Worked · {steps.length} {steps.length === 1 ? "step" : "steps"}
+            {live ? "Working" : "Worked"} · {steps.length} {steps.length === 1 ? "step" : "steps"}
           </span>
         </span>
         <span className="text-muted-foreground text-[11px]">
@@ -46,11 +49,11 @@ export function StepsCard({
             <li key={step.id} className="flex items-start gap-2.5 py-2 text-[12px]">
               <StepIcon kind={step.kind} />
               <div className="min-w-0 flex-1">
-                <span className="font-medium text-foreground">{step.title}</span>
+                <span className="glass-pill mr-2 inline-block rounded px-1.5 py-px text-[10.5px] font-medium text-muted-foreground">
+                  {step.title}
+                </span>
                 {step.detail !== null && (
-                  <span className="ml-1.5 break-all text-muted-foreground type-mono">
-                    {step.detail}
-                  </span>
+                  <span className="break-all text-foreground/90 type-mono">{step.detail}</span>
                 )}
               </div>
             </li>
@@ -58,6 +61,34 @@ export function StepsCard({
         </ul>
       )}
     </section>
+  );
+}
+
+export function LiveActivityRow({
+  label,
+  onOpenTerminal,
+}: {
+  label: string;
+  onOpenTerminal: () => void;
+}) {
+  return (
+    <div className="glass-card flex items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-xs">
+      <span className="flex min-w-0 items-center gap-2.5 font-medium text-foreground">
+        <Loader2
+          aria-hidden
+          className="size-3.5 shrink-0 animate-spin"
+          style={{ color: "var(--status-running)" }}
+        />
+        <span className="truncate">{label}</span>
+      </span>
+      <button
+        type="button"
+        onClick={onOpenTerminal}
+        className="glass-pill shrink-0 rounded-full px-2.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+      >
+        Terminal
+      </button>
+    </div>
   );
 }
 

@@ -1,16 +1,18 @@
 import type { TaskStep } from "@agnostic/core";
 
+export type TurnSegment =
+  | { kind: "steps"; id: string; steps: TaskStep[] }
+  | { kind: "assistant"; step: TaskStep };
+
 export type ConversationTurn = {
   id: string;
   user: string | null;
-  steps: TaskStep[];
-  responses: TaskStep[];
+  segments: TurnSegment[];
 };
 
 /**
- * Groups a flat chronological list of transcript steps into ADE conversation turns:
- * Turn 1 opens with the task's original prompt, collects its work steps and agent replies,
- * and every subsequent real user message starts a new turn.
+ * Groups transcript steps into chronological ADE conversation turns while preserving exact
+ * interleaving between agent commentary and tool/thought step groups inside each turn.
  */
 export function buildConversationTurns(
   initialPrompt: string,
@@ -18,48 +20,61 @@ export function buildConversationTurns(
   fallbackResult: string | null,
 ): ConversationTurn[] {
   const turns: ConversationTurn[] = [
-    { id: "turn-0", user: initialPrompt.trim() || null, steps: [], responses: [] },
+    { id: "turn-0", user: initialPrompt.trim() || null, segments: [] },
   ];
   let current = turns[0] as ConversationTurn;
 
   for (const step of steps) {
     if (step.kind === "user") {
-      const text = (step.detail ?? step.title).trim();
+      const text = cleanUserText(step.detail ?? step.title);
       if (text === "" || isPromptBoilerplate(text)) {
         continue;
       }
-      // If the very first user message repeats the initial prompt verbatim, attach work to turn-0.
-      if (
-        turns.length === 1 &&
-        current.steps.length === 0 &&
-        current.responses.length === 0 &&
-        text === initialPrompt.trim()
-      ) {
+      if (turns.length === 1 && current.segments.length === 0 && text === initialPrompt.trim()) {
         continue;
       }
-      current = { id: `turn-${turns.length}`, user: text, steps: [], responses: [] };
+      current = { id: `turn-${turns.length}`, user: text, segments: [] };
       turns.push(current);
       continue;
     }
     if (step.kind === "assistant") {
-      current.responses.push(step);
+      current.segments.push({ kind: "assistant", step });
       continue;
     }
-    current.steps.push(step);
+    const last = current.segments.at(-1);
+    if (last !== undefined && last.kind === "steps") {
+      last.steps.push(step);
+    } else {
+      current.segments.push({
+        kind: "steps",
+        id: `${current.id}-steps-${current.segments.length}`,
+        steps: [step],
+      });
+    }
   }
 
-  const hasAssistant = turns.some((t) => t.responses.length > 0);
+  const hasAssistant = turns.some((t) => t.segments.some((s) => s.kind === "assistant"));
   if (!hasAssistant && fallbackResult !== null && fallbackResult.trim() !== "") {
-    current.responses.push({
-      id: "fallback-result",
+    current.segments.push({
       kind: "assistant",
-      title: "Summary",
-      detail: fallbackResult,
-      note: null,
-      at: "",
+      step: {
+        id: "fallback-result",
+        kind: "assistant",
+        title: "Summary",
+        detail: fallbackResult,
+        note: null,
+        at: "",
+      },
     });
   }
   return turns;
+}
+
+function cleanUserText(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^## Reply\s*\n+/i, "")
+    .trim();
 }
 
 function isPromptBoilerplate(text: string): boolean {

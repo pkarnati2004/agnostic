@@ -2,7 +2,7 @@ import type { TaskListRow, TaskStepsResponse } from "@agnostic/core";
 import { type DaemonClient, isLive } from "@agnostic/core/browser";
 import { useCallback, useEffect, useState } from "react";
 
-const LIVE_POLL_MS = 3_000;
+const LIVE_POLL_MS = 1_500;
 
 export type TaskStepsState =
   | { kind: "loading" }

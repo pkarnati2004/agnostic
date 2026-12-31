@@ -1,8 +1,9 @@
 import type { TaskListRow, TaskStepsResponse } from "@agnostic/core";
 import type { DaemonClient } from "@agnostic/core/browser";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   FormattedText,
+  LiveActivityRow,
   PendingPromptCard,
   ReplyBar,
   StepsCard,
@@ -20,29 +21,44 @@ export type TaskThreadViewProps = {
 
 /**
  * True chronological ADE back-and-forth conversation view:
- * Turn N = User message -> inline collapsible Work Steps -> Agent Markdown response,
- * plus live interactive TUI prompt cards (e.g. "Hooks need review") and a bottom reply pill.
+ * Renders exact interleaved Agent messages and tool/thought step groups, auto-expands the active
+ * step group while the agent is working, displays live terminal activity ("Working (37s)"), and
+ * surfaces interactive TUI prompt cards when paused on a choice menu.
  */
 export function TaskThreadView(props: TaskThreadViewProps) {
   const { task, data } = props;
-  const [openSteps, setOpenSteps] = useState<Set<string>>(() => new Set());
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const turns = buildConversationTurns(data.prompt, data.steps, data.result);
   const pendingPrompt = data.pendingPrompt ?? null;
+  const working = task.status === "running" || task.status === "queued";
+  const lastStepGroupId = findLastStepGroupId(turns);
+  const liveLabel = data.activity ?? (task.status === "queued" ? "Queued…" : "Working…");
 
-  const toggleSteps = (turnId: string) => {
-    setOpenSteps((prev) => {
-      const next = new Set(prev);
-      if (next.has(turnId)) {
-        next.delete(turnId);
-      } else {
-        next.add(turnId);
-      }
-      return next;
-    });
+  useEffect(() => {
+    void data.steps.length;
+    void data.activity;
+    const el = scrollRef.current;
+    if (el !== null && el.scrollHeight - el.scrollTop - el.clientHeight < 180) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [data.steps.length, data.activity]);
+
+  const isOpen = (segId: string): boolean => {
+    const explicit = toggled[segId];
+    if (explicit !== undefined) {
+      return explicit;
+    }
+    return working && segId === lastStepGroupId;
+  };
+
+  const toggleSteps = (segId: string) => {
+    const current = isOpen(segId);
+    setToggled((prev) => ({ ...prev, [segId]: !current }));
   };
 
   const sendChoice = (key: string, label: string) => {
@@ -93,14 +109,16 @@ export function TaskThreadView(props: TaskThreadViewProps) {
       data-thread-view="steps"
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5">
           {turns.map((turn) => (
             <TurnBlock
               key={turn.id}
               turn={turn}
-              stepsOpen={openSteps.has(turn.id)}
-              onToggleSteps={() => toggleSteps(turn.id)}
+              working={working}
+              lastStepGroupId={lastStepGroupId}
+              isOpen={isOpen}
+              onToggleSteps={toggleSteps}
             />
           ))}
 
@@ -111,6 +129,10 @@ export function TaskThreadView(props: TaskThreadViewProps) {
               onPick={sendChoice}
               onOpenTerminal={props.onOpenTerminal}
             />
+          )}
+
+          {pendingPrompt === null && working && (
+            <LiveActivityRow label={liveLabel} onOpenTerminal={props.onOpenTerminal} />
           )}
 
           {pendingPrompt === null && task.status === "waiting" && (
@@ -133,12 +155,16 @@ export function TaskThreadView(props: TaskThreadViewProps) {
 
 function TurnBlock({
   turn,
-  stepsOpen,
+  working,
+  lastStepGroupId,
+  isOpen,
   onToggleSteps,
 }: {
   turn: ConversationTurn;
-  stepsOpen: boolean;
-  onToggleSteps: () => void;
+  working: boolean;
+  lastStepGroupId: string | null;
+  isOpen: (segId: string) => boolean;
+  onToggleSteps: (segId: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -149,18 +175,38 @@ function TurnBlock({
           </div>
         </div>
       )}
-      {turn.steps.length > 0 && (
-        <StepsCard steps={turn.steps} open={stepsOpen} onToggle={onToggleSteps} />
+      {turn.segments.map((seg) =>
+        seg.kind === "steps" ? (
+          <StepsCard
+            key={seg.id}
+            steps={seg.steps}
+            open={isOpen(seg.id)}
+            live={working && seg.id === lastStepGroupId}
+            onToggle={() => onToggleSteps(seg.id)}
+          />
+        ) : (
+          <article
+            key={seg.step.id}
+            className="space-y-2 px-1 text-[14px] leading-relaxed text-foreground"
+          >
+            <p className="text-muted-foreground type-label">Agent</p>
+            <FormattedText text={seg.step.detail ?? seg.step.title} />
+          </article>
+        ),
       )}
-      {turn.responses.map((res) => (
-        <article
-          key={res.id}
-          className="space-y-2 px-1 text-[14px] leading-relaxed text-foreground"
-        >
-          <p className="text-muted-foreground type-label">Agent</p>
-          <FormattedText text={res.detail ?? res.title} />
-        </article>
-      ))}
     </div>
   );
+}
+
+function findLastStepGroupId(turns: ConversationTurn[]): string | null {
+  for (let i = turns.length - 1; i >= 0; i -= 1) {
+    const segments = turns[i]?.segments ?? [];
+    for (let j = segments.length - 1; j >= 0; j -= 1) {
+      const seg = segments[j];
+      if (seg !== undefined && seg.kind === "steps") {
+        return seg.id;
+      }
+    }
+  }
+  return null;
 }

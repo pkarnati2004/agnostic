@@ -43,6 +43,8 @@ export type TaskStepsResponse = {
   result: string | null;
   /** Present when the live terminal is paused on an interactive menu awaiting a keypress. */
   pendingPrompt?: TaskPendingPrompt | null;
+  /** Live status line captured from the active terminal (e.g. "Working (37s)"). */
+  activity?: string | null;
 };
 
 export type SendTaskMessageRequest = {

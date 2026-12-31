@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { parsePendingPrompt } from "./task-steps.js";
+import { parseLiveActivity, parsePendingPrompt } from "./task-steps.js";
 import { findTranscriptFile, parseTranscriptSteps } from "./transcript-steps.js";
 
 const dirs: string[] = [];
@@ -145,5 +145,9 @@ describe("transcript-steps", () => {
         { key: "3", label: "3. Continue without trusting (hooks won't run)" },
       ],
     });
+
+    expect(parseLiveActivity("• Working (37s · esc to interrupt)\n> Ask Codex")).toBe(
+      "Working (37s)",
+    );
   });
 });

@@ -22,9 +22,12 @@ const PROMPT_GATES = [
   "Trust all and continue",
 ] as const;
 
+const ACTIVITY_LINE =
+  /^[•●◦⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏*\s]*((?:Working|Thinking|Running|Explored|Exploring|Searching|Reading|Editing|Waiting|Compiling|Testing)\b[^\n]*)$/i;
+
 /**
  * Builds the chat/steps thread for a task from its transcript file (when the harness exposes one),
- * live tmux gate prompts when paused on a TUI menu, and ledger events.
+ * live tmux gate prompts and activity status, and ledger events.
  */
 export async function readTaskSteps(ctx: DaemonContext, task: Task): Promise<TaskStepsResponse> {
   const prompt = task.prompt;
@@ -38,24 +41,37 @@ export async function readTaskSteps(ctx: DaemonContext, task: Task): Promise<Tas
       : [];
   const steps =
     transcriptSteps.length > 0 ? transcriptSteps : eventSteps(ctx.ledger.events.forTask(task.id));
-  const pendingPrompt = await detectPendingPrompt(ctx, task);
-  return { taskId: task.id, prompt, supported, steps, result, pendingPrompt };
+  const screen = await captureLiveScreen(ctx, task);
+  const pendingPrompt = screen === "" ? null : parsePendingPrompt(screen);
+  const activity = screen === "" || pendingPrompt !== null ? null : parseLiveActivity(screen);
+  return { taskId: task.id, prompt, supported, steps, result, pendingPrompt, activity };
 }
 
-/** Captures the live tmux pane when the task is active and extracts any blocking TUI choice menu. */
-async function detectPendingPrompt(
-  ctx: DaemonContext,
-  task: Task,
-): Promise<TaskPendingPrompt | null> {
+async function captureLiveScreen(ctx: DaemonContext, task: Task): Promise<string> {
   if (!isLive(task.status) || ctx.executor.capturePane === undefined) {
-    return null;
+    return "";
   }
   const handle = sessionHandle(task);
   if (handle === null) {
-    return null;
+    return "";
   }
-  const screen = await ctx.executor.capturePane(handle).catch(() => "");
-  return parsePendingPrompt(screen);
+  return ctx.executor.capturePane(handle).catch(() => "");
+}
+
+/** Extracts the active status line (e.g. "Working (37s)") from the bottom of a live terminal pane. */
+export function parseLiveActivity(screen: string): string | null {
+  const lines = screen
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 16); i -= 1) {
+    const line = lines[i] ?? "";
+    const match = ACTIVITY_LINE.exec(line);
+    if (match !== null && match[1] !== undefined) {
+      return match[1].replace(/\s*·\s*esc to interrupt/i, "").trim();
+    }
+  }
+  return null;
 }
 
 /** Pure parser for numbered interactive terminal menus (Hooks review, trust prompts, etc.). */
