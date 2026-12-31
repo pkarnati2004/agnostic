@@ -21,7 +21,7 @@ export function DaemonFooter({
   const colour = live ? "var(--status-running)" : "var(--status-failed)";
   return (
     <footer
-      className="flex h-9 shrink-0 items-center gap-2 border-sidebar-border border-t px-4 type-meta"
+      className="glass-card mx-2.5 mb-2.5 flex h-10 shrink-0 items-center gap-2 rounded-2xl px-3.5 type-meta"
       style={{ color: live ? undefined : colour }}
     >
       <span

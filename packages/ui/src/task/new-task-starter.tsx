@@ -25,7 +25,9 @@ export function NewTaskStarter({
           />
         ))}
       </span>
-      <h1 className="type-display">What should an agent work on?</h1>
+      <h1 className="type-serif text-[30px] leading-tight font-normal tracking-[-0.02em]">
+        What should an agent work on?
+      </h1>
       {repos.length === 0 && (
         <Button variant="ghost" onClick={onAddRepo}>
           <FolderPlus />

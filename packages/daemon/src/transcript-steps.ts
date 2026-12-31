@@ -138,7 +138,7 @@ function pushText(
   at: string,
 ): void {
   const clean = rawText.trim();
-  if (clean === "") {
+  if (clean === "" || (kind === "user" && isTaskPromptWrapper(clean))) {
     return;
   }
   const firstLine = clean.split("\n")[0] ?? clean;
@@ -150,6 +150,11 @@ function pushText(
     note: null,
     at,
   });
+}
+
+/** Skips agn's own wrapped task prompt boilerplate (`# Task <id>: ... ## Spec ...`), which duplicates the prompt card. */
+function isTaskPromptWrapper(text: string): boolean {
+  return /^# Task [a-z0-9]+:/i.test(text) && text.includes("## Spec");
 }
 
 function toolStep(id: string, name: string, detail: string | null, at: string): TaskStep {

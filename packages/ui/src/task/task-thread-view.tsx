@@ -36,7 +36,11 @@ export function TaskThreadView(props: TaskThreadViewProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const workSteps = data.steps.filter((step) => isWorkStep(step.kind));
-  const messages = data.steps.filter((step) => step.kind === "assistant" || step.kind === "user");
+  const messages = data.steps.filter(
+    (step) =>
+      step.kind === "assistant" ||
+      (step.kind === "user" && !isPromptBoilerplate(step.detail ?? step.title)),
+  );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -94,9 +98,9 @@ export function TaskThreadView(props: TaskThreadViewProps) {
 
 function PromptCard({ prompt }: { prompt: string }) {
   return (
-    <section className="glass-card rounded-2xl border border-border px-4 py-3.5">
+    <section className="glass-card rounded-[20px] px-5 py-4">
       <p className="mb-1.5 text-muted-foreground type-label">Your request, as you wrote it</p>
-      <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-foreground">{prompt}</p>
+      <p className="whitespace-pre-wrap text-[14.5px] leading-relaxed text-foreground">{prompt}</p>
     </section>
   );
 }
@@ -111,12 +115,12 @@ function StepsCard({
   onToggle: () => void;
 }) {
   return (
-    <section className="glass-card overflow-hidden rounded-2xl border border-border">
+    <section className="glass-card overflow-hidden rounded-[20px]">
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-medium text-foreground hover:bg-accent/50"
+        className="flex w-full items-center gap-2 px-5 py-3 text-left text-[13px] font-medium text-foreground hover:bg-accent/40"
       >
         {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         <span>
@@ -124,7 +128,7 @@ function StepsCard({
         </span>
       </button>
       {open && (
-        <ul className="divide-y divide-border border-border border-t px-4 py-1">
+        <ul className="glass-divider divide-y border-t px-5 py-1.5">
           {steps.map((step) => (
             <li key={step.id} className="flex items-start gap-2.5 py-2 text-[12.5px]">
               <StepIcon kind={step.kind} />
@@ -158,19 +162,19 @@ function ConversationBlocks({ messages, result }: { messages: TaskStep[]; result
         <article
           key={step.id}
           className={cn(
-            "rounded-2xl border border-border px-4 py-3 text-[13.5px] leading-relaxed",
-            step.kind === "user" ? "glass-pill ml-8" : "glass-card",
+            "rounded-[20px] px-5 py-4 text-[14px] leading-relaxed",
+            step.kind === "user" ? "glass-card-active ml-8" : "glass-card",
           )}
         >
-          <p className="mb-1 text-muted-foreground type-label">
+          <p className="mb-1.5 text-muted-foreground type-label">
             {step.kind === "user" ? "You" : "Agent"}
           </p>
           <p className="whitespace-pre-wrap text-foreground">{step.detail ?? step.title}</p>
         </article>
       ))}
       {messages.length === 0 && result !== null && (
-        <article className="glass-card rounded-2xl border border-border px-4 py-3 text-[13.5px] leading-relaxed">
-          <p className="mb-1 text-muted-foreground type-label">Summary</p>
+        <article className="glass-card rounded-[20px] px-5 py-4 text-[14px] leading-relaxed">
+          <p className="mb-1.5 text-muted-foreground type-label">Summary</p>
           <p className="whitespace-pre-wrap text-foreground">{result}</p>
         </article>
       )}
@@ -181,10 +185,10 @@ function ConversationBlocks({ messages, result }: { messages: TaskStep[]; result
 function WaitingCard({ onOpenTerminal }: { onOpenTerminal: () => void }) {
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border px-5 py-4"
       style={{
-        borderColor: "color-mix(in srgb, var(--status-waiting) 38%, var(--border))",
-        backgroundColor: "color-mix(in srgb, var(--status-waiting) 10%, transparent)",
+        borderColor: "color-mix(in srgb, var(--status-waiting) 38%, transparent)",
+        backgroundColor: "color-mix(in srgb, var(--status-waiting) 12%, transparent)",
       }}
     >
       <div>
@@ -193,7 +197,7 @@ function WaitingCard({ onOpenTerminal }: { onOpenTerminal: () => void }) {
           Reply in the box below, or open the live terminal to answer an interactive prompt.
         </p>
       </div>
-      <Button variant="outline" size="sm" onClick={onOpenTerminal}>
+      <Button variant="outline" size="sm" className="rounded-full" onClick={onOpenTerminal}>
         <Terminal />
         Open terminal
       </Button>
@@ -210,9 +214,9 @@ function ReplyBar(props: {
   onOpenTerminal: () => void;
 }) {
   return (
-    <form onSubmit={props.onSubmit} className="shrink-0 border-border border-t px-6 py-3">
+    <form onSubmit={props.onSubmit} className="glass-divider shrink-0 border-t px-6 py-3.5">
       <div className="mx-auto flex w-full max-w-[760px] flex-col gap-1.5">
-        <div className="glass-card flex items-center gap-2 rounded-2xl border border-border px-3 py-1.5">
+        <div className="glass-card flex items-center gap-2.5 rounded-full px-4 py-1.5">
           <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
           <input
             type="text"
@@ -223,17 +227,26 @@ function ReplyBar(props: {
             disabled={props.sending}
             className="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] outline-none placeholder:text-muted-foreground"
           />
-          <Button type="submit" size="sm" disabled={props.sending || props.draft.trim() === ""}>
+          <Button
+            type="submit"
+            size="sm"
+            className="rounded-full px-3.5"
+            disabled={props.sending || props.draft.trim() === ""}
+          >
             <Send />
             Send
           </Button>
         </div>
         {props.feedback !== null && (
-          <p className="px-1 text-muted-foreground text-xs">{props.feedback}</p>
+          <p className="px-2 text-muted-foreground text-xs">{props.feedback}</p>
         )}
       </div>
     </form>
   );
+}
+
+function isPromptBoilerplate(text: string): boolean {
+  return /^# Task [a-z0-9]+:/i.test(text.trim()) && text.includes("## Spec");
 }
 
 function isWorkStep(kind: TaskStep["kind"]): boolean {

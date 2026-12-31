@@ -22,6 +22,7 @@ import { type ProjectScope, ProjectSwitcher } from "./project-switcher";
 import { Rail } from "./rail";
 import { ReposSection, useRepoExpansion } from "./repos-section";
 import { SidebarHeader } from "./sidebar-header";
+import { WorkspaceNav } from "./workspace-nav";
 
 type SidebarProps = {
   groups: SidebarGroups;
@@ -73,7 +74,7 @@ export function Sidebar(props: SidebarProps) {
   const repoNames = new Map(groups.repos.map((group) => [group.repo.id, group.repo.name]));
   const scopedGroups = filterGroupsByScope(groups, scope);
   return (
-    <aside className="glass-rail relative flex min-h-0 flex-col rounded-[18px] border border-sidebar-border">
+    <aside className="glass-rail relative flex min-h-0 flex-col rounded-[22px]">
       {props.column !== undefined && (
         <PaneHandle edge="right" label="Resize sidebar" column={props.column} />
       )}
@@ -82,14 +83,22 @@ export function Sidebar(props: SidebarProps) {
         onSearch={props.onSearch}
         onToggle={props.onToggle}
       />
-      <ProjectSwitcher
-        repos={props.repos}
-        scope={scope}
-        onScope={setScope}
-        onOpenProject={(repoId) => onSelect(projectTabId(repoId))}
-        onAddRepo={props.onAddRepo}
-      />
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+        <WorkspaceNav
+          selectedId={selectedId}
+          scheduleCount={props.schedules.length}
+          onHome={props.onNewTask}
+          onSchedules={() => onSelect(SCHEDULES_TAB)}
+          onMemory={() => onSelect(MEMORY_TAB)}
+          onSettings={props.onSettings}
+        />
+        <ProjectSwitcher
+          repos={props.repos}
+          scope={scope}
+          onScope={setScope}
+          onOpenProject={(repoId) => onSelect(projectTabId(repoId))}
+          onAddRepo={props.onAddRepo}
+        />
         <NeedsYou
           rows={props.queue}
           repoNames={repoNames}

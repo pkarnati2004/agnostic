@@ -73,9 +73,11 @@ export function TaskHeader(props: TaskHeaderProps) {
 
   return (
     <>
-      <header className="flex shrink-0 flex-col gap-[7px] border-border border-b px-4 pt-3 pb-2.5">
+      <header className="glass-divider flex shrink-0 flex-col gap-2 border-b px-5 pt-3.5 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="min-w-0 flex-1 truncate type-heading">{task.title}</h1>
+          <h1 className="type-serif min-w-0 flex-1 truncate text-[19px] font-semibold">
+            {task.title}
+          </h1>
           {!isUnattendedRun(task) &&
             props.viewMode !== undefined &&
             props.onViewMode !== undefined && (

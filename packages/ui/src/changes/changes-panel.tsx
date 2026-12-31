@@ -131,7 +131,7 @@ export function ChangesPanel(props: ChangesPanelProps) {
   };
 
   return (
-    <aside className="glass-panel relative flex min-w-0 flex-col overflow-hidden rounded-[18px] border border-border">
+    <aside className="glass-panel relative flex min-w-0 flex-col overflow-hidden rounded-[22px]">
       {props.column !== undefined && (
         <PaneHandle edge="left" label="Resize Changes" column={props.column} />
       )}

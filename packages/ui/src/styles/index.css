@@ -23,7 +23,7 @@ body,
 
 body {
   @apply type-body;
-  background-color: var(--background);
+  background: var(--glass-backdrop, var(--background));
   color: var(--foreground);
   font-family: var(--font-sans);
   /* The workspace is one screen: the sidebar and the centre scroll, the page does not. */

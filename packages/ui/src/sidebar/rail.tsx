@@ -2,6 +2,7 @@ import type { QueueRow, TaskStatus } from "@agnostic/core";
 import { PanelLeft, Plus, Search, Settings } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../class-names";
+import { desktopBridge } from "../desktop/desktop-bridge";
 import type { DaemonState } from "./daemon-footer";
 import type { RepoGroup, SidebarGroups } from "./group-tasks";
 import { IconAction } from "./icon-action";
@@ -27,8 +28,14 @@ type RailProps = {
 export function Rail(props: RailProps) {
   const { groups, queue, daemon, onToggle, onNewTask, onSearch, onSelect } = props;
   const oldest = queue[0];
+  const isDesktop = desktopBridge() !== null;
   return (
-    <nav className="glass-rail flex flex-col items-center gap-1.5 rounded-[18px] border border-sidebar-border pt-3">
+    <nav
+      className={cn(
+        "glass-rail flex flex-col items-center gap-1.5 rounded-[22px]",
+        isDesktop ? "pt-11" : "pt-3",
+      )}
+    >
       <div className="mb-2">
         <IconAction label="Show the sidebar" tooltip="Show the sidebar" onClick={onToggle}>
           <PanelLeft />

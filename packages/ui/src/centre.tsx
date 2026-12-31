@@ -118,7 +118,7 @@ export function Centre(props: CentreProps) {
 
   return (
     <main
-      className="glass-panel flex flex-col overflow-hidden rounded-[18px] border border-border"
+      className="glass-panel flex flex-col overflow-hidden rounded-[22px]"
       style={{ minWidth: CENTRE_MIN_PX }}
     >
       {/* With no repo yet there is nothing to start a task in, so the strip stays away entirely. */}

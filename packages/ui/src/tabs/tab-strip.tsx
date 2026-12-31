@@ -38,7 +38,7 @@ export function TabStrip({
   return (
     <div
       role="tablist"
-      className="flex h-10 shrink-0 items-stretch gap-1 overflow-x-auto border-border border-b bg-transparent px-2 pt-1.5"
+      className="glass-divider mac-drag flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-b bg-transparent px-3"
     >
       {tabs.map((tab) => (
         <Tab
@@ -56,7 +56,7 @@ export function TabStrip({
         aria-label="New task"
         onClick={onNewTask}
         className={cn(
-          "flex shrink-0 items-center px-2.5 text-muted-foreground hover:text-foreground",
+          "mac-no-drag flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent/60 hover:text-foreground",
           "focus-visible:outline-none focus-visible:ring-[2px] focus-visible:ring-ring",
         )}
       >
@@ -83,11 +83,11 @@ function Tab({ tab, active, label, tooltip, onActivate, onClose }: TabProps) {
         data-active={active}
         data-status={tab.kind === "task" ? tab.task.status : undefined}
         className={cn(
-          "flex min-w-0 max-w-[220px] items-center gap-2 rounded-t-xl px-3",
+          "mac-no-drag flex h-7 min-w-0 max-w-[220px] items-center gap-2 rounded-full px-3",
           "type-meta transition-colors",
           active
-            ? "glass-card-active border border-b-0 border-border text-foreground"
-            : "text-muted-foreground hover:text-foreground",
+            ? "glass-card-active text-foreground"
+            : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
           edge(tab, active),
         )}
       >

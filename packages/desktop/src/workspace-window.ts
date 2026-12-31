@@ -31,7 +31,7 @@ export function createWorkspaceWindow(opts: {
           vibrancy: "under-window" as const,
           visualEffectState: "followWindow" as const,
           titleBarStyle: "hiddenInset" as const,
-          trafficLightPosition: { x: 14, y: 14 },
+          trafficLightPosition: { x: 24, y: 24 },
         }
       : {};
   const window = new BrowserWindow({
