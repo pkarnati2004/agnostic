@@ -212,9 +212,10 @@ test "$(agn repos | wc -l)" -eq 3
 agn repos | grep -qv "(missing)"
 
 # Nothing is installed on this PATH, so the table has no rows, the harnesses agn supports are
-# named on one not-installed line, gh is the only other row, and no login service is installed.
-test "$(agn doctor | grep -c "not installed")" -eq 3
+# named on one not-installed line, gh is the only other row, and neither service nor tailscale is installed.
+test "$(agn doctor | grep -c "not installed")" -eq 4
 agn doctor | grep -q "^service: not installed (agn daemon install starts agnd at login)$"
+agn doctor | grep -q "^remote: off (tailscale not installed)$"
 agn doctor | grep -q "^not installed: claude-code, codex, .*(15)$"
 agn doctor | grep -q "^tools: gh"
 test "$(agn profiles | wc -l)" -eq 2

@@ -12,8 +12,6 @@ import { clientToolRefusal, clientTools } from "../client-limits.js";
 import { DaemonError } from "../error.js";
 import { clientBackend } from "../mcp-backend.js";
 
-const JSON_HEADER = { "content-type": "application/json" };
-
 /**
  * Streamable HTTP endpoint for remote MCP clients (`POST /mcp`). Stateless (no Mcp-Session-Id),
  * single JSON-RPC 2.0 message per POST, authenticated exclusively by client bearer tokens.
@@ -47,7 +45,9 @@ export function mcpRoutes(ctx: DaemonContext): Hono<ClientEnv> {
     const raw = await c.req.text();
     const incoming = parseIncoming(raw);
     if (incoming.kind === "invalid") {
-      return c.body(errorFrame(incoming.id, incoming.code, incoming.message), 400, JSON_HEADER);
+      return c.body(errorFrame(incoming.id, incoming.code, incoming.message), 400, {
+        "content-type": "application/json",
+      });
     }
     if (incoming.kind !== "request") {
       return c.body(null, 202);
@@ -67,7 +67,7 @@ export function mcpRoutes(ctx: DaemonContext): Hono<ClientEnv> {
       ...(ctx.mcpPollMs === undefined ? {} : { pollMs: ctx.mcpPollMs }),
     };
     const reply = await handleRequest(server, clientBackend(ctx, client), incoming.request);
-    return c.body(reply, 200, JSON_HEADER);
+    return c.body(reply, 200, { "content-type": "application/json" });
   });
 
   return routes;
